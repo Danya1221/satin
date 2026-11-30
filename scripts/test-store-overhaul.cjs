@@ -127,19 +127,30 @@ test('Fresh storefront branding uses the original Quantumm logo, while custom br
   assert.equal(custom.branding.logoLight, '/my-logo.png');
 });
 
-test('Home categories use unique device glyphs only when no uploaded picture is configured', () => {
+test('Home categories use editorial artwork, preserve uploaded images, and fall back to glyphs for custom categories', () => {
   const html = render(React.createElement(Home,{initialData:{
     pageBlocks:[{...block('categories','category-grid',{title:'Категории'}),updatedAt:stamp,createdAt:stamp}],
     categories:[
       {id:'phone',slug:'smartphones',name:'Смартфоны',href:'/catalog/smartphones',description:''},
       {id:'laptop',slug:'laptops',name:'Ноутбуки',href:'/catalog/laptops',description:''},
       {id:'custom',slug:'custom',name:'Фото категории',href:'/catalog/custom',description:'',image:'/images/technology-hero.webp'},
+      {id:'other',slug:'other',name:'Другие товары',href:'/catalog/other',description:''},
     ]
   }}));
   assert(html.includes('Смартфоны'));
   assert(html.includes('Ноутбуки'));
   assert(html.includes('data-has-image="false"'));
+  assert(html.includes('smartphones.webp'));
+  assert(html.includes('laptops.webp'));
   assert(html.includes('category-glyph'));
   assert(html.includes('data-has-image="true"'));
   assert(html.includes('technology-hero.webp'));
+});
+
+test('Every built-in Quantumm artwork resolves to an existing optimized static asset', () => {
+  const { categoryArtwork, DEFAULT_HERO_ARTWORK } = require('../src/lib/category-artwork.ts');
+  const categories = ['smartphones','laptops','tablets','headphones','watches','accessories','home','vacuums','beauty','monitors','gaming','tv'];
+  for (const slug of categories) assert(fs.existsSync(path.join(root,'public',categoryArtwork(slug))));
+  assert(fs.existsSync(path.join(root,'public',DEFAULT_HERO_ARTWORK)));
+  assert.equal(categoryArtwork('custom-slug'), '');
 });

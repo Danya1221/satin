@@ -159,7 +159,6 @@ export function SiteHeader() {
         <Link href="/" className="store-brand" aria-label={`${name} — главная`}>
           {logo ? <img src={logo} alt={name} width={170} height={40} decoding="async" onError={() => setFailedLogos(current => current.includes(logo) ? current : [...current, logo])} /> : <><span className="store-brand-mark" aria-hidden="true" /><span className="store-brand-word">{name}</span></>}
         </Link>
-        <Link href="/catalog" className="store-catalog-button"><StoreIcon name="grid" /> Каталог</Link>
         <div className="store-search-root" ref={searchRoot} onKeyDown={event => {
           if (event.key === "Escape") { searchInput.current?.focus(); setSearchOpen(false); }
           if (event.key === "ArrowDown" && event.target === searchInput.current) { event.preventDefault(); searchRoot.current?.querySelector<HTMLAnchorElement>(".store-search-result")?.focus(); }
@@ -207,6 +206,7 @@ export function SiteHeader() {
         </div>
       </div>
       <nav className="store-nav" aria-label="Разделы магазина">
+        <Link href="/catalog" className="store-catalog-button store-nav-catalog" aria-current={pathname === "/catalog" ? "page" : undefined}><StoreIcon name="grid" /> Каталог</Link>
         <Link href="/new" aria-current={isActive("/new") ? "page" : undefined}>Новинки</Link><span className="store-nav-separator" aria-hidden="true" />
         {categories.length ? categories.slice(0, 7).map(category => <Link key={category.id} href={category.href || `/catalog/${category.slug || category.id}`} aria-current={isActive(category.href || `/catalog/${category.slug || category.id}`) ? "page" : undefined}>{category.name}</Link>) : <Link href="/catalog">Все товары</Link>}
         <Link href="/help" aria-current={isActive("/help") ? "page" : undefined}>Помощь с выбором</Link>

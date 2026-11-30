@@ -40,10 +40,10 @@ const categories = [
 const defaultPageBlocks = {
   home: [
     ["hero", "Hero", 10, { title: "", subtitle: "" }],
-    ["benefits", "Преимущества", 20, { title: "Преимущества", subtitle: "Почему выбирают Quantumm", source: "library", limit: 6, style: "cards" }],
-    ["category-grid", "Категории", 30, { title: "Выберите категорию", subtitle: "Выберите направление и найдите свой идеальный гаджет", limit: 12, showButton: true, buttonText: "Смотреть все категории →", buttonHref: "/catalog" }],
-    ["popular-products", "Популярные товары", 40, { title: "Популярные товары", subtitle: "Выберите модель — конфигурацию подберёте на странице товара.", limit: 12, showButton: true, buttonText: "Смотреть все товары →", buttonHref: "/catalog?popular=1", filter: "popular" }],
-    ["new-arrivals", "Новинки", 50, { title: "Новинки", subtitle: "Техника, которая только появилась", limit: 3 }],
+    ["benefits", "Преимущества", 50, { title: "Преимущества", subtitle: "Почему выбирают Quantumm", source: "library", limit: 6, style: "cards" }],
+    ["category-grid", "Категории", 20, { title: "Выберите категорию", subtitle: "Выберите направление и найдите свой идеальный гаджет", limit: 12, showButton: true, buttonText: "Смотреть все категории →", buttonHref: "/catalog" }],
+    ["popular-products", "Популярные товары", 30, { title: "Популярные товары", subtitle: "Выберите модель — конфигурацию подберёте на странице товара.", limit: 12, showButton: true, buttonText: "Смотреть все товары →", buttonHref: "/catalog?popular=1", filter: "popular" }],
+    ["new-arrivals", "Новинки", 40, { title: "Новинки", subtitle: "Техника, которая только появилась", limit: 3 }],
     ["support", "Поддержка", 60, { title: "Сервис и поддержка" }],
   ],
   catalog: [
@@ -116,10 +116,10 @@ async function seedSiteContent() {
     await prisma.siteBanner.create({
       data: {
         adminTitle: "Основной промо-баннер",
-        label: "QUANTUMM / Техника",
-        title: "Будущее — в твоих руках.",
-        subtitle: "Смартфоны, ноутбуки, звук и аксессуары. Найди технику, которая подходит именно тебе.",
-        buttonText: "Открыть каталог",
+        label: "QUANTUMM / TECH EDITION",
+        title: "Твой мир. Новое измерение.",
+        subtitle: "Технологии для работы, отдыха и жизни. Выбирай то, что двигает тебя вперёд.",
+        buttonText: "Исследовать каталог",
         buttonHref: "/catalog",
         secondaryButtonText: "Помощь с выбором",
         secondaryButtonHref: "/help",

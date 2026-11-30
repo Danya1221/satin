@@ -9,6 +9,7 @@ import { getModelPriceRange, getPriceNumber } from "@/lib/product-pricing";
 import { buildCatalogSearch, matchesCatalogSearch, scoreCatalogSearchTarget, type CatalogSearchIntent } from "@/lib/search-v2";
 import { SiteHeader } from "@/components/site-header";
 import { CategoryGlyph } from "@/components/category-glyph";
+import { categoryArtwork } from "@/lib/category-artwork";
 import { SiteFooter } from "@/components/site-footer";
 import { ProductCarousel } from "@/components/product-carousel";
 import { useTheme } from "@/components/theme-provider";
@@ -1025,7 +1026,7 @@ export function CatalogView({
  : onlyPopular
  ? "Показаны модели, отмеченные в админке как популярные. Можно открыть карточку товара или уточнить подборку фильтрами."
  : isCatalogCompletelyEmpty
- ? "Каталог подключён к базе данных, но активные товары и SKU пока не добавлены. После публикации товаров они появятся здесь автоматически."
+ ? "Мы готовим ассортимент. Выбери интересующий раздел или обратись за помощью с подбором техники."
  : shouldShowPositionResults
  ? "Показаны конкретные позиции / SKU из базы: фото, конфигурация, цена и наличие. Можно сразу открыть нужную комплектацию."
  : "Выберите устройство по категории, бренду или параметрам. В каталоге будут показаны конкретные позиции из БД.";
@@ -1200,16 +1201,18 @@ export function CatalogView({
  </button>
  </div>
 
- <div className="mt-4 grid grid-cols-1 gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
+ <div className="store-catalog-categories-grid mt-4 grid grid-cols-1 gap-3 sm:mt-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-5">
  {categories.map((category) => {
  const isActive =
  category.id === selectedCategoryId;
+ const artwork = categoryArtwork(category.slug || category.id);
 
  return (
  <button
  key={category.id}
  type="button"
  aria-pressed={isActive}
+ data-artwork={!category.image && Boolean(artwork)}
  onClick={() => handleSelectCategory(category.id)}
  className={`store-catalog-category group relative min-h-[132px] overflow-hidden rounded-2xl border p-4 text-left transition-all duration-300 hover:-translate-y-0.5 sm:min-h-[144px] ${
  isActive
@@ -1240,10 +1243,10 @@ export function CatalogView({
  <ArrowIcon width={10} height={10} />
  </span>
 
- <div className="absolute bottom-3 right-3 top-3 flex w-[43%] items-center justify-center">
- {category.image ? (
+ <div className="store-catalog-category-art absolute bottom-3 right-3 top-3 flex w-[43%] items-center justify-center">
+ {category.image || artwork ? (
  <img
- src={category.image}
+ src={category.image || artwork}
  alt=""
  loading="lazy"
  decoding="async"

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { CategoryGlyph } from "@/components/category-glyph";
+import { categoryArtwork, DEFAULT_HERO_ARTWORK } from "@/lib/category-artwork";
 import { SiteFooter } from "@/components/site-footer";
 import { StoreIcon, type StoreIconName } from "@/components/store-icon";
 import { ProductCarousel } from "@/components/product-carousel";
@@ -119,10 +120,10 @@ export type HomePayload = {
 
 const defaultBlocks: HomePageBlock[] = [
   { id: "hero", pageKey: "home", type: "hero", title: "Главная", description: "", enabled: true, sortOrder: 10 },
-  { id: "benefits", pageKey: "home", type: "benefits", title: "Преимущества", description: "", enabled: true, sortOrder: 20 },
-  { id: "categories", pageKey: "home", type: "category-grid", title: "Категории", description: "", enabled: true, sortOrder: 30 },
-  { id: "popular-products", pageKey: "home", type: "popular-products", title: "Популярное", description: "", enabled: true, sortOrder: 40 },
-  { id: "new-arrivals", pageKey: "home", type: "new-arrivals", title: "Новинки", description: "", enabled: true, sortOrder: 50 },
+  { id: "benefits", pageKey: "home", type: "benefits", title: "Преимущества", description: "", enabled: true, sortOrder: 50 },
+  { id: "categories", pageKey: "home", type: "category-grid", title: "Категории", description: "", enabled: true, sortOrder: 20 },
+  { id: "popular-products", pageKey: "home", type: "popular-products", title: "Популярное", description: "", enabled: true, sortOrder: 30 },
+  { id: "new-arrivals", pageKey: "home", type: "new-arrivals", title: "Новинки", description: "", enabled: true, sortOrder: 40 },
   { id: "support", pageKey: "home", type: "support", title: "Помощь", description: "", enabled: true, sortOrder: 60 },
 ];
 
@@ -147,7 +148,7 @@ export default function Home({ initialData = {} }: { initialData?: HomePayload }
   }, [hasInitialData]);
   const blocks = (data.pageBlocks ?? defaultBlocks)
     .filter(block => block.enabled).sort((a, b) => a.sortOrder - b.sortOrder);
-  return <main className="storefront min-h-screen"><div className="storefront-shell">
+  return <main className="storefront storefront-home min-h-screen"><div className="storefront-shell">
     <SiteHeader />
     {blocks.map(block => <HomeModule key={block.id} block={block} data={data} />)}
     <SiteFooter initialSettings={data.siteSettings} />
@@ -167,7 +168,16 @@ export function HomeModule({ block, data }: { block: HomePageBlock; data: HomePa
     const categories = (data.categories ?? []).slice(0, limit(settings, 12));
     if (!categories.length) return null;
     return <section className="store-section"><SectionHead eyebrow="Найдётся для каждого" title={text(settings, "title", "Что вам по душе?")} subtitle={text(settings, "subtitle")} action={settings.showButton !== false ? { text: text(settings, "buttonText", "Весь каталог"), href: text(settings, "buttonHref", "/catalog") } : undefined} />
-      <div className="store-categories">{categories.map((category, index) => <Link key={category.id} className="store-category" data-has-image={Boolean(category.image)} href={categoryPath(category.slug || category.id)}><span className="store-category-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><div className="store-category-image">{category.image ? <StoreImage src={category.image} alt="" width={200} height={180} sizes="(max-width: 639px) 42vw, 180px" /> : <CategoryGlyph slug={category.slug || category.id} />}</div><div className="store-category-caption"><strong>{category.name}</strong><span className="store-category-arrow"><StoreIcon name="arrow" /></span></div></Link>)}</div>
+      <div className="store-categories">{categories.map((category, index) => {
+        const artwork = categoryArtwork(category.slug || category.id);
+        const source = category.image || artwork;
+        return <Link key={category.id} className="store-category" data-has-image={Boolean(category.image)} data-artwork={!category.image && Boolean(artwork)} href={categoryPath(category.slug || category.id)}>
+          <div className="store-category-image">{source ? <StoreImage src={source} alt="" width={500} height={500} sizes="(max-width: 639px) 46vw, (max-width: 1023px) 31vw, 25vw" /> : <CategoryGlyph slug={category.slug || category.id} />}
+            <span className="store-category-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+          </div>
+          <div className="store-category-caption"><div><strong>{category.name}</strong></div><span className="store-category-arrow"><StoreIcon name="arrow" /></span></div>
+        </Link>;
+      })}</div>
     </section>;
   }
   if (type === "popular-products" || type === "product-carousel") {
@@ -210,18 +220,18 @@ function Hero({ banners, secondary = false, settings = {} }: { banners: HomeBann
     return () => window.clearInterval(timer);
   }, [slides.length, settings.autoplay, settings.interval, paused]);
   const banner = slides[Math.min(active, Math.max(0, slides.length - 1))];
-  const image = banner ? (dark ? banner.imageDark || banner.imageLight : banner.imageLight || banner.imageDark) || banner.imageMobile || "/images/technology-hero.webp" : "/images/technology-hero.webp";
+  const image = banner ? (dark ? banner.imageDark || banner.imageLight : banner.imageLight || banner.imageDark) || banner.imageMobile || DEFAULT_HERO_ARTWORK : DEFAULT_HERO_ARTWORK;
   const title = text(settings, "title", banner?.title || banner?.adminTitle);
   const Heading = secondary ? "h2" : "h1";
   function next(direction: number) { if (slides.length > 1) setActive(current => (current + direction + slides.length) % slides.length); }
-  return <section className="store-hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={event => {if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);}} data-primary={!secondary} data-editorial={image === "/images/technology-hero.webp"} data-layout={banner?.layout || "image-bg"} data-title-size={banner?.titleSize} data-text-size={banner?.textSize} aria-roledescription={slides.length > 1 ? "карусель" : undefined} aria-label={title || "Техника для вашего ритма жизни"} onTouchStart={event => { touchX.current = event.touches[0].clientX; }} onTouchEnd={event => { if (touchX.current !== null && Math.abs(touchX.current - event.changedTouches[0].clientX) > 65) next(touchX.current > event.changedTouches[0].clientX ? 1 : -1); touchX.current = null; }}>
-    <picture className="store-hero-media">{banner?.imageMobile && <source media="(max-width: 639px)" srcSet={banner.imageMobile} />}<img src={image} alt="" width={1536} height={1024} fetchPriority={secondary ? "auto" : "high"} loading={secondary ? "lazy" : "eager"} decoding="async" /></picture>
+  return <section className="store-hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={event => {if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);}} data-primary={!secondary} data-editorial={image === DEFAULT_HERO_ARTWORK} data-slides={slides.length} data-layout={banner?.layout || "image-bg"} data-title-size={banner?.titleSize} data-text-size={banner?.textSize} aria-roledescription={slides.length > 1 ? "карусель" : undefined} aria-label={title || "Техника для вашего ритма жизни"} onTouchStart={event => { touchX.current = event.touches[0].clientX; }} onTouchEnd={event => { if (touchX.current !== null && Math.abs(touchX.current - event.changedTouches[0].clientX) > 65) next(touchX.current > event.changedTouches[0].clientX ? 1 : -1); touchX.current = null; }}>
+    <picture className="store-hero-media">{banner?.imageMobile && <source media="(max-width: 639px)" srcSet={banner.imageMobile} />}<img src={image} alt="" width={1440} height={960} fetchPriority={secondary ? "auto" : "high"} loading={secondary ? "lazy" : "eager"} decoding="async" /></picture>
     <div className="store-hero-content"><span className="store-eyebrow">{banner?.label || "Технологии. С характером."}</span>
-      <Heading>{title || <>Ближе к тому,<em>что нравится.</em></>}</Heading>
+      <Heading>{title === "Твой мир. Новое измерение." ? <>Твой мир. <em>Новое измерение.</em></> : title || <>Твой мир. <em>Новое измерение.</em></>}</Heading>
       <p className="store-hero-description">{text(settings, "subtitle", banner?.subtitle || banner?.description || "Для больших планов, любимой музыки и всего, что делает ваш день особенным.")}</p>
       <div className="store-hero-actions">{settings.showButton !== false && (!banner || Boolean(text(settings,"buttonText",banner.buttonText))) && <Link href={safeStoreHref(text(settings, "buttonHref", banner?.buttonHref || "/catalog"))} className="store-button">{text(settings, "buttonText", banner?.buttonText || "Выбрать своё")}<StoreIcon name="arrow" /></Link>}{settings.showSecondaryButton !== false && (banner?.secondaryButtonText ? <Link href={safeStoreHref(banner.secondaryButtonHref, "/help")} className="store-text-link">{banner.secondaryButtonText}</Link> : !banner && <Link href="/new" className="store-text-link">Смотреть новинки</Link>)}</div>
     </div>
-    <div className="store-hero-bottom"><span>{banner ? banner.label || "Избранное из нашего каталога" : "Ваш ритм. Ваш выбор."}</span>{slides.length > 1 && <div className="store-hero-pagination" aria-label="Выбор баннера"><span className="store-slide-count">{Math.min(active + 1, slides.length)} / {slides.length}</span><button type="button" onClick={() => next(-1)} aria-label="Предыдущий баннер" className="store-hero-prev"><StoreIcon name="back" /></button>{slides.map((slide, index) => <button key={slide.id} type="button" aria-current={index === Math.min(active, slides.length - 1)} aria-label={`Баннер ${index + 1}: ${slide.title || slide.adminTitle}`} onClick={() => setActive(index)} />)}<button type="button" onClick={() => next(1)} aria-label="Следующий баннер" className="store-hero-next"><StoreIcon name="arrow" /></button></div>}</div>
+    <div className="store-hero-bottom" hidden={slides.length <= 1}><span>{banner ? banner.label || "Избранное из нашего каталога" : "Ваш ритм. Ваш выбор."}</span>{slides.length > 1 && <div className="store-hero-pagination" aria-label="Выбор баннера"><span className="store-slide-count">{Math.min(active + 1, slides.length)} / {slides.length}</span><button type="button" onClick={() => next(-1)} aria-label="Предыдущий баннер" className="store-hero-prev"><StoreIcon name="back" /></button>{slides.map((slide, index) => <button key={slide.id} type="button" aria-current={index === Math.min(active, slides.length - 1)} aria-label={`Баннер ${index + 1}: ${slide.title || slide.adminTitle}`} onClick={() => setActive(index)} />)}<button type="button" onClick={() => next(1)} aria-label="Следующий баннер" className="store-hero-next"><StoreIcon name="arrow" /></button></div>}</div>
   </section>;
 }
 
