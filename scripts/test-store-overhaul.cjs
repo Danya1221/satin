@@ -194,6 +194,6 @@ test('Studio lower homepage preserves editable benefits, links, thumbnails and f
  assert.equal((html.match(/class="studio-directory-item"/g)||[]).length,12);
  for(const slug of slugs) assert(fs.existsSync(path.join(root,'public/images/quantumm/studio/categories',slug+'.webp')));
  assert(html.includes('studio-trust-grid')); assert(html.includes('Наши преимущества')); assert(html.includes('Своя гарантия')); assert(html.includes('custom-benefit.webp'));
- assert(html.includes('studio-service-card-blue')); assert(html.includes('studio-service-card-peach')); assert(html.includes('Помощь покупателям'));
+ assert(html.includes('studio-service-cta')); assert(html.includes('studio-service-faq')); assert(!html.includes('studio-service-card-blue')); assert(!html.includes('data-featured="true"')); assert(html.includes('Помощь покупателям'));
  assert(html.includes('studio-theme-switch')); assert(html.includes('aria-label="Светлая тема"')); assert(html.includes('aria-label="Тёмная тема"'));
 });

@@ -359,13 +359,15 @@ function benefitIcon(title: string): StoreIconName {
 }
 
 function StudioBenefits({ benefits, settings }: { benefits: HomeBenefit[]; settings: BlockSettings }) {
-  const title = text(settings, "title", "Преимущества");
+  const configuredTitle = text(settings, "title", "Преимущества");
+  const title = configuredTitle === "Преимущества" ? "Покупайте уверенно" : configuredTitle;
+  const subtitle = text(settings, "subtitle");
   return <section className="studio-trust" aria-label={title}>
-    <div className="studio-trust-intro"><span className="studio-section-kicker">QUANTUMM <b>/ СЕРВИС</b></span><h2>{title}{!/[.!?…]$/.test(title) && <span>.</span>}</h2>{text(settings, "subtitle") && <p>{text(settings, "subtitle")}</p>}</div>
+    <div className="studio-trust-intro"><h2>{title}{!/[.!?…]$/.test(title) && <span>.</span>}</h2>{subtitle && subtitle !== "Почему выбирают Quantumm" && <p>{subtitle}</p>}</div>
     <div className="studio-trust-grid" data-count={benefits.length} data-style={text(settings,"style","cards")} aria-label="Преимущества магазина">
-      {benefits.map((benefit,index) => {
+      {benefits.map(benefit => {
         const content = <><span className="studio-trust-icon">{benefit.image ? <img src={benefit.image} alt="" width={30} height={30} loading="lazy" /> : <StoreIcon name={benefitIcon(benefit.title)} />}</span><div className="studio-trust-copy"><h3>{benefit.title}</h3>{benefit.description && <p>{benefit.description}</p>}</div>{benefit.href && <StoreIcon className="studio-trust-arrow" name="arrow" />}</>;
-        return benefit.href ? <Link className="studio-trust-card" data-featured={index===0} key={benefit.id} href={safeStoreHref(benefit.href)}>{content}</Link> : <div className="studio-trust-card" data-featured={index===0} key={benefit.id}>{content}</div>;
+        return benefit.href ? <Link className="studio-trust-card" key={benefit.id} href={safeStoreHref(benefit.href)}>{content}</Link> : <div className="studio-trust-card" key={benefit.id}>{content}</div>;
       })}
     </div>
   </section>;
@@ -381,10 +383,13 @@ function EditorialBlock({ settings }: { settings: BlockSettings }) {
 }
 
 function Support({ settings }: { settings: BlockSettings }) {
-  const title = text(settings, "title", "Сервис и поддержка");
+  const configuredTitle = text(settings, "title", "Сервис и поддержка");
+  const title = configuredTitle === "Сервис и поддержка" ? "Нужна помощь с выбором?" : configuredTitle;
+  const configuredSubtitle = text(settings, "subtitle", "Поможем с выбором и заказом.");
+  const subtitle = configuredSubtitle === "Поможем с выбором и заказом." ? "Подскажем и ответим на вопросы." : configuredSubtitle;
   return <section className="studio-service" aria-label={title}>
-    <div className="studio-service-intro"><h2>{title}{!/[.!?…]$/.test(title) && <span>.</span>}</h2><p>{text(settings, "subtitle", "Поможем разобраться в моделях, выбрать конфигурацию и ответим на вопросы о заказе.")}</p></div>
-    <Link href="/help" className="studio-service-card studio-service-card-blue"><StoreIcon className="studio-service-icon" name="help" /><div><span>ПОДБОР ТЕХНИКИ</span><h3>Давайте подберём вместе</h3><p>Напишите, что для вас важно</p></div><span className="studio-service-arrow"><StoreIcon name="arrow" /></span></Link>
-    <Link href="/faq" className="studio-service-card studio-service-card-peach"><StoreIcon className="studio-service-icon" name="bag" /><div><span>ИНФОРМАЦИЯ</span><h3>Всё о покупке</h3><p>Ответы на частые вопросы</p></div><span className="studio-service-arrow"><StoreIcon name="arrow" /></span></Link>
+    <span className="studio-service-emblem" aria-hidden="true"><StoreIcon name="help" /></span>
+    <div className="studio-service-intro"><h2>{title}</h2><p>{subtitle}</p></div>
+    <div className="studio-service-actions"><Link href="/help" className="studio-directory-action studio-service-cta">Связаться с нами<StoreIcon name="arrow" /></Link><Link href="/faq" className="studio-service-faq">Вопросы и ответы</Link></div>
   </section>;
 }
