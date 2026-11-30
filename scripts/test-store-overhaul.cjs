@@ -236,3 +236,19 @@ test('iPhone configurations stay within one card and unpriced positions cannot b
   assert.equal(catalog.positions[1].stock,2);
   assert.equal(catalog.positions[1].status,'active');
 });
+
+test('catalog filtering keeps one model card and carries uniquely matched options into its detail page', () => {
+  const { groupCatalogModelMatches } = require('../src/lib/catalog-model-matches.ts');
+  const product = {slug:'iphone-17',name:'iPhone 17',price:'Цена по запросу',colors:['#000000','#ffffff']};
+  const base = {modelSlug:product.slug,product,sku:'one',memory:'256 ГБ',color:'Black',sim:'eSIM',price:'Цена по запросу'};
+  const matches = groupCatalogModelMatches([base,{...base,sku:'two',color:'White'},{...base,sku:'three',modelSlug:'iphone-17-pro',product:{...product,slug:'iphone-17-pro'},color:'Silver'}]);
+  assert.equal(matches.length,2);
+  assert.equal(matches[0].product.name,'iPhone 17');
+  assert.equal(matches[0].product.price,'Цена по запросу');
+  const query = new URL(matches[0].href,'https://store.test').searchParams;
+  assert.equal(query.get('memory'),'256 ГБ');
+  assert.equal(query.get('sim'),'eSIM');
+  assert.equal(query.has('color'),false);
+  assert.equal(query.has('sku'),false);
+  assert.equal(new URL(matches[1].href,'https://store.test').searchParams.get('sku'),'three');
+});

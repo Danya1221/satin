@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "@/components/store-image";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { products as fallbackProducts, type ProductModel as CatalogProductBase } from "@/data/products";
 import { productPositions as fallbackProductPositions, type ProductPosition as CatalogPositionBase } from "@/data/product-positions";
@@ -12,10 +11,10 @@ import { CategoryGlyph } from "@/components/category-glyph";
 import { categoryArtwork } from "@/lib/category-artwork";
 import { SiteFooter } from "@/components/site-footer";
 import { ProductCarousel } from "@/components/product-carousel";
-import { useTheme } from "@/components/theme-provider";
 import { usePageContent, PageExtras } from "@/components/page-content";
 import { useStoreSettings } from "@/components/store-settings";
 import { StoreProductCard } from "@/components/store-product-card";
+import { groupCatalogModelMatches } from "@/lib/catalog-model-matches";
 import type { CSSProperties } from "react";
 import { ArrowIcon } from "@/components/arrow-icon";
 
@@ -146,10 +145,6 @@ function getModelImages(product: CatalogProductBase) {
  };
 
  return getCleanImages(productWithImages.image, productWithImages.images);
-}
-
-function getModelImage(product: ProductModel) {
- return getModelImages(product)[0] ?? "";
 }
 
 function getStatusName(status: string) {
@@ -367,34 +362,6 @@ function sanitizePriceInput(value: string) {
  return value.replace(/\D/g, "");
 }
 
-function getAvailabilityText(position: CatalogPosition) {
- if (position.status === "preorder") {
- return "Под заказ";
- }
-
- if (position.status === "out_of_stock" || position.stock <= 0) {
- return "Нет в наличии";
- }
-
- if (position.status === "active") {
- return position.stock > 0 ? `В наличии · ${position.stock} шт.` : "В наличии";
- }
-
- return getStatusName(position.status);
-}
-
-function getAvailabilityBadgeClass(position: CatalogPosition) {
- if (position.status === "active" && position.stock > 0) {
- return "bg-green-500/10 text-green-500";
- }
-
- if (position.status === "preorder") {
- return "bg-blue-500/10 text-blue-500";
- }
-
- return "bg-orange-500/10 text-orange-500";
-}
-
 function normalizeSearchText(value: string) {
  return value.toLowerCase().replace(/ё/g, "е").trim();
 }
@@ -522,7 +489,6 @@ export function CatalogView({
  positionsData = [],
  categoriesData = [],
 }: CatalogViewProps) {
- const { dark } = useTheme();
  const content = usePageContent("catalog");
  const site = useStoreSettings();
  const [pageLimit, setPageLimit] = useState(24);
@@ -906,6 +872,10 @@ export function CatalogView({
  return false;
  }
 
+ if ((minPrice > 0 || maxPrice > 0) && price <= 0) {
+ return false;
+ }
+
  if (minPrice > 0 && price < minPrice) {
  return false;
  }
@@ -956,6 +926,8 @@ export function CatalogView({
  return sortCatalogPositions(positionResults, sortMode);
  }, [catalogSearch, positionResults, sortMode]);
 
+ const matchedModels = useMemo(() => groupCatalogModelMatches(sortedPositionResults), [sortedPositionResults]);
+
  const productsByBrand = useMemo(() => {
  const grouped = visibleModelProducts.reduce<Record<string, ProductModel[]>>(
  (acc, product) => {
@@ -993,11 +965,11 @@ export function CatalogView({
  );
 
  const hasSearchQuery = Boolean(normalizedSearchQuery);
- const shouldShowPositionResults = Boolean(hasSpecificationFilters || hasSearchQuery);
+ const hasConfigurationMatches = Boolean(hasSpecificationFilters || hasSearchQuery);
  const hasActiveFilters = Boolean(onlyPopular || selectedBrand || hasSpecificationFilters || hasSearchQuery);
  const isCatalogCompletelyEmpty = allProducts.length === 0 && enrichedPositions.length === 0;
- const resultCount = shouldShowPositionResults
- ? positionResults.length
+ const resultCount = hasConfigurationMatches
+ ? matchedModels.length
  : visibleModelProducts.length;
  const isDefaultCatalogView =
  !onlyPopular &&
@@ -1022,14 +994,14 @@ export function CatalogView({
  : "Каталог техники";
 
  const pageDescription = normalizedSearchQuery
- ? "Показали товары и конкретные SKU, которые совпадают с поисковым запросом."
+ ? "Модели, соответствующие запросу. Выберите конфигурацию внутри карточки."
  : onlyPopular
  ? "Показаны модели, отмеченные в админке как популярные. Можно открыть карточку товара или уточнить подборку фильтрами."
  : isCatalogCompletelyEmpty
  ? "Мы готовим ассортимент. Выбери интересующий раздел или обратись за помощью с подбором техники."
- : shouldShowPositionResults
- ? "Показаны конкретные позиции / SKU из базы: фото, конфигурация, цена и наличие. Можно сразу открыть нужную комплектацию."
- : "Выберите устройство по категории, бренду или параметрам. В каталоге будут показаны конкретные позиции из БД.";
+ : hasConfigurationMatches
+ ? "Модели с подходящими конфигурациями. Откройте карточку, чтобы выбрать память, цвет и SIM."
+ : "Выберите устройство по категории, бренду или параметрам. Все конфигурации собраны внутри карточки модели.";
 
  const catalogTrail = [
  activeCategory?.name,
@@ -1353,7 +1325,6 @@ export function CatalogView({
  searchQuery={normalizedSearchQuery}
  priceFrom={priceFrom}
  priceTo={priceTo}
- showPositionResults={shouldShowPositionResults}
  resultCount={resultCount}
  onReset={handleResetCatalogState}
  />
@@ -1406,20 +1377,16 @@ export function CatalogView({
  )}
 
  <div className="min-w-0 flex-1">
- {shouldShowPositionResults ? (
- positionResults.length > 0 ? (
- <PositionGrid
- positions={sortedPositionResults}
- title={
- normalizedSearchQuery
- ? `Найдено по запросу “${normalizedSearchQuery}”`
- : selectedModel?.name ?? selectedBrand ?? activeCategory?.name ?? "Варианты товаров"
- }
- subtitle={`${positionResults.length} вариантов в подборке`}
- dark={dark}
- />
+ {hasConfigurationMatches ? (
+ matchedModels.length > 0 ? (
+ <div style={{ "--catalog-columns": Math.max(2, Math.min(5, Number(content.settings("catalog-grid").columns) || 4)) } as CSSProperties}>
+ <div className="store-catalog-grid">
+ {matchedModels.slice(0, site?.catalog?.showLoadMore === false ? undefined : pageLimit).map(({ product, href }) => <StoreProductCard key={product.slug} product={product} href={href} />)}
+ </div>
+ {site?.catalog?.showLoadMore !== false && matchedModels.length > pageLimit && <button className="store-button mt-6" type="button" onClick={() => setPageLimit(value => value + configuredLimit)}>Показать ещё</button>}
+ </div>
  ) : (
- <EmptyCatalogState onReset={resetSpecificationFilters} />
+ <EmptyCatalogState onReset={handleResetCatalogState} />
  )
  ) : sortedVisibleModelProducts.length > 0 ? (
  <div style={{ "--catalog-columns": Math.max(2, Math.min(5, Number(content.settings("catalog-grid").columns) || 4)) } as CSSProperties}>
@@ -1518,7 +1485,6 @@ function ActiveFilterSummary({
  searchQuery,
  priceFrom,
  priceTo,
- showPositionResults,
  resultCount,
  onReset,
 }: {
@@ -1532,7 +1498,6 @@ function ActiveFilterSummary({
  searchQuery: string;
  priceFrom: string;
  priceTo: string;
- showPositionResults: boolean;
  resultCount: number;
  onReset: () => void;
 }) {
@@ -1569,9 +1534,7 @@ function ActiveFilterSummary({
  </div>
 
  <p className="mt-2 text-sm text-muted sm:mt-3">
- {showPositionResults
- ? `Показаны позиции / SKU: ${resultCount}.`
- : `Показаны модели товаров: ${resultCount}.`}
+ {`Показаны модели товаров: ${resultCount}.`}
  </p>
  </div>
 
@@ -1584,127 +1547,6 @@ function ActiveFilterSummary({
  </button>
  </div>
  </section>
- );
-}
-
-function PositionGrid({
- positions,
- title,
- subtitle,
- dark,
-}: {
- positions: CatalogPosition[];
- title: string;
- subtitle: string;
- dark: boolean;
-}) {
- return (
- <section>
- <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
- <div>
- <h2 className="text-xl font-bold tracking-[-0.04em] sm:text-3xl">{title}</h2>
- <p className="mt-1 text-sm text-muted sm:mt-2">{subtitle}</p>
- </div>
- </div>
-
- <div className="store-position-grid mt-5">
- {positions.map((position) => (
- <PositionProductCard key={position.sku} position={position} dark={dark} />
- ))}
- </div>
- </section>
- );
-}
-
-function PositionProductCard({
- position,
- dark,
-}: {
- position: CatalogPosition;
- dark: boolean;
-}) {
- return (
- <Link
- href={`/product/${position.modelSlug}?sku=${encodeURIComponent(position.sku)}`}
- className={`store-position-card group block h-full rounded-[18px] border p-2 transition-all duration-500 hover:-translate-y-1 sm:rounded-3xl sm:p-4 ${
- dark
- ? "border-white/10 bg-white/[0.035] hover:border-blue-500/35 hover:bg-blue-500/[0.04]"
- : "border-black/10 bg-white hover:border-blue-500/35"
- }`}
- >
- <div
- className="photo-white-box flex aspect-square w-full items-center justify-center overflow-hidden rounded-[14px] bg-white text-slate-400 transition-colors duration-700 dark:bg-white sm:aspect-[3/4] sm:rounded-2xl"
- >
- {position.images?.[0] || getModelImage(position.product) ? (
- <Image quality={75} src={position.images?.[0] ?? getModelImage(position.product)}
- alt={position.title}
- className="h-full w-full object-contain p-2 sm:p-3"
- />
- ) : (
- "Фото товара"
- )}
- </div>
-
- <div className="px-0.5 pb-0.5 pt-2 sm:px-1 sm:pb-1 sm:pt-4">
- <div className="truncate text-[11px] text-muted sm:text-xs">
- {position.brand} · {position.productName}
- </div>
-
- <h3 className="mt-1 line-clamp-2 text-[13px] font-bold leading-tight sm:text-lg">
- {position.title}
- </h3>
-
- <div className="mt-2 hidden flex-wrap gap-2 text-xs text-muted sm:flex">
- {position.memory !== emptyValue && (
- <span className="rounded-full border border-theme px-2 py-1">
- {position.memory}
- </span>
- )}
-
- {position.sim !== emptyValue && (
- <span className="rounded-full border border-theme px-2 py-1">
- {position.sim}
- </span>
- )}
-
- <span className="flex items-center gap-1 rounded-full border border-theme px-2 py-1">
- <span
- className="h-3 w-3 rounded-full border border-theme"
- style={{ backgroundColor: position.colorHex }}
- />
- {position.color}
- </span>
- </div>
-
- <div className="mt-2 flex flex-col gap-1.5 sm:mt-4 sm:flex-row sm:items-end sm:justify-between sm:gap-3">
- <div>
- {position.oldPrice && (
- <div className="text-xs text-muted line-through">
- {position.oldPrice}
- </div>
- )}
-
- <p className="text-sm font-bold tracking-[-0.03em] sm:text-lg">
- {position.price}
- </p>
- </div>
-
- <div
- className={`w-fit rounded-full px-2.5 py-1 text-[11px] font-medium sm:px-3 sm:text-xs ${getAvailabilityBadgeClass(
- position
- )}`}
- >
- {getAvailabilityText(position)}
- </div>
- </div>
-
- <div className="mt-2 hidden text-xs text-muted-soft sm:block">Код товара: {position.sku}</div>
-
- <div className="mt-2 w-full rounded-xl bg-blue-600 py-2 text-center text-xs font-medium text-white transition-all duration-300 group-hover:bg-blue-500 sm:mt-5 sm:py-3 sm:text-sm">
- Открыть
- </div>
- </div>
- </Link>
  );
 }
 
