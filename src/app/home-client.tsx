@@ -201,7 +201,7 @@ const studioHighlights = [
 ];
 const studioSelections = [
   { slug: "smartphones", title: "Мобильная свобода", art: "phone-silver", tone: "cream" },
-  { slug: "laptops", title: "Продуктивность везде", art: "laptop-blue", tone: "ink" },
+  { slug: "laptops", title: "Работа везде", art: "laptop-blue", tone: "ink" },
   { slug: "headphones", title: "Чистый звук", art: "headphones-blue", tone: "blue-dark" },
   { slug: "home", title: "Умный дом", art: "speaker", tone: "cream" },
 ];
