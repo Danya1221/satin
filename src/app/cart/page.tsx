@@ -11,6 +11,7 @@ import type { ReactNode } from "react";
 import { products } from "@/data/products";
 import { productPositions } from "@/data/product-positions";
 import { SiteHeader } from "@/components/site-header";
+import { StoreIcon } from "@/components/store-icon";
 import { SiteFooter } from "@/components/site-footer";
 import { formatPrice, getPriceNumber } from "@/lib/product-pricing";
 import {
@@ -906,7 +907,7 @@ export default function CartPage() {
 
  <section className="mt-5 card rounded-[24px] p-6 text-center sm:mt-6 sm:rounded-[32px] sm:p-10">
  <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-600 text-xl text-white sm:h-16 sm:w-16 sm:text-2xl">
- 🛒
+ <StoreIcon name="bag" className="showroom-empty-icon" />
  </div>
 
  <h1 className="store-transaction-heading mt-4 text-3xl font-bold tracking-[-0.04em] sm:mt-6 sm:text-5xl">

@@ -116,10 +116,10 @@ async function seedSiteContent() {
     await prisma.siteBanner.create({
       data: {
         adminTitle: "Основной промо-баннер",
-        label: "QUANTUMM / TECH EDITION",
-        title: "Твой мир. Новое измерение.",
-        subtitle: "Технологии для работы, отдыха и жизни. Выбирай то, что двигает тебя вперёд.",
-        buttonText: "Исследовать каталог",
+        label: "QUANTUMM / DIGITAL SHOWROOM",
+        title: "Вне привычного.",
+        subtitle: "Технологии, которые меняют твой взгляд на повседневность.",
+        buttonText: "Открыть шоурум",
         buttonHref: "/catalog",
         secondaryButtonText: "Помощь с выбором",
         secondaryButtonHref: "/help",

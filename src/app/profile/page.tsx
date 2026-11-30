@@ -7,6 +7,7 @@ import Image from "@/components/store-image";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
+import { StoreIcon } from "@/components/store-icon";
 import { SiteFooter } from "@/components/site-footer";
 import type {
  CustomerStatusProgress,
@@ -447,7 +448,7 @@ export default function ProfilePage() {
  <section className="mt-10 grid min-h-[520px] place-items-center">
  <div className="card w-full max-w-[720px] rounded-[34px] p-8 text-center">
  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-2xl font-bold text-white">
- 👤
+ <StoreIcon name="user" className="showroom-empty-icon" />
  </div>
 
  <div className="mt-6 text-sm font-medium uppercase tracking-[0.2em] text-blue-500">

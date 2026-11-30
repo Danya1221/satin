@@ -35,6 +35,7 @@ export function SiteHeader() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [phoneOpen, setPhoneOpen] = useState(false);
   const phoneRoot = useRef<HTMLDivElement>(null);
+  const navMenu = useRef<HTMLDetailsElement>(null);
   const phoneButton = useRef<HTMLButtonElement>(null);
   const [history, setHistory] = useState<string[]>([]);
   const [results, setResults] = useState<SearchProduct[]>([]);
@@ -62,6 +63,7 @@ export function SiteHeader() {
     setQuery(new URLSearchParams(window.location.search).get("search") ?? "");
     setSearchOpen(false);
     setPhoneOpen(false);
+    navMenu.current?.removeAttribute("open");
   }, [pathname]);
 
   useEffect(() => {
@@ -159,6 +161,19 @@ export function SiteHeader() {
         <Link href="/" className="store-brand" aria-label={`${name} — главная`}>
           {logo ? <img src={logo} alt={name} width={170} height={40} decoding="async" onError={() => setFailedLogos(current => current.includes(logo) ? current : [...current, logo])} /> : <><span className="store-brand-mark" aria-hidden="true" /><span className="store-brand-word">{name}</span></>}
         </Link>
+        <nav className="store-nav showroom-nav" aria-label="Разделы магазина">
+          <Link href="/catalog" className="store-catalog-button store-nav-catalog" aria-current={pathname === "/catalog" ? "page" : undefined}><StoreIcon name="grid" /> Каталог</Link>
+          <Link href="/new" aria-current={isActive("/new") ? "page" : undefined}>Новинки</Link>
+          <details className="showroom-nav-dropdown" ref={navMenu} onKeyDown={event => { if (event.key === "Escape") { navMenu.current?.removeAttribute("open"); navMenu.current?.querySelector("summary")?.focus(); } }} onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) navMenu.current?.removeAttribute("open"); }}>
+            <summary>Разделы <span aria-hidden="true">⌄</span></summary>
+            <div className="showroom-nav-panel">
+              <div className="showroom-nav-panel-label">Исследуйте каталог</div>
+              {categories.length ? categories.map(category => <Link key={category.id} href={category.href || `/catalog/${category.slug || category.id}`} onClick={() => navMenu.current?.removeAttribute("open")} aria-current={isActive(category.href || `/catalog/${category.slug || category.id}`) ? "page" : undefined}>{category.name}<StoreIcon name="arrow" /></Link>) : <Link href="/catalog">Все товары</Link>}
+              <Link href="/faq" onClick={() => navMenu.current?.removeAttribute("open")}>Вопросы и ответы<StoreIcon name="arrow" /></Link>
+            </div>
+          </details>
+          <Link href="/help" aria-current={isActive("/help") ? "page" : undefined}>Подбор</Link>
+        </nav>
         <div className="store-search-root" ref={searchRoot} onKeyDown={event => {
           if (event.key === "Escape") { searchInput.current?.focus(); setSearchOpen(false); }
           if (event.key === "ArrowDown" && event.target === searchInput.current) { event.preventDefault(); searchRoot.current?.querySelector<HTMLAnchorElement>(".store-search-result")?.focus(); }
@@ -205,12 +220,6 @@ export function SiteHeader() {
           <Link href="/cart" className="store-header-action store-header-cart" aria-label={`Корзина${cartCount ? `, товаров: ${cartCount}` : ""}`}><StoreIcon name="bag" /><span>Корзина</span>{cartCount > 0 && <span className="store-count">{cartCount > 99 ? "99+" : cartCount}</span>}</Link>
         </div>
       </div>
-      <nav className="store-nav" aria-label="Разделы магазина">
-        <Link href="/catalog" className="store-catalog-button store-nav-catalog" aria-current={pathname === "/catalog" ? "page" : undefined}><StoreIcon name="grid" /> Каталог</Link>
-        <Link href="/new" aria-current={isActive("/new") ? "page" : undefined}>Новинки</Link><span className="store-nav-separator" aria-hidden="true" />
-        {categories.length ? categories.slice(0, 7).map(category => <Link key={category.id} href={category.href || `/catalog/${category.slug || category.id}`} aria-current={isActive(category.href || `/catalog/${category.slug || category.id}`) ? "page" : undefined}>{category.name}</Link>) : <Link href="/catalog">Все товары</Link>}
-        <Link href="/help" aria-current={isActive("/help") ? "page" : undefined}>Помощь с выбором</Link>
-      </nav>
     </header>
     <nav ref={bottomDock} className="store-bottom-nav" aria-label="Мобильное меню">
       {bottomNav.map(item => {

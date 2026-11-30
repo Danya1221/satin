@@ -140,6 +140,9 @@ test('Home categories use editorial artwork, preserve uploaded images, and fall 
   assert(html.includes('Смартфоны'));
   assert(html.includes('Ноутбуки'));
   assert(html.includes('data-has-image="false"'));
+  assert(html.includes('showroom-rail'));
+  assert(html.includes('Следующие категории'));
+  assert(html.includes('showroom-nav-dropdown'));
   assert(html.includes('smartphones.webp'));
   assert(html.includes('laptops.webp'));
   assert(html.includes('category-glyph'));

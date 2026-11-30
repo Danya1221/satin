@@ -4,7 +4,7 @@ const illustrated = new Set([
   "home", "vacuums", "beauty", "monitors", "gaming", "tv",
 ]);
 
-export const DEFAULT_HERO_ARTWORK = "/images/quantumm/hero.webp";
+export const DEFAULT_HERO_ARTWORK = "/images/quantumm/showroom.webp";
 
 export function categoryArtwork(slug: string) {
   return illustrated.has(slug) ? `/images/quantumm/${slug}.webp` : "";
