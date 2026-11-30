@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
+import { CategoryGlyph } from "@/components/category-glyph";
 import { SiteFooter } from "@/components/site-footer";
 import { StoreIcon, type StoreIconName } from "@/components/store-icon";
 import { ProductCarousel } from "@/components/product-carousel";
@@ -166,7 +167,7 @@ export function HomeModule({ block, data }: { block: HomePageBlock; data: HomePa
     const categories = (data.categories ?? []).slice(0, limit(settings, 12));
     if (!categories.length) return null;
     return <section className="store-section"><SectionHead eyebrow="Найдётся для каждого" title={text(settings, "title", "Что вам по душе?")} subtitle={text(settings, "subtitle")} action={settings.showButton !== false ? { text: text(settings, "buttonText", "Весь каталог"), href: text(settings, "buttonHref", "/catalog") } : undefined} />
-      <div className="store-categories">{categories.map(category => <Link key={category.id} className="store-category" href={categoryPath(category.slug || category.id)}><div className="store-category-image">{category.image ? <StoreImage src={category.image} alt="" width={200} height={180} sizes="(max-width: 639px) 28vw, 180px" /> : <StoreIcon name="grid" />}</div><strong>{category.name}</strong></Link>)}</div>
+      <div className="store-categories">{categories.map((category, index) => <Link key={category.id} className="store-category" data-has-image={Boolean(category.image)} href={categoryPath(category.slug || category.id)}><span className="store-category-index" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><div className="store-category-image">{category.image ? <StoreImage src={category.image} alt="" width={200} height={180} sizes="(max-width: 639px) 42vw, 180px" /> : <CategoryGlyph slug={category.slug || category.id} />}</div><div className="store-category-caption"><strong>{category.name}</strong><span className="store-category-arrow"><StoreIcon name="arrow" /></span></div></Link>)}</div>
     </section>;
   }
   if (type === "popular-products" || type === "product-carousel") {
@@ -213,7 +214,7 @@ function Hero({ banners, secondary = false, settings = {} }: { banners: HomeBann
   const title = text(settings, "title", banner?.title || banner?.adminTitle);
   const Heading = secondary ? "h2" : "h1";
   function next(direction: number) { if (slides.length > 1) setActive(current => (current + direction + slides.length) % slides.length); }
-  return <section className="store-hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={event => {if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);}} data-editorial={image === "/images/technology-hero.webp"} data-layout={banner?.layout || "image-bg"} data-title-size={banner?.titleSize} data-text-size={banner?.textSize} aria-roledescription={slides.length > 1 ? "карусель" : undefined} aria-label={title || "Техника для вашего ритма жизни"} onTouchStart={event => { touchX.current = event.touches[0].clientX; }} onTouchEnd={event => { if (touchX.current !== null && Math.abs(touchX.current - event.changedTouches[0].clientX) > 65) next(touchX.current > event.changedTouches[0].clientX ? 1 : -1); touchX.current = null; }}>
+  return <section className="store-hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={event => {if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);}} data-primary={!secondary} data-editorial={image === "/images/technology-hero.webp"} data-layout={banner?.layout || "image-bg"} data-title-size={banner?.titleSize} data-text-size={banner?.textSize} aria-roledescription={slides.length > 1 ? "карусель" : undefined} aria-label={title || "Техника для вашего ритма жизни"} onTouchStart={event => { touchX.current = event.touches[0].clientX; }} onTouchEnd={event => { if (touchX.current !== null && Math.abs(touchX.current - event.changedTouches[0].clientX) > 65) next(touchX.current > event.changedTouches[0].clientX ? 1 : -1); touchX.current = null; }}>
     <picture className="store-hero-media">{banner?.imageMobile && <source media="(max-width: 639px)" srcSet={banner.imageMobile} />}<img src={image} alt="" width={1536} height={1024} fetchPriority={secondary ? "auto" : "high"} loading={secondary ? "lazy" : "eager"} decoding="async" /></picture>
     <div className="store-hero-content"><span className="store-eyebrow">{banner?.label || "Технологии. С характером."}</span>
       <Heading>{title || <>Ближе к тому,<em>что нравится.</em></>}</Heading>

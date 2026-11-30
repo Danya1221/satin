@@ -116,11 +116,13 @@ async function seedSiteContent() {
     await prisma.siteBanner.create({
       data: {
         adminTitle: "Основной промо-баннер",
-        label: "Промо",
-        title: "Соберите витрину без кода",
-        subtitle: "Создавайте баннеры в редакторе и подключайте их к модулям главной.",
-        buttonText: "В каталог →",
+        label: "QUANTUMM / Техника",
+        title: "Будущее — в твоих руках.",
+        subtitle: "Смартфоны, ноутбуки, звук и аксессуары. Найди технику, которая подходит именно тебе.",
+        buttonText: "Открыть каталог",
         buttonHref: "/catalog",
+        secondaryButtonText: "Помощь с выбором",
+        secondaryButtonHref: "/help",
         placement: "home",
         tone: "blue",
         layout: "split",

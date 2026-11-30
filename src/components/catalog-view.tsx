@@ -8,6 +8,7 @@ import { productPositions as fallbackProductPositions, type ProductPosition as C
 import { getModelPriceRange, getPriceNumber } from "@/lib/product-pricing";
 import { buildCatalogSearch, matchesCatalogSearch, scoreCatalogSearchTarget, type CatalogSearchIntent } from "@/lib/search-v2";
 import { SiteHeader } from "@/components/site-header";
+import { CategoryGlyph } from "@/components/category-glyph";
 import { SiteFooter } from "@/components/site-footer";
 import { ProductCarousel } from "@/components/product-carousel";
 import { useTheme } from "@/components/theme-provider";
@@ -1249,7 +1250,7 @@ export function CatalogView({
  className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-[1.03]"
  />
  ) : (
- <div className="h-full w-full rounded-xl bg-blue-soft" />
+ <CategoryGlyph slug={category.slug || category.id} className="catalog-category-glyph" />
  )}
  </div>
  </button>

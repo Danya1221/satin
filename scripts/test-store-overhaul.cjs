@@ -126,3 +126,20 @@ test('Fresh storefront branding uses the original Quantumm logo, while custom br
   assert.equal(custom.branding.storeName, 'Custom');
   assert.equal(custom.branding.logoLight, '/my-logo.png');
 });
+
+test('Home categories use unique device glyphs only when no uploaded picture is configured', () => {
+  const html = render(React.createElement(Home,{initialData:{
+    pageBlocks:[{...block('categories','category-grid',{title:'Категории'}),updatedAt:stamp,createdAt:stamp}],
+    categories:[
+      {id:'phone',slug:'smartphones',name:'Смартфоны',href:'/catalog/smartphones',description:''},
+      {id:'laptop',slug:'laptops',name:'Ноутбуки',href:'/catalog/laptops',description:''},
+      {id:'custom',slug:'custom',name:'Фото категории',href:'/catalog/custom',description:'',image:'/images/technology-hero.webp'},
+    ]
+  }}));
+  assert(html.includes('Смартфоны'));
+  assert(html.includes('Ноутбуки'));
+  assert(html.includes('data-has-image="false"'));
+  assert(html.includes('category-glyph'));
+  assert(html.includes('data-has-image="true"'));
+  assert(html.includes('technology-hero.webp'));
+});
