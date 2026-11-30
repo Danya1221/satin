@@ -140,11 +140,11 @@ test('Home categories use editorial artwork, preserve uploaded images, and fall 
   assert(html.includes('Смартфоны'));
   assert(html.includes('Ноутбуки'));
   assert(html.includes('data-has-image="false"'));
-  assert(html.includes('showroom-rail'));
-  assert(html.includes('Следующие категории'));
+  assert(html.includes('studio-directory-grid'));
+  assert(!html.includes('Следующие категории'));
   assert(html.includes('showroom-nav-dropdown'));
-  assert(html.includes('smartphones.webp'));
-  assert(html.includes('laptops.webp'));
+  assert(html.includes('/studio/categories/smartphones.webp') || html.includes('%2Fstudio%2Fcategories%2Fsmartphones.webp'));
+  assert(html.includes('/studio/categories/laptops.webp') || html.includes('%2Fstudio%2Fcategories%2Flaptops.webp'));
   assert(html.includes('category-glyph'));
   assert(html.includes('data-has-image="true"'));
   assert(html.includes('technology-hero.webp'));
@@ -183,4 +183,17 @@ test('Studio homepage keeps uploaded single banners and multi-slide banner contr
  assert(custom.includes('/images/custom.webp')); assert(custom.includes('Мой баннер')); assert(!custom.includes('studio-intro-copy'));
  const multi = render(React.createElement(Home,{initialData:{pageBlocks:[block('hero','hero')],banners:[banner,{...banner,id:'second',title:'Второй баннер',sortOrder:2}]}}));
  assert(multi.includes('Следующий баннер')); assert(multi.includes('Предыдущий баннер'));
+});
+
+
+test('Studio lower homepage preserves editable benefits, links, thumbnails and footer themes', () => {
+ const slugs = ['smartphones','laptops','tablets','headphones','watches','accessories','home','vacuums','beauty','monitors','gaming','tv'];
+ const categories=slugs.map(slug=>({id:slug,slug,name:slug,description:'',href:'/catalog/'+slug}));
+ const benefits=[{id:'one',title:'Только оригинал',description:'Проверенные поставщики',enabled:true,href:'/returns',image:'',icon:'',sortOrder:1},{id:'two',title:'Своя гарантия',description:'Из редактора',enabled:true,href:'',image:'/custom-benefit.webp',icon:'',sortOrder:2}];
+ const html=render(React.createElement(Home,{initialData:{categories,benefits,pageBlocks:[block('categories','category-grid',{limit:12}),block('benefits','benefits',{title:'Наши преимущества',limit:6}),block('support','support',{title:'Помощь покупателям',subtitle:'Поддержка'})]}}));
+ assert.equal((html.match(/class="studio-directory-item"/g)||[]).length,12);
+ for(const slug of slugs) assert(fs.existsSync(path.join(root,'public/images/quantumm/studio/categories',slug+'.webp')));
+ assert(html.includes('studio-trust-grid')); assert(html.includes('Наши преимущества')); assert(html.includes('Своя гарантия')); assert(html.includes('custom-benefit.webp'));
+ assert(html.includes('studio-service-card-blue')); assert(html.includes('studio-service-card-peach')); assert(html.includes('Помощь покупателям'));
+ assert(html.includes('studio-theme-switch')); assert(html.includes('aria-label="Светлая тема"')); assert(html.includes('aria-label="Тёмная тема"'));
 });

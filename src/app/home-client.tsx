@@ -163,7 +163,11 @@ export function HomeModule({ block, data }: { block: HomePageBlock; data: HomePa
   const arrivals = (data.newArrivals ?? all.filter(product => product.isNew)).filter(product => product.slug !== "catalog");
   const banners = (data.banners ?? []).filter(banner => banner.enabled);
   if (type === "hero") return <Hero banners={banners.filter(banner => !banner.placement || banner.placement === "home" || banner.placement === "hero")} settings={settings} categories={data.categories} />;
-  if (type === "benefits") return <section className="store-section" data-benefit-style={text(settings, "style", "cards")}>{text(settings, "title") && <SectionHead title={text(settings, "title")} subtitle={text(settings, "subtitle")} />}<Benefits benefits={(data.benefits ?? []).filter(benefit => benefit.enabled).slice(0, limit(settings, 4))} /></section>;
+  if (type === "benefits") {
+    const benefits = (data.benefits ?? []).filter(benefit => benefit.enabled).slice(0, limit(settings, 4));
+    if (!benefits.length) return null;
+    return block.pageKey === "home" ? <StudioBenefits benefits={benefits} settings={settings} /> : <section className="store-section" data-benefit-style={text(settings, "style", "cards")}>{text(settings, "title") && <SectionHead title={text(settings, "title")} subtitle={text(settings, "subtitle")} />}<Benefits benefits={benefits} /></section>;
+  }
   if (type === "categories" || type === "category-grid") {
     const categories = (data.categories ?? []).slice(0, limit(settings, 12));
     if (!categories.length) return null;
@@ -227,8 +231,27 @@ function StudioCategoryGallery({ categories, settings }: { categories: HomeCateg
       <div className="studio-selection-head"><h2 id="studio-selection-title">Найди своё<span>.</span></h2><nav aria-label="Подборки по интересам">{activities.filter(item => find(item.slug)).map(item => <Link key={item.slug} href={categoryPath(item.slug)}><StoreIcon name={item.icon} /> {item.label}</Link>)}</nav></div>
       <div className="studio-selection-grid">{selections.map(item => { const category = find(item.slug)!; return <Link key={item.slug} className="studio-collection studio-small-collection" data-tone={item.tone} data-custom={Boolean(category.image)} href={categoryPath(category.slug || category.id)}><img src={category.image || `${studioArt}/${item.art}.webp`} alt="" loading="lazy" decoding="async" width={600} height={600} /><div className="studio-collection-copy"><h3>{item.title}</h3><StoreIcon name="arrow" /></div></Link>; })}</div>
     </section>}
-    <CategoryRail categories={categories} settings={settings} />
+    <StudioDirectory categories={categories} settings={settings} />
   </div>;
+}
+
+function StudioDirectory({ categories, settings }: { categories: HomeCategory[]; settings: BlockSettings }) {
+  const actionLabel = text(settings, "buttonText", "Весь каталог").replace(/\s*[→➜➡]+\s*$/, "");
+  return <section className="studio-directory" aria-label={text(settings, "title", "Категории")}>
+    <div className="studio-directory-head"><div><h2>{text(settings, "title", "Выберите категорию")}</h2>{text(settings, "subtitle") && text(settings, "subtitle") !== "Выберите направление и найдите свой идеальный гаджет" && <p>{text(settings, "subtitle")}</p>}</div>
+      {settings.showButton !== false && <Link href={safeStoreHref(text(settings, "buttonHref", "/catalog"))} className="studio-directory-action">{actionLabel === "Смотреть все категории" ? "Весь каталог" : actionLabel}<StoreIcon name="arrow" /></Link>}
+    </div>
+    <nav className="studio-directory-grid" aria-label="Все направления каталога">
+      {categories.map(category => {
+        const slug = category.slug || category.id;
+        const source = category.image || (categoryArtwork(slug) ? `${studioArt}/categories/${slug}.webp` : "");
+        return <Link className="studio-directory-item" key={category.id} href={categoryPath(slug)} data-has-image={Boolean(category.image)}>
+          <span className="studio-directory-image">{source ? <StoreImage src={source} alt="" width={120} height={120} sizes="60px" /> : <CategoryGlyph slug={slug} />}</span>
+          <span className="studio-directory-name">{category.name}</span><StoreIcon name="arrow" />
+        </Link>;
+      })}
+    </nav>
+  </section>;
 }
 
 function CategoryRail({ categories, settings }: { categories: HomeCategory[]; settings: BlockSettings }) {
@@ -327,6 +350,27 @@ function Benefits({ benefits }: { benefits: HomeBenefit[] }) {
   })}</div>;
 }
 
+function benefitIcon(title: string): StoreIconName {
+  if (/гаранти|оригинал|защит/i.test(title)) return "shield";
+  if (/достав|логист/i.test(title)) return "truck";
+  if (/оплат|платеж/i.test(title)) return "card";
+  if (/поддерж|помощ/i.test(title)) return "help";
+  return "check";
+}
+
+function StudioBenefits({ benefits, settings }: { benefits: HomeBenefit[]; settings: BlockSettings }) {
+  const title = text(settings, "title", "Преимущества");
+  return <section className="studio-trust" aria-label={title}>
+    <div className="studio-trust-intro"><span className="studio-section-kicker">QUANTUMM <b>/ СЕРВИС</b></span><h2>{title}{!/[.!?…]$/.test(title) && <span>.</span>}</h2>{text(settings, "subtitle") && <p>{text(settings, "subtitle")}</p>}</div>
+    <div className="studio-trust-grid" data-count={benefits.length} data-style={text(settings,"style","cards")} aria-label="Преимущества магазина">
+      {benefits.map((benefit,index) => {
+        const content = <><span className="studio-trust-icon">{benefit.image ? <img src={benefit.image} alt="" width={30} height={30} loading="lazy" /> : <StoreIcon name={benefitIcon(benefit.title)} />}</span><div className="studio-trust-copy"><h3>{benefit.title}</h3>{benefit.description && <p>{benefit.description}</p>}</div>{benefit.href && <StoreIcon className="studio-trust-arrow" name="arrow" />}</>;
+        return benefit.href ? <Link className="studio-trust-card" data-featured={index===0} key={benefit.id} href={safeStoreHref(benefit.href)}>{content}</Link> : <div className="studio-trust-card" data-featured={index===0} key={benefit.id}>{content}</div>;
+      })}
+    </div>
+  </section>;
+}
+
 function EditorialBlock({ settings }: { settings: BlockSettings }) {
   const { dark } = useTheme();
   const title = text(settings, "title");
@@ -337,5 +381,10 @@ function EditorialBlock({ settings }: { settings: BlockSettings }) {
 }
 
 function Support({ settings }: { settings: BlockSettings }) {
-  return <section className="store-support"><div><span className="store-eyebrow">Выбирайте спокойно</span><h2>{text(settings, "title", "Хорошая техника. Человеческая поддержка.")}</h2><p>{text(settings, "subtitle", "Поможем разобраться в моделях, выбрать конфигурацию и ответим на вопросы о заказе.")}</p></div><div className="store-support-options"><Link href="/help" className="store-support-option"><StoreIcon name="help" /><div><strong>Давайте подберём вместе</strong><span>Напишите, что для вас важно</span></div><StoreIcon name="arrow" /></Link><Link href="/faq" className="store-support-option"><StoreIcon name="bag" /><div><strong>Всё о покупке</strong><span>Ответы на частые вопросы</span></div><StoreIcon name="arrow" /></Link></div></section>;
+  const title = text(settings, "title", "Сервис и поддержка");
+  return <section className="studio-service" aria-label={title}>
+    <div className="studio-service-intro"><h2>{title}{!/[.!?…]$/.test(title) && <span>.</span>}</h2><p>{text(settings, "subtitle", "Поможем разобраться в моделях, выбрать конфигурацию и ответим на вопросы о заказе.")}</p></div>
+    <Link href="/help" className="studio-service-card studio-service-card-blue"><StoreIcon className="studio-service-icon" name="help" /><div><span>ПОДБОР ТЕХНИКИ</span><h3>Давайте подберём вместе</h3><p>Напишите, что для вас важно</p></div><span className="studio-service-arrow"><StoreIcon name="arrow" /></span></Link>
+    <Link href="/faq" className="studio-service-card studio-service-card-peach"><StoreIcon className="studio-service-icon" name="bag" /><div><span>ИНФОРМАЦИЯ</span><h3>Всё о покупке</h3><p>Ответы на частые вопросы</p></div><span className="studio-service-arrow"><StoreIcon name="arrow" /></span></Link>
+  </section>;
 }

@@ -53,10 +53,12 @@ test('A normal product opening never selects its only configuration; an explicit
   const props={product:{slug:'phone',name:'Phone',brand:'Test',images:[],price:'111 000 ₽'},positions:[position]};
   const render=extra=>renderToStaticMarkup(React.createElement(ThemeProvider,null,React.createElement(ProductDetailView,{...props,...extra})));
   const initial=render({});
-  assert(!initial.includes('aria-pressed="true"'));
+  // Theme selection in the shared footer is unrelated to SKU configuration.
+  const withoutFooter = html => html.replace(/<footer\b[\s\S]*?<\/footer>/g, '');
+  assert(!withoutFooter(initial).includes('aria-pressed="true"'));
   assert(initial.includes('Выберите конфигурацию'));
   const direct=render({selectedPosition:position});
-  assert.equal((direct.match(/aria-pressed="true"/g)||[]).length,3);
+  assert.equal((withoutFooter(direct).match(/aria-pressed="true"/g)||[]).length,3);
   assert(!direct.includes('class="store-config-hint"'));
 });
 test('Checkout notice lists all missing sections, including both name and phone', () => {
