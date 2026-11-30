@@ -11,6 +11,7 @@ let cookie = '';
 let state;
 const clone = value => structuredClone(value);
 const makeDb = get => ({
+  product: { findMany: async () => get().products || [] },
   siteSetting: {
     findUnique: async ({where}) => get().settings[where.key] || null,
     upsert: async ({where,create,update}) => { const current = get().settings[where.key]; return get().settings[where.key] = current ? {...current,...update} : {...create,updatedAt:new Date()}; },
@@ -220,4 +221,18 @@ test('Header reserves the Quantumm brand immediately before asynchronously loade
  assert.match(first, /class="store-brand studio-sidebar-brand"[^>]*>\s*<img[^>]*src="\/logo-light\.png"/);
  const custom=render(React.createElement(SiteHeader,{initialSettings:{branding:{storeName:'Custom',logoLight:'/custom.png',logoDark:'/custom.png'}}}));
  assert.match(custom, /class="store-brand studio-sidebar-brand"[^>]*>\s*<img[^>]*src="\/custom\.png"/);
+});
+
+test('iPhone configurations stay within one card and unpriced positions cannot be purchased', async () => {
+  const { getPublicCatalogData } = require('../src/lib/public-catalog-db.ts');
+  const base = {title:'iPhone 17',slug:'test-position',sku:'test-sku',memory:'256 ГБ',color:'Black',colorHex:'#202020',sim:'eSIM',images:[],price:0,oldPrice:null,stock:7,status:'active',relatedProductIds:[]};
+  state.products = [{id:'iphone-test',slug:'iphone-17',name:'iPhone 17',brand:'Apple',categorySlug:'smartphones',category:{name:'Смартфоны'},description:'',shortDescription:'',descriptionBlocks:[],characteristics:'',image:'',promoImage:'',images:[],colors:[],status:'active',isNew:false,isPopular:false,sortOrder:1,variants:[base,{...base,sku:'test-sku-2',slug:'test-position-2',memory:'512 ГБ',price:69000,stock:2}]}];
+  const catalog = await getPublicCatalogData();
+  assert.equal(catalog.productCards.length,1);
+  assert.equal(catalog.positions.length,2);
+  assert.equal(catalog.positions[0].price,'Цена по запросу');
+  assert.equal(catalog.positions[0].stock,0);
+  assert.equal(catalog.positions[0].status,'out_of_stock');
+  assert.equal(catalog.positions[1].stock,2);
+  assert.equal(catalog.positions[1].status,'active');
 });

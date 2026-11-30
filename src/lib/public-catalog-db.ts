@@ -210,10 +210,10 @@ function toPublicPosition(
     color: variant.color,
     colorHex: variant.colorHex,
     sim: variant.sim,
-    price: formatPrice(variant.price),
+    price: variant.price > 0 ? formatPrice(variant.price) : "Цена по запросу",
     oldPrice: variant.oldPrice ? formatPrice(variant.oldPrice) : "",
-    stock: variant.stock,
-    status: getVariantStatus(variant.status, variant.stock),
+    stock: variant.price > 0 ? variant.stock : 0,
+    status: getVariantStatus(variant.status, variant.price > 0 ? variant.stock : 0),
     images: publicImageUrls("variant", variant.sku, "images", Array.isArray(variant.images) ? variant.images : []),
     seoTitle: variant.seoTitle || `${variant.title} — купить в Quantumm`,
     seoDescription:
