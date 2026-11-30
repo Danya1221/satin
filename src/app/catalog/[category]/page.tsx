@@ -29,12 +29,12 @@ export async function generateMetadata({
 
   if (!activeCategory) {
     return {
-      title: "Категория не найдена — Neontech",
+      title: "Категория не найдена — Quantumm",
     };
   }
 
   return {
-    title: activeCategory.seoTitle || `${activeCategory.name} — каталог Neontech`,
+    title: activeCategory.seoTitle || `${activeCategory.name} — каталог Quantumm`,
     description: activeCategory.seoDescription || activeCategory.description,
   };
 }

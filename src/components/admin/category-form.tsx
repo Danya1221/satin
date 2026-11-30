@@ -217,7 +217,7 @@ export function CategoryForm({ category }: Props) {
               <input
                 value={seoTitle}
                 onChange={(event) => setSeoTitle(event.target.value)}
-                placeholder="Купить смартфоны — Neontech"
+                placeholder="Купить смартфоны — Quantumm"
                 className={inputClass}
               />
             </Field>

@@ -188,7 +188,7 @@ export function SupportConsole() {
         body: JSON.stringify({
           text: reply.trim(),
           role: "MANAGER",
-          name: "Менеджер Neontech",
+          name: "Менеджер Quantumm",
         }),
       });
 
@@ -211,7 +211,7 @@ export function SupportConsole() {
       <div className="mx-auto max-w-[1600px]">
         <header className="flex min-h-[76px] items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-6">
           <Link href="/nz-console" className="text-xl font-bold tracking-[-0.04em]">
-            Neontech Console
+            Quantumm Console
           </Link>
 
           <div className="hidden items-center gap-3 text-sm text-white/55 md:flex">

@@ -43,7 +43,7 @@ export default async function AdminSupportDetailPage({
       <div className="mx-auto max-w-[1200px]">
         <header className="flex min-h-[76px] items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-6">
           <Link href="/nz-console" className="text-xl font-bold tracking-[-0.04em]">
-            Neontech Console
+            Quantumm Console
           </Link>
 
           <Link
@@ -124,7 +124,7 @@ export default async function AdminSupportDetailPage({
               </div>
             ))}
           </div>
-          <SupportReplyForm requestId={ticket.number} managerName={session?.name || session?.login || "Менеджер Neontech"} />
+          <SupportReplyForm requestId={ticket.number} managerName={session?.name || session?.login || "Менеджер Quantumm"} />
         </section>
       </div>
     </main>

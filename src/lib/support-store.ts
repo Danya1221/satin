@@ -237,7 +237,7 @@ export async function createSupportRequest(input: {
   const message = normalizeText(input.message);
   const phone = normalizeText(input.phone);
   const email = normalizeText(input.email);
-  const customerName = normalizeText(input.customerName) || "Гость Neontech";
+  const customerName = normalizeText(input.customerName) || "Гость Quantumm";
 
   const customerId = normalizeText(input.customerId) || undefined;
 
@@ -302,7 +302,7 @@ export async function addSupportMessage(
 
   const role: SupportMessageRole = input.role === "MANAGER" ? "MANAGER" : "CLIENT";
   const text = normalizeText(input.text);
-  const name = normalizeText(input.name) || (role === "MANAGER" ? "Менеджер Neontech" : "Клиент");
+  const name = normalizeText(input.name) || (role === "MANAGER" ? "Менеджер Quantumm" : "Клиент");
 
   await prisma.supportMessage.create({
     data: {

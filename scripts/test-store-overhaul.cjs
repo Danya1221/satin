@@ -110,3 +110,19 @@ test('New information pages initialize without inserting an empty block batch', 
  assert.deepEqual(blocks, []);
  assert.equal(state.settings['page-blocks-initialized:delivery'].value, true);
 });
+
+test('Fresh storefront branding uses the original Quantumm logo, while custom branding remains editable', () => {
+  const { normalizeSiteEditorSettings } = require('../src/lib/site-settings-db.ts');
+  const defaults = normalizeSiteEditorSettings(undefined, false);
+  assert.equal(defaults.branding.storeName, 'Quantumm');
+  assert.equal(defaults.branding.logoLight, '/logo-light.png');
+  assert.equal(defaults.branding.logoDark, '/logo-light.png');
+  assert.equal(defaults.seo.homeTitle, 'Quantumm — магазин техники');
+  assert(fs.existsSync(path.join(root, 'public', defaults.branding.logoLight)));
+  assert(fs.existsSync(path.join(root, 'public', defaults.branding.favicon)));
+  const custom = normalizeSiteEditorSettings({
+    branding: { storeName: 'Custom', logoLight: '/my-logo.png' },
+  }, false);
+  assert.equal(custom.branding.storeName, 'Custom');
+  assert.equal(custom.branding.logoLight, '/my-logo.png');
+});

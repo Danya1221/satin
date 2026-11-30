@@ -121,7 +121,7 @@ export const moduleLibrary: ModuleDefinition[] = [
     pageKeys: ["home"],
     defaultSettings: {
       title: "Преимущества",
-      subtitle: "Почему выбирают Neontech",
+      subtitle: "Почему выбирают Quantumm",
       style: "cards",
       source: "library",
       limit: 6,

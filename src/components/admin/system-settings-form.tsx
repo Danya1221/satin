@@ -257,7 +257,7 @@ export function SystemSettingsForm({ initialSettings }: Props) {
       <div className="mx-auto max-w-[1440px]">
         <header className="flex min-h-[76px] flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.035] px-4 sm:px-6">
           <Link href="/nz-console" className="text-xl font-bold tracking-[-0.04em]">
-            Neontech Console
+            Quantumm Console
           </Link>
 
           <div className="hidden items-center gap-3 text-sm text-white/55 md:flex">

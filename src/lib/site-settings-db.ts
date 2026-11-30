@@ -175,18 +175,18 @@ const defaultHomeBlocks: HomeBlockSettings[] = [
 
 export const defaultSiteEditorSettings: SiteEditorSettings = {
   branding: {
-    storeName: "Neontech",
-    logoLight: "/logo-light.webp",
-    logoDark: "/logo-dark.webp",
+    storeName: "Quantumm",
+    logoLight: "/logo-light.png",
+    logoDark: "/logo-light.png",
     mobileLogo: "",
-    favicon: "/favicon.ico",
+    favicon: "/quantumm-icon-32.png",
     navIconHome: "⌂",
     navIconCatalog: "▦",
     navIconNew: "✦",
     navIconSupport: "?",
     navIconCart: "🛒",
     defaultTheme: "system",
-    accentColor: "#2563eb",
+    accentColor: "#ffad85",
     primaryColor: "#020814",
   },
   contacts: {
@@ -231,9 +231,9 @@ export const defaultSiteEditorSettings: SiteEditorSettings = {
     showProductFaq: false,
   },
   seo: {
-    homeTitle: "Neontech — магазин техники",
+    homeTitle: "Quantumm — магазин техники",
     homeDescription: "Оригинальная техника, быстрая доставка и поддержка при выборе.",
-    keywords: "техника, смартфоны, ноутбуки, гаджеты, Neontech",
+    keywords: "техника, смартфоны, ноутбуки, гаджеты, Quantumm",
   },
 };
 

@@ -6,10 +6,10 @@ import "./polish.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteEditorSettings().catch(() => null);
-  const name = site?.branding.storeName || "Магазин техники";
+  const name = site?.branding.storeName || "Quantumm";
   const title = site?.seo.homeTitle || name;
   const description = site?.seo.homeDescription || "Техника, аксессуары и помощь с выбором.";
-  return { applicationName: name, title, description, keywords: site?.seo.keywords, icons: site?.branding.favicon ? { icon: site.branding.favicon } : { icon: "/neontech-favicon.svg" }, openGraph: { title, description, siteName: name, type: "website", locale: "ru_RU" } };
+  return { manifest: "/site.webmanifest", applicationName: name, title, description, keywords: site?.seo.keywords, icons: site?.branding.favicon ? { icon: site.branding.favicon } : { icon: "/quantumm-icon-32.png" }, openGraph: { title, description, siteName: name, type: "website", locale: "ru_RU" } };
 }
 
 export const viewport = {
