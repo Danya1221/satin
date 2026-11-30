@@ -7,7 +7,8 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AuthModal } from "@/components/auth-modal";
 import { useTheme } from "@/components/theme-provider";
 import { StoreIcon, type StoreIconName } from "@/components/store-icon";
-import { useStoreSettings, storeContact } from "@/components/store-settings";
+import { CategoryGlyph } from "@/components/category-glyph";
+import { useStoreSettings, storeContact, type PublicStoreSettings } from "@/components/store-settings";
 
 type AuthMode = "login" | "register";
 type HeaderAuthUser = { role: "customer" | "admin"; profile?: { name?: string; lastName?: string; phone?: string; email?: string } };
@@ -21,12 +22,12 @@ const bottomNav: { key: "Home" | "Catalog" | "New" | "Support" | "Cart"; label: 
   { key: "Cart", label: "Корзина", href: "/cart", icon: "bag" },
 ];
 
-export function SiteHeader() {
+export function SiteHeader({ initialCategories, initialSettings }: { initialCategories?: HeaderCategory[]; initialSettings?: PublicStoreSettings } = {}) {
   const { dark, toggleTheme } = useTheme();
   const pathname = usePathname() || "/";
-  const site = useStoreSettings();
+  const site = useStoreSettings(initialSettings);
   const bottomDock = useDockHeight<HTMLElement>("--store-bottom-nav-height");
-  const [categories, setCategories] = useState<HeaderCategory[]>([]);
+  const [categories, setCategories] = useState<HeaderCategory[]>(initialCategories ?? []);
   const [cartCount, setCartCount] = useState(0);
   const [authUser, setAuthUser] = useState<HeaderAuthUser | null>(null);
   const [authMode, setAuthMode] = useState<AuthMode>("login");
@@ -44,7 +45,7 @@ export function SiteHeader() {
   const [failedLogos, setFailedLogos] = useState<string[]>([]);
   const searchRoot = useRef<HTMLDivElement>(null);
   const searchInput = useRef<HTMLInputElement>(null);
-  const name = site?.branding?.storeName?.trim() || "Магазин техники";
+  const name = site?.branding?.storeName?.trim() || "Quantumm";
   const preferredLogo = dark ? site?.branding?.logoLight : site?.branding?.logoDark;
   const alternateLogo = dark ? site?.branding?.logoDark : site?.branding?.logoLight;
   const logo = preferredLogo ? [preferredLogo, alternateLogo].find(value => value && !failedLogos.includes(value)) : undefined;
@@ -58,6 +59,8 @@ export function SiteHeader() {
     document.body.classList.add("has-mobile-bottom-nav");
     return () => document.body.classList.remove("has-mobile-bottom-nav");
   }, []);
+
+  useEffect(() => { if (initialCategories) setCategories(initialCategories); }, [initialCategories]);
 
   useEffect(() => {
     setQuery(new URLSearchParams(window.location.search).get("search") ?? "");
@@ -147,8 +150,29 @@ export function SiteHeader() {
   }
   function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); search(query); }
   const isActive = (href: string) => href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  const brand = <>{logo ? <img src={logo} alt={name} width={170} height={40} decoding="async" onError={() => setFailedLogos(current => current.includes(logo) ? current : [...current, logo])} /> : <><span className="store-brand-mark" aria-hidden="true" /><span className="store-brand-word">{site ? name : "Quantumm"}</span></>}</>;
+  const sidebarLinks: { href: string; label: string; icon: StoreIconName }[] = [
+    { href: "/catalog", label: "Каталог", icon: "grid" },
+    { href: "/new", label: "Новинки", icon: "sparkles" },
+    { href: "/favorites", label: "Избранное", icon: "heart" },
+    { href: "/help", label: "Подбор техники", icon: "help" },
+  ];
 
   return <>
+    <aside className="studio-sidebar" aria-label="Навигация Quantumm">
+      <Link href="/" className="store-brand studio-sidebar-brand" aria-label={`${name} — главная`}>{brand}</Link>
+      <nav aria-label="Основное меню" className="studio-sidebar-primary">
+        {sidebarLinks.map((item) => <Link key={item.href} href={item.href} data-catalog={item.href === "/catalog"} aria-current={isActive(item.href) || (pathname === "/" && item.href === "/catalog") ? "page" : undefined}><StoreIcon name={item.icon} /><span>{item.label}</span>{item.href === "/catalog" && <StoreIcon className="studio-sidebar-arrow" name="arrow" />}</Link>)}
+      </nav>
+      <nav aria-label="Категории каталога" className="studio-sidebar-categories">
+        <p>Категории</p>
+        {categories.length ? categories.map(category => {
+          const href = category.href || `/catalog/${category.slug || category.id}`;
+          return <Link key={category.id} href={href} aria-current={isActive(href) ? "page" : undefined}><CategoryGlyph slug={category.slug || category.id} /><span>{category.name}</span></Link>;
+        }) : <Link href="/catalog"><StoreIcon name="grid" /><span>Все разделы</span></Link>}
+      </nav>
+      <Link className="studio-sidebar-support" href="/faq"><StoreIcon name="help" /> Помощь покупателям <StoreIcon name="arrow" /></Link>
+    </aside>
     <header className="store-header">
       <div className="store-utility">
         <span className="store-utility-tag">Техника для вашего ритма жизни</span>
@@ -159,7 +183,7 @@ export function SiteHeader() {
       </div>
       <div className="store-header-main">
         <Link href="/" className="store-brand" aria-label={`${name} — главная`}>
-          {logo ? <img src={logo} alt={name} width={170} height={40} decoding="async" onError={() => setFailedLogos(current => current.includes(logo) ? current : [...current, logo])} /> : <><span className="store-brand-mark" aria-hidden="true" /><span className="store-brand-word">{name}</span></>}
+          {brand}
         </Link>
         <nav className="store-nav showroom-nav" aria-label="Разделы магазина">
           <Link href="/catalog" className="store-catalog-button store-nav-catalog" aria-current={pathname === "/catalog" ? "page" : undefined}><StoreIcon name="grid" /> Каталог</Link>
@@ -180,7 +204,7 @@ export function SiteHeader() {
         }} onBlur={event => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false); }}>
           <form className="store-search" role="search" onSubmit={submit}>
             <StoreIcon name="search" />
-            <input ref={searchInput} value={query} onChange={event => { setQuery(event.target.value); setSearchOpen(true); setPhoneOpen(false); }} onFocus={() => { setSearchOpen(true); setPhoneOpen(false); }} aria-label="Поиск товаров" aria-controls={searchOpen ? "store-search-results" : undefined} placeholder="Найти то самое" autoComplete="off" type="search" />
+            <input ref={searchInput} value={query} onChange={event => { setQuery(event.target.value); setSearchOpen(true); setPhoneOpen(false); }} onFocus={() => { setSearchOpen(true); setPhoneOpen(false); }} aria-label="Поиск товаров" aria-controls={searchOpen ? "store-search-results" : undefined} placeholder="Поиск техники" autoComplete="off" type="search" />
             {query && <button type="button" aria-label="Очистить поиск" onClick={() => { setQuery(""); searchInput.current?.focus(); }}><StoreIcon name="close" /></button>}
             <button type="submit" aria-label="Найти товары"><StoreIcon name="arrow" /></button>
           </form>
@@ -201,6 +225,7 @@ export function SiteHeader() {
           </div>}
         </div>
         <div className="store-header-actions">
+          <Link href="/delivery" className="studio-delivery-link" aria-label="Условия доставки"><StoreIcon name="bag" /> Доставка</Link>
           <button type="button" className="store-header-action" onClick={toggleTheme} aria-label={dark ? "Включить светлую тему" : "Включить тёмную тему"}><StoreIcon name={dark ? "sun" : "moon"} /><span>Тема</span></button>
           <div ref={phoneRoot} className="store-phone" onBlur={event => {
             if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setPhoneOpen(false);

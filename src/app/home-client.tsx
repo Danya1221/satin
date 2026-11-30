@@ -149,7 +149,7 @@ export default function Home({ initialData = {} }: { initialData?: HomePayload }
   const blocks = (data.pageBlocks ?? defaultBlocks)
     .filter(block => block.enabled).sort((a, b) => a.sortOrder - b.sortOrder);
   return <main className="storefront storefront-home min-h-screen"><div className="storefront-shell">
-    <SiteHeader />
+    <SiteHeader initialCategories={data.categories} initialSettings={data.siteSettings} />
     {blocks.map(block => <HomeModule key={block.id} block={block} data={data} />)}
     <SiteFooter initialSettings={data.siteSettings} />
   </div></main>;
@@ -162,12 +162,12 @@ export function HomeModule({ block, data }: { block: HomePageBlock; data: HomePa
   const popular = (data.popularProducts ?? all.filter(product => product.isPopular)).filter(product => product.slug !== "catalog");
   const arrivals = (data.newArrivals ?? all.filter(product => product.isNew)).filter(product => product.slug !== "catalog");
   const banners = (data.banners ?? []).filter(banner => banner.enabled);
-  if (type === "hero") return <Hero banners={banners.filter(banner => !banner.placement || banner.placement === "home" || banner.placement === "hero")} settings={settings} />;
+  if (type === "hero") return <Hero banners={banners.filter(banner => !banner.placement || banner.placement === "home" || banner.placement === "hero")} settings={settings} categories={data.categories} />;
   if (type === "benefits") return <section className="store-section" data-benefit-style={text(settings, "style", "cards")}>{text(settings, "title") && <SectionHead title={text(settings, "title")} subtitle={text(settings, "subtitle")} />}<Benefits benefits={(data.benefits ?? []).filter(benefit => benefit.enabled).slice(0, limit(settings, 4))} /></section>;
   if (type === "categories" || type === "category-grid") {
     const categories = (data.categories ?? []).slice(0, limit(settings, 12));
     if (!categories.length) return null;
-    return <CategoryRail categories={categories} settings={settings} />;
+    return block.pageKey === "home" ? <StudioCategoryGallery categories={categories} settings={settings} /> : <CategoryRail categories={categories} settings={settings} />;
   }
   if (type === "popular-products" || type === "product-carousel") {
     const filter = text(settings, "filter", "all");
@@ -191,6 +191,44 @@ export function HomeModule({ block, data }: { block: HomePageBlock; data: HomePa
   }
   if (type === "text-image") return <EditorialBlock settings={settings} />;
   return null;
+}
+
+const studioArt = "/images/quantumm/studio";
+const studioHighlights = [
+  { slug: "smartphones", art: "phone-silver", tone: "cream", detail: "Флагманы и больше" },
+  { slug: "laptops", art: "laptop-blue", tone: "ink", detail: "Работа, учёба, творчество" },
+  { slug: "headphones", art: "headphones-violet", tone: "blue", detail: "Музыка без компромиссов" },
+];
+const studioSelections = [
+  { slug: "smartphones", title: "Мобильная свобода", art: "phone-silver", tone: "cream" },
+  { slug: "laptops", title: "Продуктивность везде", art: "laptop-blue", tone: "ink" },
+  { slug: "headphones", title: "Чистый звук", art: "headphones-blue", tone: "blue-dark" },
+  { slug: "home", title: "Умный дом", art: "speaker", tone: "cream" },
+];
+
+function StudioCategoryGallery({ categories, settings }: { categories: HomeCategory[]; settings: BlockSettings }) {
+  const find = (slug: string) => categories.find(category => (category.slug || category.id) === slug);
+  const highlights = studioHighlights.filter(item => find(item.slug));
+  const selections = studioSelections.filter(item => find(item.slug));
+  const activities = [
+    { slug: "laptops", label: "Для работы", icon: "sparkles" },
+    { slug: "gaming", label: "Для игр", icon: "grid" },
+    { slug: "watches", label: "Для спорта", icon: "check" },
+    { slug: "home", label: "Для дома", icon: "home" },
+  ] as const;
+  return <div className="studio-category-gallery">
+    {highlights.length > 0 && <section className="studio-highlights" aria-label="Главные направления каталога">
+      {highlights.map(item => { const category = find(item.slug)!; return <Link key={item.slug} href={categoryPath(category.slug || category.id)} className="studio-collection" data-tone={item.tone} data-custom={Boolean(category.image)}>
+        <img src={category.image || `${studioArt}/${item.art}.webp`} alt="" loading="lazy" decoding="async" width={600} height={600} />
+        <div className="studio-collection-copy"><h2>{category.name}</h2><StoreIcon name="arrow" /><p>{category.description || item.detail}</p></div>
+      </Link>; })}
+    </section>}
+    {selections.length > 0 && <section className="studio-selection" aria-labelledby="studio-selection-title">
+      <div className="studio-selection-head"><h2 id="studio-selection-title">Найди своё<span>.</span></h2><nav aria-label="Подборки по интересам">{activities.filter(item => find(item.slug)).map(item => <Link key={item.slug} href={categoryPath(item.slug)}><StoreIcon name={item.icon} /> {item.label}</Link>)}</nav></div>
+      <div className="studio-selection-grid">{selections.map(item => { const category = find(item.slug)!; return <Link key={item.slug} className="studio-collection studio-small-collection" data-tone={item.tone} data-custom={Boolean(category.image)} href={categoryPath(category.slug || category.id)}><img src={category.image || `${studioArt}/${item.art}.webp`} alt="" loading="lazy" decoding="async" width={600} height={600} /><div className="studio-collection-copy"><h3>{item.title}</h3><StoreIcon name="arrow" /></div></Link>; })}</div>
+    </section>}
+    <CategoryRail categories={categories} settings={settings} />
+  </div>;
 }
 
 function CategoryRail({ categories, settings }: { categories: HomeCategory[]; settings: BlockSettings }) {
@@ -237,7 +275,7 @@ function SectionHead({ eyebrow, title, subtitle, action }: { eyebrow?: string; t
   return <div className="store-section-head"><div>{eyebrow && <span className="store-eyebrow">{eyebrow}</span>}<h2>{title}</h2>{subtitle && <p>{subtitle}</p>}</div>{action && <Link href={safeStoreHref(action.href)} className="store-text-link">{action.text.replace(/\s*[→➜➡]+\s*$/, "")}<StoreIcon name="arrow" /></Link>}</div>;
 }
 
-function Hero({ banners, secondary = false, settings = {} }: { banners: HomeBanner[]; secondary?: boolean; settings?: BlockSettings }) {
+function Hero({ banners, secondary = false, settings = {}, categories = [] }: { banners: HomeBanner[]; secondary?: boolean; settings?: BlockSettings; categories?: HomeCategory[] }) {
   const { dark } = useTheme();
   const [active, setActive] = useState(0);
   const [paused,setPaused] = useState(false);
@@ -253,6 +291,21 @@ function Hero({ banners, secondary = false, settings = {} }: { banners: HomeBann
   const title = text(settings, "title", banner?.title || banner?.adminTitle);
   const Heading = secondary ? "h2" : "h1";
   function next(direction: number) { if (slides.length > 1) setActive(current => (current + direction + slides.length) % slides.length); }
+  // The stock hero gets the new editorial composition. Uploaded banners and multi-slide promos keep their original editor-controlled carousel.
+  if (!secondary && slides.length <= 1 && image === DEFAULT_HERO_ARTWORK && !banner?.imageMobile) {
+    const heading = title || "Техника. По-твоему.";
+    const categoryHref = (slug: string) => categories.some(category => (category.slug || category.id) === slug) ? categoryPath(slug) : "/catalog";
+    return <section className="studio-intro" aria-label={heading}>
+      <div className="studio-intro-copy">
+        <span className="studio-intro-label">{banner?.label || "Современная электроника"}<i /></span>
+        <h1>{heading === "Техника. По-твоему." ? <>Техника.<br /><em>По-твоему.</em></> : heading}</h1>
+        <p>{text(settings, "subtitle", banner?.subtitle || banner?.description || "Современная электроника для твоего ритма.")}</p>
+        <div className="studio-intro-actions">{settings.showButton !== false && (!banner || Boolean(text(settings, "buttonText", banner.buttonText))) && <Link className="store-button studio-intro-cta" href={safeStoreHref(text(settings,"buttonHref",banner?.buttonHref || "/catalog"))}>{text(settings,"buttonText",banner?.buttonText || "Открыть каталог")}<StoreIcon name="arrow" /></Link>}{settings.showSecondaryButton !== false && banner?.secondaryButtonText && <Link className="studio-intro-help" href={safeStoreHref(banner.secondaryButtonHref, "/help")}>{banner.secondaryButtonText} <StoreIcon name="arrow" /></Link>}</div>
+      </div>
+      <Link className="studio-feature studio-feature-phone" href={categoryHref("smartphones")} aria-label="Смартфоны — в каталог"><img src={`${studioArt}/phone-orange.webp`} alt="" width={720} height={720} fetchPriority="high" decoding="async" /><span>Мобильная<br />техника<i /></span><StoreIcon name="arrow" /></Link>
+      <Link className="studio-feature studio-feature-audio" href={categoryHref("headphones")} aria-label="Наушники — в каталог"><img src={`${studioArt}/headphones-blue.webp`} alt="" width={720} height={720} fetchPriority="high" decoding="async" /><span>Премиум-<br />звук<i /></span><StoreIcon name="arrow" /></Link>
+    </section>;
+  }
   return <section className="store-hero" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocusCapture={() => setPaused(true)} onBlurCapture={event => {if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);}} data-primary={!secondary} data-editorial={image === DEFAULT_HERO_ARTWORK} data-slides={slides.length} data-layout={banner?.layout || "image-bg"} data-title-size={banner?.titleSize} data-text-size={banner?.textSize} aria-roledescription={slides.length > 1 ? "карусель" : undefined} aria-label={title || "Техника для вашего ритма жизни"} onTouchStart={event => { touchX.current = event.touches[0].clientX; }} onTouchEnd={event => { if (touchX.current !== null && Math.abs(touchX.current - event.changedTouches[0].clientX) > 65) next(touchX.current > event.changedTouches[0].clientX ? 1 : -1); touchX.current = null; }}>
     <picture className="store-hero-media">{banner?.imageMobile && <source media="(max-width: 639px)" srcSet={banner.imageMobile} />}<img src={image} alt="" width={1600} height={900} fetchPriority={secondary ? "auto" : "high"} loading={secondary ? "lazy" : "eager"} decoding="async" /></picture>
     <div className="store-hero-content"><span className="store-eyebrow">{banner?.label || "Технологии. С характером."}</span>

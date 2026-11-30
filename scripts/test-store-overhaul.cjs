@@ -157,3 +157,30 @@ test('Every built-in Quantumm artwork resolves to an existing optimized static a
   assert(fs.existsSync(path.join(root,'public',DEFAULT_HERO_ARTWORK)));
   assert.equal(categoryArtwork('custom-slug'), '');
 });
+
+test('Studio homepage renders a real sidebar, theme control and independent category features', () => {
+  const categories = [
+    { id:'phone',slug:'smartphones',name:'Смартфоны',description:'',href:'/catalog/smartphones' },
+    { id:'audio',slug:'headphones',name:'Наушники',description:'',href:'/catalog/headphones' },
+    { id:'laptop',slug:'laptops',name:'Ноутбуки',description:'',href:'/catalog/laptops' },
+  ];
+  const html = render(React.createElement(Home,{ initialData:{ categories, pageBlocks:[block('hero','hero'),block('categories','category-grid')] } }));
+  assert(html.includes('studio-sidebar'));
+  assert(html.includes('Категории каталога'));
+  assert(html.includes('Включить тёмную тему'));
+  assert(html.includes('studio-intro'));
+  assert(html.includes('По-твоему.'));
+  assert(html.includes('studio-highlights'));
+  assert(html.includes('href="/catalog/smartphones"'));
+  assert(html.includes('href="/catalog/headphones"'));
+  assert(html.includes('Найди своё'));
+  for (const image of ['phone-orange','headphones-blue','laptop-blue','phone-silver','headphones-violet','speaker']) assert(fs.existsSync(path.join(root,'public/images/quantumm/studio',image+'.webp')));
+});
+
+test('Studio homepage keeps uploaded single banners and multi-slide banner controls', () => {
+ const banner = {id:'custom',title:'Мой баннер',adminTitle:'Мой баннер',enabled:true,placement:'home',imageLight:'/images/custom.webp',sortOrder:1};
+ const custom = render(React.createElement(Home,{initialData:{pageBlocks:[block('hero','hero')],banners:[banner]}}));
+ assert(custom.includes('/images/custom.webp')); assert(custom.includes('Мой баннер')); assert(!custom.includes('studio-intro-copy'));
+ const multi = render(React.createElement(Home,{initialData:{pageBlocks:[block('hero','hero')],banners:[banner,{...banner,id:'second',title:'Второй баннер',sortOrder:2}]}}));
+ assert(multi.includes('Следующий баннер')); assert(multi.includes('Предыдущий баннер'));
+});

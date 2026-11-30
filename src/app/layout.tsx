@@ -5,6 +5,7 @@ import "./globals.css";
 import "./polish.css";
 import "./quantumm.css";
 import "./showroom.css";
+import "./studio.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteEditorSettings().catch(() => null);
