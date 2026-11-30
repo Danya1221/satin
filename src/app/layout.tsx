@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { getSiteEditorSettings } from "@/lib/site-settings-db";
 import { ThemeProvider } from "@/components/theme-provider";
+import { StoreNavigationProvider } from "@/components/store-navigation";
+import { getPublicNavigationCategories } from "@/lib/public-categories-db";
 import "./globals.css";
 import "./polish.css";
 import "./quantumm.css";
@@ -21,11 +23,12 @@ export const viewport = {
   maximumScale: 5,
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const initialCategories = await getPublicNavigationCategories().catch(() => null);
   return (
     <html lang="ru" suppressHydrationWarning>
       <head>
@@ -33,7 +36,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: `try { document.documentElement.classList.toggle("dark", localStorage.getItem("netizen-theme") === "dark"); } catch {}` }} />
       </head>
       <body>
-        <ThemeProvider>{children}</ThemeProvider>
+        <ThemeProvider><StoreNavigationProvider initialCategories={initialCategories}>{children}</StoreNavigationProvider></ThemeProvider>
       </body>
     </html>
   );

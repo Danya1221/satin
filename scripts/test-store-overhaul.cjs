@@ -30,7 +30,7 @@ const makeDb = get => ({
     findUnique: async ({where}) => get().benefits?.[where.id] || null,
     update: async ({where,data}) => get().benefits[where.id] = {...get().benefits[where.id],...data,updatedAt:new Date()},
   },
-  category: { findFirst: async ({where}) => where.slug === 'смартфон' ? {slug:'смартфон',name:'Смартфоны',description:'',image:'',seoTitle:'',seoDescription:''} : null },
+  category: { findFirst: async ({where}) => where.slug === 'смартфон' ? {slug:'смартфон',name:'Смартфоны',description:'',image:'',seoTitle:'',seoDescription:''} : null, findMany: async ({where,select}) => (get().categories || []).filter(category => category.status === where.status).map(category => select ? Object.fromEntries(Object.keys(select).map(key=>[key,category[key]])) : category) },
   supportRequest: { findFirst: async ({where}) => get().requests.find(record => where.OR.some(condition => condition.id === record.id || condition.publicId === record.publicId)) || null },
 });
 const prisma = makeDb(() => state);
@@ -196,4 +196,19 @@ test('Studio lower homepage preserves editable benefits, links, thumbnails and f
  assert(html.includes('studio-trust-grid')); assert(html.includes('Наши преимущества')); assert(html.includes('Своя гарантия')); assert(html.includes('custom-benefit.webp'));
  assert(html.includes('studio-service-cta')); assert(html.includes('studio-service-faq')); assert(!html.includes('studio-service-card-blue')); assert(!html.includes('data-featured="true"')); assert(html.includes('Помощь покупателям'));
  assert(html.includes('studio-theme-switch')); assert(html.includes('aria-label="Светлая тема"')); assert(html.includes('aria-label="Тёмная тема"'));
+});
+
+test('Navigation payload contains only active categories and omits image data', async () => {
+ const { getPublicNavigationCategories } = require('../src/lib/public-categories-db.ts');
+ state.categories=[{slug:'смартфоны',name:'Смартфоны',status:'active',image:'data:image/png;base64,abc'},{slug:'hidden',name:'Скрытая',status:'inactive'}];
+ const categories=await getPublicNavigationCategories();
+ assert.deepEqual(categories,[{id:'смартфоны',slug:'смартфоны',name:'Смартфоны',href:'/catalog/'+encodeURIComponent('смартфоны')}]);
+});
+
+test('A header without page-specific category props renders the shared root navigation synchronously', () => {
+ const { StoreNavigationProvider } = require('../src/components/store-navigation.tsx');
+ const { SiteHeader } = require('../src/components/site-header.tsx');
+ const categories=[{id:'phone',slug:'smartphones',name:'Смартфоны',href:'/catalog/smartphones'},{id:'watch',slug:'watches',name:'Часы',href:'/catalog/watches'}];
+ const html=render(React.createElement(StoreNavigationProvider,{initialCategories:categories},React.createElement(SiteHeader)));
+ assert(html.includes('Смартфоны')); assert(html.includes('Часы')); assert(!html.includes('Все разделы')); assert(html.includes('Помощь покупателям'));
 });

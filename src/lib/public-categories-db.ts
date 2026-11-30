@@ -15,6 +15,16 @@ export type PublicCategory = {
   seoDescription: string;
 };
 
+/** Small navigation payload; category photos are deliberately not selected. */
+export async function getPublicNavigationCategories() {
+  const categories = await prisma.category.findMany({
+    where: { status: "active" },
+    orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    select: { slug: true, name: true },
+  });
+  return categories.map(category => ({ id: category.slug, slug: category.slug, name: category.name, href: categoryPath(category.slug) }));
+}
+
 export async function getPublicCategoriesFromDb(): Promise<PublicCategory[]> {
   const categories = await prisma.category.findMany({
     where: {

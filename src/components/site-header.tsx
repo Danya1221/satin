@@ -8,12 +8,12 @@ import { AuthModal } from "@/components/auth-modal";
 import { useTheme } from "@/components/theme-provider";
 import { StoreIcon, type StoreIconName } from "@/components/store-icon";
 import { CategoryGlyph } from "@/components/category-glyph";
+import { useStoreNavigation, type HeaderCategory } from "@/components/store-navigation";
 import { useStoreSettings, storeContact, type PublicStoreSettings } from "@/components/store-settings";
 
 type AuthMode = "login" | "register";
 type HeaderAuthUser = { role: "customer" | "admin"; profile?: { name?: string; lastName?: string; phone?: string; email?: string } };
 type SearchProduct = { slug: string; name: string; brand: string; image: string; price: string };
-type HeaderCategory = { id: string; name: string; slug?: string; href?: string };
 const bottomNav: { key: "Home" | "Catalog" | "New" | "Support" | "Cart"; label: string; href: string; icon: StoreIconName }[] = [
   { key: "Home", label: "Главная", href: "/", icon: "home" },
   { key: "Catalog", label: "Каталог", href: "/catalog", icon: "grid" },
@@ -27,7 +27,8 @@ export function SiteHeader({ initialCategories, initialSettings }: { initialCate
   const pathname = usePathname() || "/";
   const site = useStoreSettings(initialSettings);
   const bottomDock = useDockHeight<HTMLElement>("--store-bottom-nav-height");
-  const [categories, setCategories] = useState<HeaderCategory[]>(initialCategories ?? []);
+  const sharedCategories = useStoreNavigation();
+  const categories = sharedCategories ?? initialCategories ?? [];
   const [cartCount, setCartCount] = useState(0);
   const [authUser, setAuthUser] = useState<HeaderAuthUser | null>(null);
   const [authMode, setAuthMode] = useState<AuthMode>("login");
@@ -60,8 +61,6 @@ export function SiteHeader({ initialCategories, initialSettings }: { initialCate
     return () => document.body.classList.remove("has-mobile-bottom-nav");
   }, []);
 
-  useEffect(() => { if (initialCategories) setCategories(initialCategories); }, [initialCategories]);
-
   useEffect(() => {
     setQuery(new URLSearchParams(window.location.search).get("search") ?? "");
     setSearchOpen(false);
@@ -74,12 +73,6 @@ export function SiteHeader({ initialCategories, initialSettings }: { initialCate
       const saved: unknown = JSON.parse(localStorage.getItem("netizen-search-history") || "[]");
       setHistory(Array.isArray(saved) ? saved.filter((value): value is string => typeof value === "string").slice(0, 8) : []);
     } catch { setHistory([]); }
-    const controller = new AbortController();
-    fetch("/api/categories", { signal: controller.signal })
-      .then(async response => response.ok ? response.json() : null)
-      .then(data => { if (Array.isArray(data?.categories)) setCategories(data.categories); })
-      .catch(() => undefined);
-    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -171,7 +164,7 @@ export function SiteHeader({ initialCategories, initialSettings }: { initialCate
           return <Link key={category.id} href={href} aria-current={isActive(href) ? "page" : undefined}><CategoryGlyph slug={category.slug || category.id} /><span>{category.name}</span></Link>;
         }) : <Link href="/catalog"><StoreIcon name="grid" /><span>Все разделы</span></Link>}
       </nav>
-      <Link className="studio-sidebar-support" href="/faq"><StoreIcon name="help" /> Помощь покупателям <StoreIcon name="arrow" /></Link>
+      <Link className="studio-sidebar-support" href="/faq" aria-current={isActive("/faq") ? "page" : undefined}><StoreIcon name="help" /><span>Помощь покупателям</span><StoreIcon name="arrow" /></Link>
     </aside>
     <header className="store-header">
       <div className="store-utility">
