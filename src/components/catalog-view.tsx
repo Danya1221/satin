@@ -420,6 +420,8 @@ function getProductSearchScore(product: ProductModel, search: CatalogSearchInten
 function getPositionSearchScore(position: CatalogPosition, search: CatalogSearchIntent) {
  return scoreCatalogSearchTarget(search, {
  values: getPositionSearchValues(position),
+ modelName: position.productName,
+ configuration: { memory: position.memory, color: position.color, sim: position.sim },
  category: position.category,
  sortOrder: getProductSortOrder(position.product),
  });
@@ -436,6 +438,8 @@ function matchesProductSearch(product: ProductModel, search: CatalogSearchIntent
 function matchesPositionSearch(position: CatalogPosition, search: CatalogSearchIntent) {
  return matchesCatalogSearch(search, {
  values: getPositionSearchValues(position),
+ modelName: position.productName,
+ configuration: { memory: position.memory, color: position.color, sim: position.sim },
  category: position.category,
  sortOrder: getProductSortOrder(position.product),
  });

@@ -303,3 +303,4 @@
   .storefront .store-footer-legal { flex-direction:row;gap:8px 13px;font-size:.69rem; }
 }
 @media(prefers-reduced-motion:reduce) { .studio-directory-item,.studio-directory-item > .store-icon { transition:none; } }
+.storefront .store-search-color{display:block;width:54px;height:54px;flex-shrink:0;border:1px solid var(--border);border-radius:8px}

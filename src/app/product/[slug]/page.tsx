@@ -43,10 +43,10 @@ export default async function ProductPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ sku?: string }>;
+  searchParams: Promise<{ sku?: string; memory?: string; color?: string; sim?: string }>;
 }) {
   const { slug } = await params;
-  const { sku } = await searchParams;
+  const { sku, memory, color, sim } = await searchParams;
 
   const data = await getPublicProductBySlug(slug);
 
@@ -58,6 +58,8 @@ export default async function ProductPage({
   const selectedPosition = requestedSku
     ? data.positions.find((position) => position.sku === requestedSku)
     : undefined;
+  const requestedSelection = { memory, color, sim };
+  const initialSelection = data.positions.some(position => Object.entries(requestedSelection).every(([key, value]) => !value || position[key as "memory" | "color" | "sim"] === value)) ? requestedSelection : {};
   const benefits = await getSiteBenefits({
     activeOnly: true,
     placement: "product",
@@ -66,6 +68,8 @@ export default async function ProductPage({
 
   return (
     <ProductDetailView
+      key={JSON.stringify([data.product.slug, requestedSku, initialSelection])}
+      initialSelection={initialSelection}
       product={data.product}
       positions={data.positions}
       selectedPosition={selectedPosition}

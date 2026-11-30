@@ -13,7 +13,7 @@ import { useStoreSettings, storeContact, type PublicStoreSettings } from "@/comp
 
 type AuthMode = "login" | "register";
 type HeaderAuthUser = { role: "customer" | "admin"; profile?: { name?: string; lastName?: string; phone?: string; email?: string } };
-type SearchProduct = { slug: string; name: string; brand: string; image: string; price: string };
+type SearchProduct = { slug: string; name: string; brand: string; image: string; price: string; href?: string; configuration?: string; colorHex?: string };
 const bottomNav: { key: "Home" | "Catalog" | "New" | "Support" | "Cart"; label: string; href: string; icon: StoreIconName }[] = [
   { key: "Home", label: "Главная", href: "/", icon: "home" },
   { key: "Catalog", label: "Каталог", href: "/catalog", icon: "grid" },
@@ -212,9 +212,9 @@ export function SiteHeader({ initialCategories, initialSettings }: { initialCate
             <div role="status" aria-live="polite" className={loading || searchError || !results.length ? "store-search-status" : undefined}>
               {loading ? "Ищем товары…" : searchError ? "Не удалось загрузить подсказки. Попробуйте открыть каталог." : !results.length ? query.trim() ? "Пока ничего не нашли. Попробуйте другое название." : "Введите название модели или бренда." : null}
             </div>
-            {!loading && results.slice(0, 6).map(product => <Link key={product.slug} href={`/product/${product.slug}`} className="store-search-result" onClick={() => { if (query.trim()) saveQuery(query.trim()); setSearchOpen(false); }}>
-              {product.image ? <img src={product.image} alt="" width={54} height={60} /> : <StoreIcon name="grid" />}
-              <div><strong>{product.name}</strong><small>{product.price}</small></div><StoreIcon name="arrow" />
+            {!loading && results.slice(0, 6).map(product => <Link key={product.slug} href={product.href || `/product/${product.slug}`} className="store-search-result" onClick={() => { if (query.trim()) saveQuery(query.trim()); setSearchOpen(false); }}>
+              {product.image ? <img src={product.image} alt="" width={54} height={60} /> : product.colorHex ? <span className="store-search-color" style={{ backgroundColor: product.colorHex }} aria-hidden="true" /> : <StoreIcon name="grid" />}
+              <div><strong>{product.name}</strong>{product.configuration && <small>{product.configuration}</small>}<small>{product.price}</small></div><StoreIcon name="arrow" />
             </Link>)}
             <button className="store-text-link" type="button" onClick={() => search(query)}>Открыть каталог <StoreIcon name="arrow" /></button>
           </div>}

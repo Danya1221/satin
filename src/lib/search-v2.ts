@@ -8,12 +8,15 @@ export type CatalogSearchIntent = {
   iphoneVariant: "base" | "pro" | "pro-max" | null;
   memoryTokens: string[];
   colorTokens: string[];
+  simTokens: string[];
 };
 
 export type CatalogSearchTarget = {
   values: Array<string | number | undefined | null>;
   category?: string | null;
   sortOrder?: number | null;
+  modelName?: string;
+  configuration?: { memory: string; color: string; sim: string };
 };
 
 const ruToEnMap: Record<string, string> = {
@@ -125,6 +128,8 @@ const wordAliases: Record<string, string> = {
   гб: "gb",
   gb: "gb",
   гбайт: "gb",
+  тб: "tb",
+  tb: "tb",
   гигабайт: "gb",
 
   есим: "esim",
@@ -234,7 +239,9 @@ function canonicalizeWords(value: string) {
     compacted.push(current);
   }
 
-  return normalizeBase(compacted.join(" ")).replace(/\b([0-9]{2,4})\s+gb\b/g, "$1gb");
+  return normalizeBase(compacted.join(" "))
+    .replace(/\b([12])\s+tb\b/g, (_, n) => `${Number(n) * 1024}gb`)
+    .replace(/\b([0-9]{2,4})\s+gb\b/g, "$1gb");
 }
 
 function scoreQueryCandidate(value: string) {
@@ -298,8 +305,9 @@ export function buildCatalogSearch(value: string): CatalogSearchIntent {
     isAccessoryQuery,
     iphoneGeneration,
     iphoneVariant,
-    memoryTokens: tokens.filter((token) => /^\d{2,4}gb$/.test(token)),
+    memoryTokens: tokens.filter((token) => /^(?:\d{2,4}gb|64|128|256|512|1024|2048)$/.test(token)),
     colorTokens: tokens.filter((token) => Boolean(colorAliases[token])),
+    simTokens: tokens.filter((token) => token === "sim" || token === "esim"),
   };
 }
 
@@ -349,6 +357,16 @@ export function scoreCatalogSearchTarget(search: CatalogSearchIntent, target: Ca
     return 0;
   }
 
+  if (target.configuration) {
+    const memory = canonicalizeWords(target.configuration.memory).replace(/gb$/, "");
+    const color = canonicalizeWords(target.configuration.color).split(" ");
+    const sim = canonicalizeWords(target.configuration.sim).split(" ");
+    if (search.memoryTokens.some(token => token.replace(/gb$/, "") !== memory)) return Number.NEGATIVE_INFINITY;
+    if (search.colorTokens.some(token => !color.includes(token))) return Number.NEGATIVE_INFINITY;
+    if (search.simTokens.some(token => !sim.includes(token))) return Number.NEGATIVE_INFINITY;
+    if (search.simTokens.includes("esim") && !search.simTokens.includes("sim") && sim.includes("sim")) return Number.NEGATIVE_INFINITY;
+  }
+
   const text = normalizeCatalogSearchTarget(target.values);
 
   if (!text) {
@@ -360,8 +378,10 @@ export function scoreCatalogSearchTarget(search: CatalogSearchIntent, target: Ca
   }
 
   const isAccessory = isAccessoryTarget(text, target.category);
-  const targetVariant = getIphoneTargetVariant(text);
-  const targetGeneration = getIphoneTargetGeneration(text);
+  const modelText = target.modelName ? canonicalizeWords(target.modelName) : text;
+  const targetVariant = getIphoneTargetVariant(modelText);
+  const targetGeneration = getIphoneTargetGeneration(modelText);
+  if (search.iphoneGeneration && targetGeneration && search.iphoneGeneration !== targetGeneration && !isAccessory) return Number.NEGATIVE_INFINITY;
   let score = 0;
 
   score += search.tokens.length * 20;
@@ -389,7 +409,7 @@ export function scoreCatalogSearchTarget(search: CatalogSearchIntent, target: Ca
     }
 
     if (search.iphoneVariant === "pro") {
-      if (targetVariant === "base" && !isAccessory) return Number.NEGATIVE_INFINITY;
+      if (targetVariant !== "pro" && !isAccessory) return Number.NEGATIVE_INFINITY;
       if (targetVariant === "pro") score += 130;
       if (targetVariant === "pro-max") score += 70;
     }

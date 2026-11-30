@@ -252,3 +252,37 @@ test('catalog filtering keeps one model card and carries uniquely matched option
   assert.equal(query.has('sku'),false);
   assert.equal(new URL(matches[1].href,'https://store.test').searchParams.get('sku'),'three');
 });
+
+test('search resolves exact iPhone memory and color, keeps SIM choice and does not mix variants', async () => {
+  const { GET } = require('../src/app/api/catalog-search/route.ts');
+  const { buildCatalogSearch, scoreCatalogSearchTarget } = require('../src/lib/search-v2.ts');
+  const product = {slug:'iphone-17-pro-max',name:'iPhone 17 Pro Max',brand:'Apple',categorySlug:'smartphones',category:{name:'Смартфоны'},description:'Все цвета Silver Deep Blue и память 256 ГБ 512 ГБ',shortDescription:'',colors:['#34475D','#eeeeee'],images:['/silver.jpg'],image:'/silver.jpg',sortOrder:1,isNew:false,isPopular:false};
+  const v=(sku,memory,color,sim,images=[])=>({sku,slug:sku,title:`${product.name} ${memory} ${color} ${sim}`,memory,color,sim,images,colorHex:color==='Deep Blue'?'#34475D':'#eeeeee',price:0,oldPrice:null,stock:0,seoTitle:'',seoDescription:'',seoKeywords:''});
+  const variants = [v('silver','256 ГБ','Silver','eSIM',['/silver.jpg']),v('blue512','512 ГБ','Deep Blue','eSIM',['/blue.jpg']),v('blue256-esim','256 ГБ','Deep Blue','eSIM',['/blue.jpg']),v('blue256-sim','256 ГБ','Deep Blue','SIM + eSIM',['/blue.jpg'])];
+  state.products=[{...product,variants}];
+  let response=await GET(new NextRequest('https://store.test/api/catalog-search?q='+encodeURIComponent('iphone 17 pro max 256 blue')));
+  let data=await response.json();
+  assert.equal(data.products.length,1);
+  assert.equal(data.products[0].configuration,'256 ГБ · Deep Blue');
+  assert.equal(data.products[0].image,'/blue.jpg');
+  let params=new URL(data.products[0].href,'https://store.test').searchParams;
+  assert.equal(params.get('memory'),'256 ГБ'); assert.equal(params.get('color'),'Deep Blue');
+  assert.equal(params.has('sim'),false); assert.equal(params.has('sku'),false);
+  response=await GET(new NextRequest('https://store.test/api/catalog-search?q='+encodeURIComponent('айфон 17 про макс 256 синий есим')));
+  data=await response.json(); params=new URL(data.products[0].href,'https://store.test').searchParams;
+  assert.equal(params.get('sku'),'blue256-esim');
+  const score=(query, variant) => scoreCatalogSearchTarget(buildCatalogSearch(query),{values:[product.name,product.description,variant.title],modelName:product.name,configuration:variant,category:'smartphones'});
+  assert.equal(score('iphone 17 pro max 256 blue',variants[0]),-Infinity);
+  assert.equal(score('iphone 17 pro max 256 blue',variants[1]),-Infinity);
+  assert(score('iphone 17 pro max 256gb blue',variants[2])>-Infinity);
+  state.products=[{...product,variants:variants.slice(0,2)}];
+  response=await GET(new NextRequest('https://store.test/api/catalog-search?q='+encodeURIComponent('iphone 17 pro max 256 blue')));
+  assert.deepEqual((await response.json()).products,[]);
+});
+
+test('missing color photo never falls back to another color in search results', async () => {
+  const {groupCatalogModelMatches}=require('../src/lib/catalog-model-matches.ts');
+  const product={slug:'iphone-17-pro-max',name:'iPhone 17 Pro Max',price:'Цена по запросу',image:'/silver.jpg',images:['/silver.jpg']};
+  const [match]=groupCatalogModelMatches([{sku:'blue',modelSlug:product.slug,product,memory:'256 ГБ',color:'Deep Blue',sim:'eSIM',images:[],price:'Цена по запросу'}]);
+  assert.equal(match.product.image,''); assert.deepEqual(match.product.images,[]);
+});

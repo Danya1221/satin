@@ -35,6 +35,7 @@ type ProductDetailViewProps = {
  product: ProductCard;
  positions: ProductPosition[];
  selectedPosition?: ProductPosition;
+ initialSelection?: { color?: string; memory?: string; sim?: string };
  benefits?: ProductBenefit[];
  relatedProducts?: ProductCard[];
  similarProducts?: ProductCard[];
@@ -174,15 +175,16 @@ export function ProductDetailView({
  product,
  positions,
  selectedPosition,
+ initialSelection,
  benefits = [],
  relatedProducts = [],
  similarProducts = [],
 }: ProductDetailViewProps) {
  const content = usePageContent("product");
  const site = useStoreSettings();
- const [selectedColor, setSelectedColor] = useState(selectedPosition?.color ?? "");
- const [selectedMemory, setSelectedMemory] = useState(selectedPosition?.memory ?? "");
- const [selectedSim, setSelectedSim] = useState(selectedPosition?.sim ?? "");
+ const [selectedColor, setSelectedColor] = useState(selectedPosition?.color ?? initialSelection?.color ?? "");
+ const [selectedMemory, setSelectedMemory] = useState(selectedPosition?.memory ?? initialSelection?.memory ?? "");
+ const [selectedSim, setSelectedSim] = useState(selectedPosition?.sim ?? initialSelection?.sim ?? "");
  const purchaseDock = useDockHeight<HTMLDivElement>("--store-purchase-height");
 
  const [quantity, setQuantity] = useState(1);
@@ -244,21 +246,7 @@ export function ProductDetailView({
  ]);
 
 
- useEffect(() => {
- const params = new URLSearchParams(window.location.search);
-
- if (!selectedPosition) {
- const color = params.get("color") ?? "";
- const memory = params.get("memory") ?? "";
- const sim = params.get("sim") ?? "";
-
- if (color) setSelectedColor(color);
- if (memory) setSelectedMemory(memory);
- if (sim) setSelectedSim(sim);
- }
-
- configurationUrlReadyRef.current = true;
- }, [selectedPosition]);
+ useEffect(() => { configurationUrlReadyRef.current = true; }, []);
 
  useEffect(() => {
  if (!configurationUrlReadyRef.current) return;
@@ -291,20 +279,16 @@ export function ProductDetailView({
  const hasInvalidCompleteConfiguration =
  isConfigurationComplete && !activePosition;
 
- // Фото позиции показываем только тогда, когда клиент реально выбрал
- // конкретную конфигурацию или пришёл по ссылке на конкретный SKU.
- // До выбора конфигурации остаётся фото материнской карточки, чтобы
- // разные комплектации не смешивались в галерее.
- const previewPosition = activePosition;
- const detailsPosition = previewPosition ?? positions[0];
- const mediaImages =
- previewPosition?.images && previewPosition.images.length > 0
+ // Show a photo of the selected color even while the buyer is still choosing SIM or memory.
+ const previewPosition = activePosition ?? (selectedColor ? positions.find(position => position.color === selectedColor && position.images?.length) : undefined);
+ const detailsPosition = activePosition ?? positions[0];
+ const mediaImages = previewPosition?.images?.length
  ? previewPosition.images
- : product.images && product.images.length > 0
+ : selectedColor
+ ? positions.find(position => position.color === selectedColor && position.images?.length)?.images ?? []
+ : product.images?.length
  ? product.images
- : product.image
- ? [product.image]
- : [];
+ : product.image ? [product.image] : [];
 
  const activeImage = mediaImages[activeImageIndex] ?? mediaImages[0] ?? "";
 
@@ -345,7 +329,7 @@ export function ProductDetailView({
 
  useEffect(() => {
  setActiveImageIndex(0);
- }, [previewPosition?.sku, product.slug]);
+ }, [previewPosition?.sku, selectedColor, product.slug]);
 
  useEffect(() => {
  if (!activePosition?.sku) {
