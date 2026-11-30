@@ -49,7 +49,9 @@ export function SiteHeader({ initialCategories, initialSettings }: { initialCate
   const name = site?.branding?.storeName?.trim() || "Quantumm";
   const preferredLogo = dark ? site?.branding?.logoLight : site?.branding?.logoDark;
   const alternateLogo = dark ? site?.branding?.logoDark : site?.branding?.logoLight;
-  const logo = preferredLogo ? [preferredLogo, alternateLogo].find(value => value && !failedLogos.includes(value)) : undefined;
+  // The built-in brand is available immediately, before the settings request completes.
+  const logoCandidates = site ? [preferredLogo, alternateLogo] : ["/logo-light.png"];
+  const logo = logoCandidates.find(value => value && !failedLogos.includes(value));
   const phone = storeContact(site?.contacts?.phone);
   const contactPhone = site?.contacts?.phone?.trim() || "";
   const phoneHref = `tel:${contactPhone.replace(/[^\d+]/g, "")}`;
@@ -143,7 +145,7 @@ export function SiteHeader({ initialCategories, initialSettings }: { initialCate
   }
   function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); search(query); }
   const isActive = (href: string) => href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
-  const brand = <>{logo ? <img src={logo} alt={name} width={170} height={40} decoding="async" onError={() => setFailedLogos(current => current.includes(logo) ? current : [...current, logo])} /> : <><span className="store-brand-mark" aria-hidden="true" /><span className="store-brand-word">{site ? name : "Quantumm"}</span></>}</>;
+  const brand = <>{logo ? <img src={logo} alt={name} width={170} height={40} loading="eager" fetchPriority="high" decoding="async" onError={() => setFailedLogos(current => current.includes(logo) ? current : [...current, logo])} /> : <><span className="store-brand-mark" aria-hidden="true" /><span className="store-brand-word">{site ? name : "Quantumm"}</span></>}</>;
   const sidebarLinks: { href: string; label: string; icon: StoreIconName }[] = [
     { href: "/catalog", label: "Каталог", icon: "grid" },
     { href: "/new", label: "Новинки", icon: "sparkles" },

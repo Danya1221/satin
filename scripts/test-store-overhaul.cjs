@@ -212,3 +212,12 @@ test('A header without page-specific category props renders the shared root navi
  const html=render(React.createElement(StoreNavigationProvider,{initialCategories:categories},React.createElement(SiteHeader)));
  assert(html.includes('Смартфоны')); assert(html.includes('Часы')); assert(!html.includes('Все разделы')); assert(html.includes('Помощь покупателям'));
 });
+
+
+test('Header reserves the Quantumm brand immediately before asynchronously loaded settings', () => {
+ const { SiteHeader } = require('../src/components/site-header.tsx');
+ const first=render(React.createElement(SiteHeader));
+ assert.match(first, /class="store-brand studio-sidebar-brand"[^>]*>\s*<img[^>]*src="\/logo-light\.png"/);
+ const custom=render(React.createElement(SiteHeader,{initialSettings:{branding:{storeName:'Custom',logoLight:'/custom.png',logoDark:'/custom.png'}}}));
+ assert.match(custom, /class="store-brand studio-sidebar-brand"[^>]*>\s*<img[^>]*src="\/custom\.png"/);
+});
