@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useDockHeight } from "@/components/use-dock-height";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { AuthModal } from "@/components/auth-modal";
 import { useTheme } from "@/components/theme-provider";
 import { StoreIcon, type StoreIconName } from "@/components/store-icon";
@@ -22,7 +22,7 @@ const bottomNav: { key: "Home" | "Catalog" | "New" | "Support" | "Cart"; label: 
   { key: "Cart", label: "Корзина", href: "/cart", icon: "bag" },
 ];
 
-export function SiteHeader({ initialCategories, initialSettings }: { initialCategories?: HeaderCategory[]; initialSettings?: PublicStoreSettings } = {}) {
+export function SiteHeader({ initialCategories, initialSettings, catalogSidebar }: { initialCategories?: HeaderCategory[]; initialSettings?: PublicStoreSettings; catalogSidebar?: ReactNode } = {}) {
   const { dark, toggleTheme } = useTheme();
   const pathname = usePathname() || "/";
   const site = useStoreSettings(initialSettings);
@@ -159,13 +159,13 @@ export function SiteHeader({ initialCategories, initialSettings }: { initialCate
       <nav aria-label="Основное меню" className="studio-sidebar-primary">
         {sidebarLinks.map((item) => <Link key={item.href} href={item.href} data-catalog={item.href === "/catalog"} aria-current={isActive(item.href) || (pathname === "/" && item.href === "/catalog") ? "page" : undefined}><StoreIcon name={item.icon} /><span>{item.label}</span>{item.href === "/catalog" && <StoreIcon className="studio-sidebar-arrow" name="arrow" />}</Link>)}
       </nav>
-      <nav aria-label="Категории каталога" className="studio-sidebar-categories">
+      {catalogSidebar ?? <nav aria-label="Категории каталога" className="studio-sidebar-categories">
         <p>Категории</p>
         {categories.length ? categories.map(category => {
           const href = category.href || `/catalog/${category.slug || category.id}`;
           return <Link key={category.id} href={href} aria-current={isActive(href) ? "page" : undefined}><CategoryGlyph slug={category.slug || category.id} /><span>{category.name}</span></Link>;
         }) : <Link href="/catalog"><StoreIcon name="grid" /><span>Все разделы</span></Link>}
-      </nav>
+      </nav>}
       <Link className="studio-sidebar-support" href="/faq" aria-current={isActive("/faq") ? "page" : undefined}><StoreIcon name="help" /><span>Помощь покупателям</span><StoreIcon name="arrow" /></Link>
     </aside>
     <header className="store-header">

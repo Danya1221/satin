@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { products as fallbackProducts, type ProductModel as CatalogProductBase } from "@/data/products";
 import { productPositions as fallbackProductPositions, type ProductPosition as CatalogPositionBase } from "@/data/product-positions";
-import { getModelPriceRange, getPriceNumber } from "@/lib/product-pricing";
+import { formatPrice, getPriceNumber } from "@/lib/product-pricing";
 import { buildCatalogSearch, matchesCatalogSearch, scoreCatalogSearchTarget, type CatalogSearchIntent } from "@/lib/search-v2";
 import { SiteHeader } from "@/components/site-header";
 import { CategoryGlyph } from "@/components/category-glyph";
@@ -13,7 +13,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { ProductCarousel } from "@/components/product-carousel";
 import { usePageContent, PageExtras } from "@/components/page-content";
 import { useStoreSettings } from "@/components/store-settings";
-import { StoreProductCard } from "@/components/store-product-card";
+import { CatalogCategoryRail, DesktopCatalogFilters, StudioCatalogCard, type DesktopFilterGroup } from "@/components/catalog-studio";
+import { StoreIcon } from "@/components/store-icon";
 import { groupCatalogModelMatches } from "@/lib/catalog-model-matches";
 import type { CSSProperties } from "react";
 import { ArrowIcon } from "@/components/arrow-icon";
@@ -199,7 +200,7 @@ function getProductPriceStats(
  const maxPrice = Math.max(...prices);
 
  return {
- price: getModelPriceRange(modelSlug, fallbackPrice),
+ price: minPrice === maxPrice ? formatPrice(minPrice) : `от ${formatPrice(minPrice)} до ${formatPrice(maxPrice)}`,
  minPrice,
  maxPrice,
  };
@@ -1077,14 +1078,55 @@ export function CatalogView({
  setPriceTo("");
  }
 
+
+ const desktopBrands = Array.from(new Set(allProducts.filter(product=>!selectedCategoryId||product.category===selectedCategoryId).map(product=>product.brand).filter(Boolean))).sort((a,b)=>a.localeCompare(b,"ru"));
+ if(selectedBrand && !desktopBrands.includes(selectedBrand)) desktopBrands.push(selectedBrand);
+ const desktopGroups: DesktopFilterGroup[] = [
+  {id:"brand",label:"Бренд",selected:selectedBrand,options:desktopBrands.map(brand=>({value:brand,label:brand})),onSelect:value=>value?handleSelectBrand(value):handleResetBrand()},
+  {id:"status",label:"Наличие",selected:selectedStatus,options:statusOptions.map(value=>({value,label:getStatusName(value),disabled:disabledStatusOptions.includes(value)})),onSelect:setSelectedStatus},
+  {id:"model",label:"Модель",selected:selectedModelSlug,options:modelOptions.map(product=>({value:product.slug,label:product.name})),onSelect:value=>handleSelectModel(value||selectedModelSlug||"")},
+  {id:"memory",label:memoryLabel,selected:selectedMemory,options:memoryOptions.map(value=>({value,label:value,disabled:disabledMemoryOptions.includes(value)})),onSelect:setSelectedMemory},
+  {id:"color",label:"Цвет",selected:selectedColor,options:colorOptions.map(color=>({value:color.name,label:color.name,color:color.hex,disabled:disabledColorOptions.includes(color.name)})),onSelect:setSelectedColor},
+  {id:"sim",label:"SIM",selected:selectedSim,options:simOptions.map(value=>({value,label:value,disabled:disabledSimOptions.includes(value)})),onSelect:setSelectedSim},
+ ];
+ const desktopChips: {key:string,label:string,clear:()=>void}[] = [];
+ if(activeCategory) desktopChips.push({key:"category",label:activeCategory.name,clear:()=>handleSelectCategory(activeCategory.id)});
+ if(selectedBrand) desktopChips.push({key:"brand",label:selectedBrand,clear:handleResetBrand});
+ if(selectedModel) desktopChips.push({key:"model",label:selectedModel.name,clear:()=>handleSelectModel(selectedModel.slug)});
+ if(selectedMemory) desktopChips.push({key:"memory",label:selectedMemory,clear:()=>setSelectedMemory(null)});
+ if(selectedColor) desktopChips.push({key:"color",label:selectedColor,clear:()=>setSelectedColor(null)});
+ if(selectedSim) desktopChips.push({key:"sim",label:selectedSim,clear:()=>setSelectedSim(null)});
+ if(selectedStatus) desktopChips.push({key:"status",label:getStatusName(selectedStatus),clear:()=>setSelectedStatus(null)});
+ if(priceFrom||priceTo) desktopChips.push({key:"price",label:[priceFrom&&"от "+priceFrom+" ₽",priceTo&&"до "+priceTo+" ₽"].filter(Boolean).join(" "),clear:()=>{setPriceFrom("");setPriceTo("")}});
+ if(onlyPopular) desktopChips.push({key:"popular",label:"Популярные",clear:()=>setOnlyPopular(false)});
+ if(searchQuery.trim()) desktopChips.push({key:"search",label:searchQuery.trim(),clear:()=>setSearchQuery("")});
+ const [favoriteSlugs,setFavoriteSlugs] = useState<string[]>([]);
+ useEffect(()=>{
+  const sync=()=>{try{const value=JSON.parse(localStorage.getItem("netizen-favorite-slugs")||"[]");setFavoriteSlugs(Array.isArray(value)?value.filter((item):item is string=>typeof item==="string"):[])}catch{}};
+  sync();window.addEventListener("netizen-favorites-updated",sync);window.addEventListener("storage",sync);
+  return()=>{window.removeEventListener("netizen-favorites-updated",sync);window.removeEventListener("storage",sync)};
+ },[]);
+ function toggleCatalogFavorite(slug:string){
+  let current=favoriteSlugs;
+  try{const saved=JSON.parse(localStorage.getItem("netizen-favorite-slugs")||"[]");if(Array.isArray(saved))current=saved.filter((item):item is string=>typeof item==="string")}catch{}
+  const next=Array.from(new Set(current.includes(slug)?current.filter(item=>item!==slug):[...current,slug]));
+  setFavoriteSlugs(next);
+  try{localStorage.setItem("netizen-favorite-slugs",JSON.stringify(next));localStorage.setItem("netizen-favorites-count",String(next.length));window.dispatchEvent(new Event("netizen-favorites-updated"))}catch{}
+ }
+ const studioCard = (product:ProductModel,href?:string) => <StudioCatalogCard key={product.slug} product={product} href={href} favorite={favoriteSlugs.includes(product.slug)} onToggleFavorite={()=>toggleCatalogFavorite(product.slug)}/>;
  return (
- <main className="storefront storefront-page min-h-screen">
+ <main className="storefront storefront-page store-catalog-studio min-h-screen">
  <div className="w-full">
  <div className="mx-auto max-w-[1440px]">
- <SiteHeader />
+ <SiteHeader catalogSidebar={filtersEnabled ? <DesktopCatalogFilters groups={desktopGroups} priceFrom={priceFrom} priceTo={priceTo} onPriceFrom={value=>setPriceFrom(sanitizePriceInput(value))} onPriceTo={value=>setPriceTo(sanitizePriceInput(value))} onReset={()=>{setSelectedBrand(null);resetSpecificationFilters()}}/> : undefined} />
  </div>
-
- <section hidden={!content.visible("catalog-header")} className="store-catalog-intro mt-4 sm:mt-8 lg:mt-10">
+ <section className="studio-catalog-desktop-header" hidden={!content.visible("catalog-header")}>
+   <div className="studio-catalog-heading"><h1>{normalizedSearchQuery ? `Поиск: ${normalizedSearchQuery}` : onlyPopular ? "Популярные товары" : content.text("catalog-header", "title", "Каталог")}</h1><span>{resultCount} {resultCount%10===1&&resultCount%100!==11?"модель":resultCount%10>=2&&resultCount%10<=4&&!(resultCount%100>=12&&resultCount%100<=14)?"модели":"моделей"}</span></div>
+   {content.visible("catalog-filters")&&content.settings("catalog-filters").showSort!==false&&<label className="studio-catalog-sort"><span className="sr-only">Сортировка</span><select value={sortMode} onChange={event=>setSortMode(event.target.value as SortMode)}>{sortModeOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
+ </section>
+ {content.visible("category-grid")&&categories.length>0&&<CatalogCategoryRail categories={categories} selectedId={selectedCategoryId} onSelect={handleSelectCategory}/>}
+ {desktopChips.length>0&&<div className="studio-catalog-chips">{desktopChips.map(chip=><button type="button" key={chip.key} onClick={chip.clear} aria-label={`Убрать фильтр: ${chip.label}`}>{chip.label}<StoreIcon name="close"/></button>)}<button type="button" className="studio-catalog-reset" onClick={handleResetCatalogState}>Сбросить всё</button></div>}
+ <section hidden={!content.visible("catalog-header")} className="store-catalog-intro studio-catalog-mobile-header mt-4 sm:mt-8 lg:mt-10">
  <nav className="flex flex-wrap items-center gap-1.5 text-xs text-muted sm:text-sm" aria-label="Хлебные крошки">
  <Link href="/" className="transition-colors hover:text-blue-500">
  Главная
@@ -1155,7 +1197,7 @@ export function CatalogView({
  </div>
  </section>
 
- <section hidden={!content.visible("category-grid")} className="mt-4 sm:mt-8">
+ <section hidden={!content.visible("category-grid")} className="studio-catalog-mobile-categories mt-4 sm:mt-8">
  {isCategoryPanelVisible ? (
  <div className="rounded-[24px] border border-theme bg-card p-3 sm:rounded-[30px] sm:p-5">
  <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1385,7 +1427,7 @@ export function CatalogView({
  matchedModels.length > 0 ? (
  <div style={{ "--catalog-columns": Math.max(2, Math.min(5, Number(content.settings("catalog-grid").columns) || 4)) } as CSSProperties}>
  <div className="store-catalog-grid">
- {matchedModels.slice(0, site?.catalog?.showLoadMore === false ? undefined : pageLimit).map(({ product, href }) => <StoreProductCard key={product.slug} product={product} href={href} />)}
+ {matchedModels.slice(0, site?.catalog?.showLoadMore === false ? undefined : pageLimit).map(({ product, href }) => studioCard(product,href))}
  </div>
  {site?.catalog?.showLoadMore !== false && matchedModels.length > pageLimit && <button className="store-button mt-6" type="button" onClick={() => setPageLimit(value => value + configuredLimit)}>Показать ещё</button>}
  </div>
@@ -1396,8 +1438,8 @@ export function CatalogView({
  <div style={{ "--catalog-columns": Math.max(2, Math.min(5, Number(content.settings("catalog-grid").columns) || 4)) } as CSSProperties}>
  {site?.catalog?.showBrandRows !== false ? productsByBrand.map(([brand, brandProducts]) => {
  const visible = brandProducts.filter(product => sortedVisibleModelProducts.slice(0, site?.catalog?.showLoadMore === false ? undefined : pageLimit).some(item => item.slug === product.slug));
- return visible.length ? <section className="store-section" key={brand}><h2 className="text-2xl font-bold mb-5">{brand}</h2><div className="store-catalog-grid">{visible.map(product => <StoreProductCard key={product.slug} product={product} />)}</div></section> : null;
- }) : <div className="store-catalog-grid">{sortedVisibleModelProducts.slice(0, site?.catalog?.showLoadMore === false ? undefined : pageLimit).map(product => <StoreProductCard key={product.slug} product={product} />)}</div>}
+ return visible.length ? <section className="store-section studio-catalog-brand-group" key={brand} data-single-brand={productsByBrand.length===1}><h2 className="text-2xl font-bold mb-5">{brand}</h2><div className="store-catalog-grid">{visible.map(product=>studioCard(product))}</div></section> : null;
+ }) : <div className="store-catalog-grid">{sortedVisibleModelProducts.slice(0, site?.catalog?.showLoadMore === false ? undefined : pageLimit).map(product=>studioCard(product))}</div>}
  {site?.catalog?.showLoadMore !== false && sortedVisibleModelProducts.length > pageLimit && <button className="store-button mt-6" type="button" onClick={() => setPageLimit(value => value + configuredLimit)}>Показать ещё</button>}
  </div>
  ) : (
@@ -1519,7 +1561,7 @@ function ActiveFilterSummary({
  ].filter(Boolean) as string[];
 
  return (
- <section className="mt-4 rounded-[20px] border border-blue-500/30 bg-blue-500/10 p-3 sm:mt-8 sm:rounded-[28px] sm:p-5">
+ <section className="studio-catalog-mobile-filters mt-4 rounded-[20px] border border-blue-500/30 bg-blue-500/10 p-3 sm:mt-8 sm:rounded-[28px] sm:p-5">
  <div className="flex flex-col gap-3 sm:gap-4 md:flex-row md:items-center md:justify-between">
  <div>
  <div className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-500">

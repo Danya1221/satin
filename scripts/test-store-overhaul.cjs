@@ -286,3 +286,22 @@ test('missing color photo never falls back to another color in search results', 
   const [match]=groupCatalogModelMatches([{sku:'blue',modelSlug:product.slug,product,memory:'256 ГБ',color:'Deep Blue',sim:'eSIM',images:[],price:'Цена по запросу'}]);
   assert.equal(match.product.image,''); assert.deepEqual(match.product.images,[]);
 });
+
+
+test('Desktop catalog puts live filters in the existing navigation and retains one model card with a visual category rail', () => {
+ const {CatalogView}=require('../src/components/catalog-view.tsx');
+ const category={id:'smartphones',slug:'smartphones',name:'Смартфоны',description:'',href:'/catalog/smartphones'};
+ const product={slug:'iphone-17',name:'iPhone 17',brand:'Apple',category:'smartphones',categoryName:'Смартфоны',price:'Цена по запросу',description:'',shortDescription:'',images:['/phone.webp'],colors:['#34475d'],sortOrder:1,isNew:true,isPopular:false};
+ const positions=[{sku:'one',slug:'one',modelSlug:product.slug,title:'iPhone 17 256 ГБ',memory:'256 ГБ',color:'Deep Blue',colorHex:'#34475d',sim:'eSIM',images:['/phone.webp'],price:'29 ₽',oldPrice:'',status:'active',stock:5},{sku:'two',slug:'two',modelSlug:product.slug,title:'iPhone 17 512 ГБ',memory:'512 ГБ',color:'Deep Blue',colorHex:'#34475d',sim:'eSIM',images:['/phone.webp'],price:'49 ₽',oldPrice:'',status:'active',stock:1}];
+ const html=render(React.createElement(CatalogView,{categoryId:'smartphones',productsData:[product],positionsData:positions,categoriesData:[category]}));
+ assert(html.includes('studio-catalog-desktop-header'));
+ assert(html.includes('studio-catalog-directory'));
+ assert(html.includes('/images/quantumm/smartphones.webp'));
+ const sidebar=html.match(/<aside class="studio-sidebar"[\s\S]*?<\/aside>/)?.[0];
+ assert(sidebar?.includes('studio-catalog-sidebar-filters'));
+ assert(sidebar?.includes('Apple'));
+ assert(!sidebar?.includes('studio-sidebar-categories'));
+ assert.equal((html.match(/class="studio-catalog-model"/g)||[]).length,1);
+ assert(html.includes('Добавить iPhone 17 в избранное'));
+ assert(html.includes('от 29 ₽ до 49 ₽'));
+});
