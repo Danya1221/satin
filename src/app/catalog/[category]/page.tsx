@@ -41,10 +41,13 @@ export async function generateMetadata({
 
 export default async function CatalogCategoryPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ category: string }>;
+  searchParams: Promise<{ brand?: string | string[] }>;
 }) {
-  const { category } = await params;
+  const [{ category }, query] = await Promise.all([params, searchParams]);
+  const initialBrand = typeof query.brand === "string" ? query.brand : query.brand?.[0];
 
   const [activeCategory, catalog] = await Promise.all([
     getPublicCategoryBySlug(category),
@@ -57,6 +60,8 @@ export default async function CatalogCategoryPage({
 
   return (
     <CatalogView
+      key={initialBrand ?? ""}
+      initialBrand={initialBrand}
       categoryId={activeCategory.slug}
       productsData={catalog.products}
       positionsData={catalog.positions}

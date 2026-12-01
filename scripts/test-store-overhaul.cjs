@@ -306,6 +306,31 @@ test('Desktop catalog keeps categories in the navigation until filters are opene
  assert(html.includes('от 29 ₽ до 49 ₽'));
 });
 
+test('Every catalog brand links to the full brand assortment and deep links render only that brand', () => {
+ const {CatalogView}=require('../src/components/catalog-view.tsx');
+ const category={id:'smartphones',slug:'smartphones',name:'Смартфоны',description:'',href:'/catalog/smartphones'};
+ const tablet={id:'tablets',slug:'tablets',name:'Планшеты',description:'',href:'/catalog/tablets'};
+ const makeProduct=(slug,name,brand,category)=>({slug,name,brand,category,categoryName:category,price:'Цена по запросу',description:'',shortDescription:'',images:['/phone.webp'],colors:['#34475d'],sortOrder:1,isNew:false,isPopular:false});
+ const products=[makeProduct('apple-phone','iPhone 17','Apple',category.id),makeProduct('apple-tablet','iPad mini','Apple',tablet.id),makeProduct('xiaomi-phone','Xiaomi 18','Xiaomi',category.id),makeProduct('custom-device','Custom device','A & B',category.id)];
+ const props={productsData:products,positionsData:[],categoriesData:[category,tablet]};
+ const html=render(React.createElement(CatalogView,props));
+ for(const brand of ['Apple','Xiaomi','A & B']){
+  const href='/catalog?'+new URLSearchParams({brand});
+  assert(html.includes('href="'+href+'"'), brand+' link missing');
+  assert(html.includes('aria-label="Все товары бренда '+brand.replace('&','&amp;')+'"'));
+ }
+ const filtered=render(React.createElement(CatalogView,{...props,initialBrand:'Apple'}));
+ assert.match(filtered,/<h1>Apple<\/h1>/);
+ assert(filtered.includes('/product/apple-phone'));
+ assert(filtered.includes('/product/apple-tablet'));
+ assert(!filtered.includes('/product/xiaomi-phone'));
+ assert(!filtered.includes('/product/custom-device'));
+ assert.equal((filtered.match(/class="studio-catalog-model"/g)||[]).length,2);
+ const singleBrandCategory=render(React.createElement(CatalogView,{...props,categoryId:'tablets'}));
+ assert(singleBrandCategory.includes('href="/catalog?brand=Apple"'));
+ assert.equal((singleBrandCategory.match(/class="studio-catalog-model"/g)||[]).length,1);
+});
+
 test('card photos skip broken and duplicate URLs in order and end at a placeholder', () => {
  const {productImageCandidates,nextProductImage}=require('../src/lib/product-image-candidates.ts');
  const images=productImageCandidates({image:' /broken.jpg ',images:['','/broken.jpg','/same-model.jpg',' /third.jpg ']});

@@ -31,6 +31,7 @@ type CategoryItem = {
 
 type CatalogViewProps = {
  categoryId?: string;
+ initialBrand?: string;
  productsData?: CatalogProductBase[];
  positionsData?: CatalogPositionBase[];
  categoriesData?: CategoryItem[];
@@ -99,7 +100,6 @@ const sortModeOptions: { value: SortMode; label: string; description: string }[]
  },
 ];
 
-const filterBrands = ["Apple", "Samsung", "Dyson", "Sony", "JBL", "PlayStation"];
 const emptyValue = "—";
 
 function uniqueValues(values: string[]) {
@@ -492,6 +492,7 @@ function getDisabledOptions(
 
 export function CatalogView({
  categoryId,
+ initialBrand,
  productsData = [],
  positionsData = [],
  categoriesData = [],
@@ -544,7 +545,7 @@ export function CatalogView({
  () => activeCategoryIndex >= 6
  );
  const [isCategoryPanelVisible, setIsCategoryPanelVisible] = useState(true);
- const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
+ const [selectedBrand, setSelectedBrand] = useState<string | null>(initialBrand ?? null);
  const [selectedModelSlug, setSelectedModelSlug] = useState<string | null>(null);
  const [selectedMemory, setSelectedMemory] = useState<string | null>(null);
  const [selectedColor, setSelectedColor] = useState<string | null>(null);
@@ -1139,7 +1140,7 @@ export function CatalogView({
  <SiteHeader catalogSidebar={filtersEnabled && isDesktopFilterOpen ? <DesktopCatalogFilters groups={desktopGroups} priceFrom={priceFrom} priceTo={priceTo} onPriceFrom={value=>setPriceFrom(sanitizePriceInput(value))} onPriceTo={value=>setPriceTo(sanitizePriceInput(value))} onReset={()=>{setSelectedBrand(null);resetSpecificationFilters()}} onClose={closeDesktopFilters} resultCount={resultCount} activeCount={desktopFilterCount}/> : undefined} />
  </div>
  <section className="studio-catalog-desktop-header" hidden={!content.visible("catalog-header")&&!filtersEnabled&&!desktopSortEnabled}>
-   {content.visible("catalog-header")&&<div className="studio-catalog-heading"><h1>{normalizedSearchQuery ? `Поиск: ${normalizedSearchQuery}` : onlyPopular ? "Популярные товары" : content.text("catalog-header", "title", "Каталог")}</h1><span>{catalogResultLabel(resultCount)}</span></div>}
+   {content.visible("catalog-header")&&<div className="studio-catalog-heading"><h1>{selectedBrand || activeCategory || selectedModel || normalizedSearchQuery || onlyPopular ? pageTitle : content.text("catalog-header", "title", "Каталог")}</h1><span>{catalogResultLabel(resultCount)}</span></div>}
    <div className="studio-catalog-toolbar">
      {filtersEnabled&&<button ref={desktopFilterToggle} type="button" className="studio-catalog-filter-toggle" aria-expanded={isDesktopFilterOpen} aria-controls={isDesktopFilterOpen?"desktop-catalog-filters":undefined} onClick={()=>setIsDesktopFilterOpen(open=>!open)}><StoreIcon name="filter"/><span>Фильтры</span>{desktopFilterCount>0&&<span className="studio-filter-toggle-count">{desktopFilterCount}</span>}</button>}
      {desktopSortEnabled&&<label className="studio-catalog-sort"><span className="sr-only">Сортировка</span><select value={sortMode} onChange={event=>setSortMode(event.target.value as SortMode)}>{sortModeOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
@@ -1183,7 +1184,7 @@ export function CatalogView({
  </div>
 
  <h1 className="store-transaction-heading mt-2 text-[30px] font-bold leading-[1.02] tracking-[-0.055em] sm:mt-3 sm:text-4xl md:text-5xl lg:text-6xl">
- {activeCategory ? pageTitle : content.text("catalog-header", "title", pageTitle)}
+ {activeCategory || selectedBrand || selectedModel || normalizedSearchQuery || onlyPopular ? pageTitle : content.text("catalog-header", "title", pageTitle)}
  </h1>
 
  <p className="mt-2 max-w-[760px] text-sm leading-relaxed text-muted sm:mt-3 sm:text-base">
@@ -1410,6 +1411,7 @@ export function CatalogView({
  activeCategoryName={activeCategory?.name ?? null}
  showSpecificationFilters={showSpecificationFilters}
  memoryLabel={memoryLabel}
+ brandOptions={desktopBrands}
  selectedBrand={selectedBrand}
  selectedModelSlug={selectedModelSlug}
  selectedMemory={selectedMemory}
@@ -1459,7 +1461,16 @@ export function CatalogView({
  <div style={{ "--catalog-columns": Math.max(2, Math.min(5, Number(content.settings("catalog-grid").columns) || 4)) } as CSSProperties}>
  {site?.catalog?.showBrandRows !== false ? productsByBrand.map(([brand, brandProducts]) => {
  const visible = brandProducts.filter(product => sortedVisibleModelProducts.slice(0, site?.catalog?.showLoadMore === false ? undefined : pageLimit).some(item => item.slug === product.slug));
- return visible.length ? <section className="store-section studio-catalog-brand-group" key={brand} data-single-brand={productsByBrand.length===1}><h2 className="text-2xl font-bold mb-5">{brand}</h2><div className="store-catalog-grid">{visible.map(product=>studioCard(product))}</div></section> : null;
+ return visible.length ? (
+ <section className="store-section studio-catalog-brand-group" key={brand}>
+ {!selectedBrand && <h2 className="studio-catalog-brand-heading text-2xl font-bold mb-5">
+ <Link className="studio-catalog-brand-link" href={`/catalog?${new URLSearchParams({ brand }).toString()}`} aria-label={`Все товары бренда ${brand}`}>
+ <span>{brand}</span><StoreIcon name="arrow" />
+ </Link>
+ </h2>}
+ <div className="store-catalog-grid">{visible.map(product=>studioCard(product))}</div>
+ </section>
+ ) : null;
  }) : <div className="store-catalog-grid">{sortedVisibleModelProducts.slice(0, site?.catalog?.showLoadMore === false ? undefined : pageLimit).map(product=>studioCard(product))}</div>}
  {site?.catalog?.showLoadMore !== false && sortedVisibleModelProducts.length > pageLimit && <button className="store-button mt-6" type="button" onClick={() => setPageLimit(value => value + configuredLimit)}>Показать ещё</button>}
  </div>
@@ -1622,6 +1633,7 @@ function FilterPanel({
  activeCategoryName,
  showSpecificationFilters,
  memoryLabel,
+ brandOptions,
  selectedBrand,
  selectedModelSlug,
  selectedMemory,
@@ -1655,6 +1667,7 @@ function FilterPanel({
  activeCategoryName: string | null;
  showSpecificationFilters: boolean;
  memoryLabel: string;
+ brandOptions: string[];
  selectedBrand: string | null;
  selectedModelSlug: string | null;
  selectedMemory: string | null;
@@ -1715,7 +1728,7 @@ function FilterPanel({
  <div className="mb-3 text-sm font-semibold">Бренд</div>
 
  <div className="flex flex-wrap gap-2">
- {filterBrands.map((brand) => {
+ {brandOptions.map((brand) => {
  const isActive = brand === selectedBrand;
 
  return (
