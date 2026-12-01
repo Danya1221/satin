@@ -394,3 +394,27 @@ test('Support contact links are limited to valid public contact schemes', () => 
  assert.equal(supportContactHref('email','support@example.com'),'mailto:support@example.com');
  assert.equal(supportContactHref('email','support@example.com?body=hello'),null);
 });
+
+test('Saved and newly arrived model cards use actual model photo candidates and matching tones', () => {
+ const {collectionProducts}=require('../src/lib/collection-products.ts');
+ const products=[{slug:'phone',name:'Phone',image:'/main.jpg',images:['/main.jpg'],colors:['#aabbcc']},{slug:'tablet',name:'Tablet',images:[]},{slug:'catalog'}];
+ const cards=collectionProducts(products,[{modelSlug:'phone',colorHex:'#aabbcc',images:['/main.jpg','/blue.jpg']},{modelSlug:'tablet',colorHex:'#882233',images:['/red.jpg']}]);
+ assert.equal(cards.length,2);
+ assert.deepEqual(cards[0].images,['/main.jpg','/blue.jpg']);
+ assert.equal(cards[0].imageTones['/blue.jpg'],'#aabbcc');
+ assert.equal(cards[1].image,'/red.jpg');
+ assert.equal(cards[1].imageTones['/red.jpg'],'#882233');
+ assert(!cards[0].images.includes('/red.jpg'));
+});
+
+test('The new arrivals showroom features one model and renders the remainder exactly once', () => {
+ const {ArrivalShowcase}=require('../src/components/collection-studio.tsx');
+ const arrivals=[{slug:'phone',name:'First model',price:'Цена по запросу',image:'/one.jpg',isNew:true},{slug:'tablet',name:'Second model',price:'Цена по запросу',image:'/two.jpg',isNew:true}];
+ const html=render(React.createElement(ArrivalShowcase,{arrivals,favoriteSlugs:['phone'],onToggleFavorite:()=>{}}));
+ assert.equal((html.match(/class="studio-new-feature"/g)||[]).length,1);
+ assert.equal((html.match(/class="studio-catalog-model"/g)||[]).length,1);
+ assert.equal((html.match(/href="\/product\/phone"/g)||[]).length,1);
+ assert.equal((html.match(/href="\/product\/tablet"/g)||[]).length,1);
+ assert(html.includes('Убрать First model из избранного'));
+ assert(html.includes('Добавить Second model в избранное'));
+});

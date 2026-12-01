@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPageBlocks, isPageKey } from "@/lib/page-builder-db";
 import { getPublicCatalogData } from "@/lib/public-catalog-db";
+import { collectionProducts } from "@/lib/collection-products";
 import { getSiteBanners, getSiteBenefits } from "@/lib/site-content-library-db";
 export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
@@ -13,7 +14,8 @@ export async function GET(request: NextRequest) {
       needsCatalog ? getPublicCatalogData() : null,
       getSiteBanners({ activeOnly: true }), getSiteBenefits({ activeOnly: true, placement: "store" }),
     ]);
-    return NextResponse.json({ pageBlocks: blocks, products: catalog?.productCards ?? [], newArrivals: catalog?.productCards.filter(product => product.isNew) ?? [], categories: catalog?.categories ?? [], banners, benefits }, { headers: { "Cache-Control": "no-store" } });
+    const products = page === "new" && catalog ? collectionProducts(catalog.productCards,catalog.positions) : catalog?.productCards ?? [];
+    return NextResponse.json({ pageBlocks: blocks, products, newArrivals: products.filter(product => product.isNew), categories: catalog?.categories ?? [], banners, benefits }, { headers: { "Cache-Control": "no-store" } });
   } catch {
     return NextResponse.json({ error: "Не удалось загрузить настройки страницы." }, { status: 503 });
   }

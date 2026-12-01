@@ -34,6 +34,7 @@ type HomeProduct = {
  image?: string;
  promoImage?: string;
  images?: string[];
+ imageTones?: Record<string, string>;
  colors: string[];
  isNew?: boolean;
  isPopular?: boolean;
