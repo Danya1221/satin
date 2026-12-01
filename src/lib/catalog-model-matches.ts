@@ -1,4 +1,5 @@
 import { formatPrice, getPriceNumber } from "@/lib/product-pricing";
+import { productImageCandidates } from "@/lib/product-image-candidates";
 
 type MatchingPosition = {
   sku: string;
@@ -24,9 +25,10 @@ export function getMatchedConfiguration<T extends MatchingPosition>(group: reado
       query.set(key, value);
     }
   }
-  const image = selection.color ? group.flatMap(position => position.images ?? []).find(Boolean) ?? "" : "";
+  const images = selection.color ? productImageCandidates({ images: group.flatMap(position => position.images ?? []) }) : [];
+  const image = images[0] ?? "";
   const suffix = query.toString();
-  return { selection, image, colorHex: selection.color ? first.colorHex : undefined, href: `/product/${encodeURIComponent(first.modelSlug)}${suffix ? `?${suffix}` : ""}` };
+  return { selection, image, images, colorHex: selection.color ? first.colorHex : undefined, href: `/product/${encodeURIComponent(first.modelSlug)}${suffix ? `?${suffix}` : ""}` };
 }
 
 // Keep the search/filter ranking of the first matching position, but render each model only once.
@@ -40,12 +42,12 @@ export function groupCatalogModelMatches<T extends MatchingPosition>(positions: 
 
   return Array.from(groups.values()).map(group => {
     const first = group[0];
-    const { selection, image, href } = getMatchedConfiguration(group);
+    const { selection, image, images, href } = getMatchedConfiguration(group);
     const prices = group.map(position => getPriceNumber(position.price)).filter(price => price > 0);
     const min = prices.length ? Math.min(...prices) : 0;
     const max = prices.length ? Math.max(...prices) : 0;
     const price = !min ? "Цена по запросу" : min === max ? formatPrice(min) : `от ${formatPrice(min)} до ${formatPrice(max)}`;
-    const product = { ...first.product, price, ...(selection.color ? { image, images: image ? [image] : [] } : {}) } as T["product"];
+    const product = { ...first.product, price, ...(selection.color ? { image, images } : {}) } as T["product"];
     return { product, href };
   });
 }

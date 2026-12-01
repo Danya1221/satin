@@ -305,3 +305,25 @@ test('Desktop catalog puts live filters in the existing navigation and retains o
  assert(html.includes('Добавить iPhone 17 в избранное'));
  assert(html.includes('от 29 ₽ до 49 ₽'));
 });
+
+test('card photos skip broken and duplicate URLs in order and end at a placeholder', () => {
+ const {productImageCandidates,nextProductImage}=require('../src/lib/product-image-candidates.ts');
+ const images=productImageCandidates({image:' /broken.jpg ',images:['','/broken.jpg','/same-model.jpg',' /third.jpg ']});
+ assert.deepEqual(images,['/broken.jpg','/same-model.jpg','/third.jpg']);
+ assert.equal(nextProductImage(images,[]),'/broken.jpg');
+ assert.equal(nextProductImage(images,['/broken.jpg']),'/same-model.jpg');
+ assert.equal(nextProductImage(images,['/broken.jpg','/same-model.jpg']),'/third.jpg');
+ assert.equal(nextProductImage(images,images),'');
+});
+
+test('photo fallback for a matched color retains all photos of that color only', () => {
+ const {groupCatalogModelMatches}=require('../src/lib/catalog-model-matches.ts');
+ const product={slug:'iphone-17',price:'Цена по запросу',image:'/silver.jpg',images:['/silver.jpg','/blue.jpg']};
+ const position={modelSlug:product.slug,product,memory:'256 ГБ',color:'Deep Blue',sim:'eSIM',price:'Цена по запросу'};
+ const [match]=groupCatalogModelMatches([
+   {...position,sku:'blue1',images:['/blue.jpg','/blue-detail.jpg']},
+   {...position,sku:'blue2',sim:'SIM + eSIM',images:['/blue.jpg','/blue-other.jpg']}
+ ]);
+ assert.equal(match.product.image,'/blue.jpg');
+ assert.deepEqual(match.product.images,['/blue.jpg','/blue-detail.jpg','/blue-other.jpg']);
+});
