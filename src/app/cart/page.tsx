@@ -1234,7 +1234,7 @@ export default function CartPage() {
  </div>
 
  {!canPlaceOrder && (
- <div className="studio-cart-summary-notice mt-4 rounded-2xl border border-orange-500/30 bg-orange-500/10 p-3 text-xs text-orange-500 sm:p-4 sm:text-sm">
+ <div className="studio-cart-summary-notice mt-4 rounded-2xl border border-blue-500/30 bg-blue-500/10 p-3 text-xs text-blue-500 sm:p-4 sm:text-sm">
  {promoHasError
  ? quote?.promoMessage
  : quoteLoading
@@ -1927,7 +1927,7 @@ function CheckoutCard({
  className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-medium leading-5 ${
  isComplete
  ? "border-green-500/30 bg-green-500/10 text-green-500"
- : "border-orange-500/30 bg-orange-500/10 text-orange-500"
+ : "border-blue-500/30 bg-blue-500/10 text-blue-500"
  }`}
  >
  {status}

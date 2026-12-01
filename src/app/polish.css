@@ -1,10 +1,10 @@
 /* One palette and predictable media sizing across the storefront. */
-:root{--accent:#ffad85;--accent-bright:#ffad85;--accent-ink:#51250f;--accent-link:#a4431b;--accent-soft:#fff0e6;--blue-soft:var(--accent-soft)}
-.dark{--accent:#ffad85;--accent-bright:#ffc2a3;--accent-ink:#40200f;--accent-link:#ffc2a3;--accent-soft:#352a25;--blue-soft:var(--accent-soft)}
-.storefront{--accent:#ffad85;--color-blue-400:#ffc2a3;--color-blue-500:#ffad85;--color-blue-600:#ffad85;--color-blue-700:#f49a70;--color-blue-800:#a4431b}
-.dark .storefront{--accent:#ffad85;--color-blue-600:#ffad85;background:radial-gradient(ellipse at 15% 0, #ffad8509, transparent 42%),radial-gradient(ellipse at 92% 40%,#ffad8506,transparent 40%),var(--page)}
+:root{--accent:#2576b8;--accent-bright:#2576b8;--accent-ink:#ffffff;--accent-link:#115a91;--accent-soft:#e4f0fa;--blue-soft:var(--accent-soft)}
+.dark{--accent:#2576b8;--accent-bright:#a1d0f4;--accent-ink:#ffffff;--accent-link:#a1d0f4;--accent-soft:#20384c;--blue-soft:var(--accent-soft)}
+.storefront{--accent:#2576b8;--color-blue-400:#a1d0f4;--color-blue-500:#2576b8;--color-blue-600:#2576b8;--color-blue-700:#1c6ba9;--color-blue-800:#115a91}
+.dark .storefront{--accent:#2576b8;--color-blue-600:#2576b8;background:radial-gradient(ellipse at 15% 0, #2576b809, transparent 42%),radial-gradient(ellipse at 92% 40%,#2576b806,transparent 40%),var(--page)}
 .storefront .store-button,.storefront [class~="bg-blue-600"],.storefront [class~="bg-blue-500"]{background:var(--accent);color:var(--accent-ink);border-color:transparent}
-.storefront .store-button:hover,.storefront [class~="bg-blue-600"]:hover{background:#ffc1a0;color:var(--accent-ink)}
+.storefront .store-button:hover,.storefront [class~="bg-blue-600"]:hover{background:#1c6ba9;color:var(--accent-ink)}
 .storefront [class~="text-blue-500"],.storefront [class~="text-blue-400"],.storefront .store-document a{color:var(--accent-link)}
 .storefront .store-button--secondary{background:var(--card);color:var(--main);border-color:var(--border)}
 .storefront .store-hero .store-button{background:var(--accent);color:var(--accent-ink)}

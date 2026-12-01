@@ -4,8 +4,8 @@
   "description": "Магазин техники Quantumm",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#ffad85",
+  "background_color": "#f4f7fa",
+  "theme_color": "#2576b8",
   "icons": [
     {
       "src": "/quantumm-icon-192.png",

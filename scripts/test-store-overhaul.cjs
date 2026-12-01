@@ -418,3 +418,19 @@ test('The new arrivals showroom features one model and renders the remainder exa
  assert(html.includes('Убрать First model из избранного'));
  assert(html.includes('Добавить Second model в избранное'));
 });
+
+test('Reference blue storefront palette keeps only the logo orange and has readable primary buttons', () => {
+ const css=fs.readFileSync(path.join(root,'src/app/studio.css'),'utf8');
+ assert(css.includes('--studio-accent:#2576b8'));
+ assert(css.includes('--studio-accent-link:#115a91'));
+ assert(css.includes('--studio-accent-link:#a1d0f4'));
+ assert(css.includes('--brand-logo:#ef4c0b'));
+ assert(css.includes('.storefront .store-brand-word{color:var(--brand-logo)}'));
+ assert(css.includes('.storefront .store-brand-mark{background:var(--brand-logo)}'));
+ const linear=x=>x<=0.04045?x/12.92:((x+.055)/1.055)**2.4;
+ const rgb=[37,118,184].map(v=>linear(v/255));
+ const lum=rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;
+ assert(1.05/(lum+.05)>=4.5);
+ const {defaultSiteEditorSettings}=require('../src/lib/site-settings-db.ts');
+ assert.equal(defaultSiteEditorSettings.branding.accentColor,'#2576b8');
+});

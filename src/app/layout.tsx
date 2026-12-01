@@ -37,7 +37,7 @@ export default async function RootLayout({
   return (
     <html lang="ru" suppressHydrationWarning>
       <head>
-        <meta name="theme-color" content="#f5f5f7" />
+        <meta name="theme-color" content="#2576b8" />
         <script dangerouslySetInnerHTML={{ __html: `try { document.documentElement.classList.toggle("dark", localStorage.getItem("netizen-theme") === "dark"); } catch {}` }} />
       </head>
       <body>

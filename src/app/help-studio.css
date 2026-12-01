@@ -86,7 +86,7 @@
   .studio-help-compose textarea{padding:10px 12px;min-height:68px;max-height:120px;resize:vertical;flex:1;line-height:1.45}
   .store-help-studio .studio-help-send{display:grid;place-items:center;flex:none;width:52px;height:48px;min-height:48px;padding:0;background:var(--studio-accent);color:var(--studio-accent-ink);border-radius:9px}
   .studio-help-send .store-icon{width:25px;height:25px;stroke-width:1.7}
-  .store-help-studio .studio-help-send:hover:not(:disabled){background:var(--q-orange-hover)}
+  .store-help-studio .studio-help-send:hover:not(:disabled){background:var(--q-accent-hover)}
   .store-help-studio .studio-help-send:disabled{opacity:.55}
   .studio-help-consent{order:1}
   .studio-help-consent .store-consent{margin:0;font-size:11px;line-height:1.45;gap:8px;color:var(--muted)}

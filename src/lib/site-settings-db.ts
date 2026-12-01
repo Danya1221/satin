@@ -186,7 +186,7 @@ export const defaultSiteEditorSettings: SiteEditorSettings = {
     navIconSupport: "?",
     navIconCart: "🛒",
     defaultTheme: "system",
-    accentColor: "#ffad85",
+    accentColor: "#2576b8",
     primaryColor: "#020814",
   },
   contacts: {
