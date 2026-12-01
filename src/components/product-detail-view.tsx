@@ -173,6 +173,8 @@ export function ProductDetailView({
  const [selectedMemory, setSelectedMemory] = useState(selectedPosition?.memory ?? initialSelection?.memory ?? "");
  const [selectedRam, setSelectedRam] = useState(() => (selectedPosition?.memory ?? initialSelection?.memory ?? "").split("/")[1] ? (selectedPosition?.memory ?? initialSelection?.memory ?? "").split("/")[0] : "");
  const [selectedSim, setSelectedSim] = useState(selectedPosition?.sim ?? initialSelection?.sim ?? "");
+ const [selectedDiagonal, setSelectedDiagonal] = useState(() => { const parts = (selectedPosition?.sim ?? initialSelection?.sim ?? "").split(" · "); return parts.length === 2 ? parts[0] : ""; });
+ const [selectedChip, setSelectedChip] = useState(() => { const parts = (selectedPosition?.sim ?? initialSelection?.sim ?? "").split(" · "); return parts.length === 2 ? parts[1] : parts[0]; });
  const purchaseDock = useDockHeight<HTMLDivElement>("--store-purchase-height");
 
  const [quantity, setQuantity] = useState(1);
@@ -211,7 +213,15 @@ export function ProductDetailView({
  const groupedApple = product.brand === "Apple" && ["MacBook Air", "MacBook Pro", "MacBook Pro Touch", "MacBook Neo", "iPad", "iPad Air", "iPad Pro", "iPad mini"].includes(product.name);
  const versionLabel = groupedApple ? (product.category === "tablets" ? "Версия и подключение" : "Диагональ и чип") : "SIM";
  const splitMacMemory = product.brand === "Apple" && product.category === "laptops" && positions.some(p => /^\d+GB\/(?:\d+GB|\d+TB)$/i.test(p.memory));
- const versionPositions = groupedApple && selectedSim ? positions.filter(position => position.sim === selectedSim) : positions;
+ const separateMacVersion = groupedApple && splitMacMemory && positions.some(p => !!p.sim);
+ function macDiagonal(p: ProductPosition) { const parts = p.sim.split(" · "); return parts.length === 2 ? parts[0] : ""; }
+ function macChip(p: ProductPosition) { const parts = p.sim.split(" · "); return parts.length === 2 ? parts[1] : parts[0]; }
+ const macColorPositions = positions.filter(p => !selectedColor || p.color === selectedColor);
+ const diagonalOptions = Array.from(new Set(macColorPositions.map(macDiagonal).filter(Boolean))).sort((a,b)=>parseInt(a)-parseInt(b));
+ const chipOptions = Array.from(new Set(macColorPositions.filter(p=>!selectedDiagonal||macDiagonal(p)===selectedDiagonal).map(macChip).filter(Boolean))).sort((a,b)=>a.localeCompare(b,"en",{numeric:true}));
+ const versionPositions = separateMacVersion
+  ? positions.filter(p=>(!selectedDiagonal||macDiagonal(p)===selectedDiagonal)&&(!selectedChip||macChip(p)===selectedChip))
+  : groupedApple && selectedSim ? positions.filter(position => position.sim === selectedSim) : positions;
  const memoryOptions = uniqueBy(versionPositions, (position) => position.memory).filter(p => p.memory);
  const colorOptions = uniqueBy(splitMacMemory ? positions : versionPositions, (position) => position.color).filter(p => p.color);
  const simOptions = uniqueBy(positions, (position) => position.sim).filter(p => p.sim).sort((a,b) => a.sim.localeCompare(b.sim, "en", {numeric:true}));
@@ -637,7 +647,7 @@ export function ProductDetailView({
  const selectedColorHex = colorOptions.find(position => position.color === selectedColor)?.colorHex;
  const safeColorHex = /^#[0-9a-f]{6}$/i.test(selectedColorHex || "") ? selectedColorHex : "#b8bec7";
  const currentPrice = activePosition ? (finalTotalPrice > 0 ? formatPrice(finalTotalPrice) : activePosition.price) : "Цена после выбора";
- const selectionSummary = (splitMacMemory ? [selectedColor, selectedSim, selectedRam ? `${selectedRam} RAM` : "", selectedStorage ? `${selectedStorage} SSD` : ""] : [selectedMemory, selectedColor, selectedSim]).filter(Boolean).join(" · ");
+ const selectionSummary = (splitMacMemory ? [selectedColor, ...(separateMacVersion ? [selectedDiagonal, selectedChip] : [selectedSim]), selectedRam ? `${selectedRam} RAM` : "", selectedStorage ? `${selectedStorage} SSD` : ""] : [selectedMemory, selectedColor, selectedSim]).filter(Boolean).join(" · ");
  const variantHeading = activePosition?.title?.trim() || (selectionSummary ? `${product.name} · ${selectionSummary}` : product.name);
  useEffect(() => { document.title = `${variantHeading} — Quantumm`; }, [variantHeading]);
  const supportDraft = `Здравствуйте! Уточните наличие и стоимость ${product.name}${selectionSummary ? " (" + selectionSummary + ")" : ""}.`;
@@ -757,7 +767,32 @@ export function ProductDetailView({
  }, 1800);
  }
 
+ function updateMacSelection(color: string, diagonal: string, chip: string, changed: "color" | "diagonal" | "chip") {
+  const match = (p: ProductPosition) => (!color || p.color === color) && (!diagonal || macDiagonal(p) === diagonal) && (!chip || macChip(p) === chip);
+  if (!positions.some(match)) {
+   if (changed !== "chip") chip = "";
+   if (!positions.some(match) && changed !== "diagonal") diagonal = "";
+  }
+  const available = positions.filter(match);
+  if (!available.length) return;
+  setSelectedColor(color); setSelectedDiagonal(diagonal); setSelectedChip(chip);
+  const requiresDiagonal = positions.some(p=>!!macDiagonal(p));
+  const exact = chip && (!requiresDiagonal || diagonal) ? available.find(p=>macDiagonal(p)===diagonal && macChip(p)===chip) : undefined;
+  setSelectedSim(exact?.sim || "");
+  if (!available.some(p=>p.memory===selectedMemory)) setSelectedMemory("");
+  if (!available.some(p=>p.memory.split("/")[0]===selectedRam)) setSelectedRam("");
+  setAddedToCart(false); setQuantity(1);
+ }
+ function selectMacDiagonal(value: string) {
+  updateMacSelection(selectedColor, selectedDiagonal===value?"":value, selectedChip, "diagonal");
+ }
+ function selectMacChip(value: string) {
+  updateMacSelection(selectedColor, selectedDiagonal, selectedChip===value?"":value, "chip");
+ }
  function selectConfiguration(key: "color" | "memory" | "sim", value: string) {
+ if (separateMacVersion && key === "color") {
+  updateMacSelection(selectedColor===value?"":value, selectedDiagonal, selectedChip, "color"); return;
+ }
  if (splitMacMemory && (key === "color" || key === "sim")) {
   const nextColor = key === "color" ? (selectedColor === value ? "" : value) : selectedColor;
   let nextSim = key === "sim" ? (selectedSim === value ? "" : value) : selectedSim;
@@ -864,7 +899,10 @@ export function ProductDetailView({
      </button>;
     })}</div>
    </fieldset>}
-   {simOptions.length > 0 && <fieldset className="studio-choice-group"><legend>{versionLabel} <span>{selectedSim}</span></legend><div className="studio-choice-options">{simOptions.map(position=><button type="button" key={position.sim} aria-pressed={selectedSim===position.sim} disabled={splitMacMemory ? !positions.some(p=>p.sim===position.sim&&(!selectedColor||p.color===selectedColor)) : !canSelectConfiguration({sim:position.sim})} onClick={()=>selectSim(position.sim)}>{position.sim}</button>)}</div></fieldset>}
+   {separateMacVersion ? <>
+    {diagonalOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Диагональ <span>{selectedDiagonal}</span></legend><div className="studio-choice-options">{diagonalOptions.map(diagonal=><button type="button" key={diagonal} aria-pressed={selectedDiagonal===diagonal} onClick={()=>selectMacDiagonal(diagonal)}>{diagonal}</button>)}</div></fieldset>}
+    {chipOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Процессор <span>{selectedChip}</span></legend><div className="studio-choice-options">{chipOptions.map(chip=><button type="button" key={chip} aria-pressed={selectedChip===chip} onClick={()=>selectMacChip(chip)}>{chip}</button>)}</div></fieldset>}
+   </> : simOptions.length > 0 && <fieldset className="studio-choice-group"><legend>{versionLabel} <span>{selectedSim}</span></legend><div className="studio-choice-options">{simOptions.map(position=><button type="button" key={position.sim} aria-pressed={selectedSim===position.sim} disabled={splitMacMemory ? !positions.some(p=>p.sim===position.sim&&(!selectedColor||p.color===selectedColor)) : !canSelectConfiguration({sim:position.sim})} onClick={()=>selectSim(position.sim)}>{position.sim}</button>)}</div></fieldset>}
    {splitMacMemory ? <>
     {ramOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Оперативная память <span>{selectedRam}</span></legend><div className="studio-choice-options">{ramOptions.map(ram=><button type="button" key={ram} aria-pressed={selectedRam===ram} onClick={()=>selectRam(ram)}>{ram}</button>)}</div></fieldset>}
     {storageOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Накопитель SSD <span>{selectedStorage}</span></legend><div className="studio-choice-options">{storageOptions.map(storage=><button type="button" key={storage} aria-pressed={selectedStorage===storage} disabled={!selectedRam} onClick={()=>selectStorage(storage)}>{storage}</button>)}</div></fieldset>}
@@ -882,7 +920,7 @@ export function ProductDetailView({
    </div>
    <div className="studio-discount-slot" aria-hidden={!positionDiscountQuote?.statusDiscount}>{positionDiscountQuote?.statusDiscount ? `Ваша цена · ${positionDiscountQuote.statusLabel} · скидка ${formatPrice(positionDiscountQuote.statusDiscount)}` : ""}</div>
    <div className="studio-purchase-state">
-    {!activePosition ? <div className="store-config-hint" role="status"><strong>Выберите конфигурацию</strong><span>{hasInvalidCompleteConfiguration ? "Такой комбинации нет. Измените один из параметров." : `Осталось выбрать: ${[colorOptions.length&&!selectedColor?"цвет":"",memoryOptions.length&&!selectedMemory?(splitMacMemory?(selectedRam?"накопитель SSD":"оперативную память"):"память"):"",simOptions.length&&!selectedSim?versionLabel:""].filter(Boolean).join(", ") || "доступный вариант"}.`}</span></div> : !canPurchase ? <p className="studio-price-caption">Уточним наличие выбранной комплектации</p> :
+    {!activePosition ? <div className="store-config-hint" role="status"><strong>Выберите конфигурацию</strong><span>{hasInvalidCompleteConfiguration ? "Такой комбинации нет. Измените один из параметров." : `Осталось выбрать: ${[colorOptions.length&&!selectedColor?"цвет":"",memoryOptions.length&&!selectedMemory?(splitMacMemory?(selectedRam?"накопитель SSD":"оперативную память"):"память"):"",simOptions.length&&!selectedSim?(separateMacVersion?(!selectedDiagonal&&diagonalOptions.length?"диагональ":"процессор"):versionLabel):""].filter(Boolean).join(", ") || "доступный вариант"}.`}</span></div> : !canPurchase ? <p className="studio-price-caption">Уточним наличие выбранной комплектации</p> :
     <div className="studio-purchase-quantity"><span>Количество</span><div><button type="button" onClick={decreaseQuantity} disabled={quantity<=1} aria-label="Уменьшить количество">−</button><strong>{quantity}</strong><button type="button" onClick={increaseQuantity} disabled={quantity>=(activePosition?.stock??0)} aria-label="Увеличить количество">+</button></div></div>}
    </div>
    <div className="studio-purchase-actions">
