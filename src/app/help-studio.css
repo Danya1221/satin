@@ -1,0 +1,108 @@
+/* Quantumm Help center — desktop skin. The small-screen conversation keeps its existing layout. */
+.studio-help-desktop-only,.studio-help-channels{display:none!important}
+.studio-help-side{display:contents}
+@media(min-width:1024px){
+  .store-help-studio .studio-help-mobile-only{display:none!important}
+  .store-help-studio .studio-help-desktop-only{display:inline!important}
+  .store-help-studio .store-header{margin-bottom:0}
+  .store-help-studio .studio-help-heading{margin:0;padding:19px 0 23px}
+  .studio-help-breadcrumb{font-size:13px;gap:8px;margin-bottom:15px}
+  .studio-help-heading h1{font-size:clamp(38px,3.8vw,56px);font-weight:740;letter-spacing:-.055em;line-height:1.04;margin:0}
+  .studio-help-heading>p{font-size:clamp(15px,1.35vw,19px);margin:7px 0 0;color:var(--muted);max-width:100%;line-height:1.4}
+  .store-help-studio .studio-help-layout{display:grid;grid-template-columns:clamp(215px,20vw,278px) minmax(0,1fr);align-items:start;gap:13px;flex:0 0 auto;margin:0 0 30px}
+  .studio-help-side{display:flex;flex-direction:column;gap:13px;min-width:0}
+  .store-help-studio .studio-help-topics,.studio-help-channels{
+    display:flex;flex-direction:column;gap:2px;min-width:0;height:auto;margin:0;padding:14px 10px 11px;
+    background:transparent;border:1px solid var(--border);border-radius:14px;overflow:visible
+  }
+  .store-help-studio .studio-help-side-title{font-size:clamp(17px,1.6vw,21px);line-height:1.2;font-weight:720;letter-spacing:-.035em;color:var(--main);padding:4px 8px 10px;margin:0 0 4px;display:block!important}
+  .store-help-studio .studio-help-topic{
+    display:flex;align-items:center;justify-content:flex-start;gap:11px;text-align:left;min-width:0;min-height:50px;
+    padding:9px 10px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--main);box-shadow:none
+  }
+  .studio-help-topic:not([aria-pressed=true]):hover{background:var(--card-soft);border-color:var(--border)}
+  .store-help-studio .studio-help-topic[aria-pressed=true]{color:var(--main);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 25%,transparent)}
+  .store-help-studio .studio-help-topic-icon{display:grid;place-items:center;flex:0 0 25px;width:25px;height:29px;background:transparent;border:0;border-radius:0;color:var(--accent-link)}
+  .studio-help-topic-icon .store-icon{width:24px;height:24px}
+  .studio-help-topic-name{display:block;flex:1;min-width:0;font-size:13px;line-height:1.26;font-weight:580;overflow-wrap:anywhere}
+  .studio-help-topic[aria-pressed=true] .studio-help-topic-name{font-weight:690}
+  .studio-help-topic-arrow{width:15px;height:15px;flex:none;color:var(--muted)}
+  .studio-help-topic[aria-pressed=true] .studio-help-topic-arrow{color:var(--accent-link)}
+  .store-help-studio .studio-help-topic-notice{position:static;width:7px;height:7px;flex:none;background:var(--accent);border-radius:50%}
+  .store-help-studio .studio-help-channels{display:flex!important}
+  .studio-help-channel{display:flex;align-items:center;gap:11px;min-width:0;padding:11px 9px;border-radius:8px;color:var(--main)}
+  .studio-help-channel+.studio-help-channel{border-top:1px solid var(--border);border-radius:0}
+  a.studio-help-channel:hover{background:var(--card-soft);color:var(--accent-link);border-radius:8px}
+  .studio-help-channel>.store-icon:first-child{width:23px;height:23px;color:var(--accent-link);flex:none}
+  .studio-help-channel>span{display:flex;flex:1;flex-direction:column;gap:3px;min-width:0}
+  .studio-help-channel strong{font-size:13px;line-height:1.25;font-weight:600}
+  .studio-help-channel small{font-size:11px;line-height:1.35;color:var(--muted);overflow-wrap:anywhere}
+  .studio-help-channel>.store-icon:last-child{width:15px;height:15px;flex:none;color:var(--muted)}
+  .studio-help-channel-note{font-size:12px;line-height:1.5;color:var(--muted);padding:0 8px 10px;margin:0}
+  .store-help-studio .studio-help-chat{
+    display:flex;flex-direction:column;min-width:0;min-height:540px;height:clamp(540px,calc(100dvh - 214px),730px);
+    border:1px solid var(--border);border-radius:15px;background:color-mix(in srgb,var(--card) 35%,var(--page));box-shadow:none;overflow:hidden
+  }
+  .studio-help-chat-header{display:flex;gap:13px;flex-shrink:0;min-height:83px;padding:17px 20px;border-bottom:1px solid var(--border)}
+  .store-help-studio .studio-help-chat-icon{width:43px;height:43px;display:grid;place-items:center;background:transparent;color:var(--accent-link)}
+  .studio-help-chat-icon>.store-icon{width:38px;height:38px;stroke-width:1.55}
+  .studio-help-chat-header h2{color:var(--main);font-size:clamp(20px,2vw,27px);font-weight:720;letter-spacing:-.04em;line-height:1.1;margin:0}
+  .studio-help-chat-header p{margin:4px 0 0;font-size:12px;color:var(--muted);line-height:1.3}
+  .store-help-studio .studio-help-faq{display:flex!important;align-items:center;gap:6px;flex:none;color:var(--accent-link);font-size:13px;font-weight:600;white-space:nowrap}
+  .studio-help-faq .store-icon{width:16px;height:16px}
+  .studio-help-faq:hover{text-decoration:underline;text-underline-offset:3px}
+  .studio-help-chat-body{flex:1;min-height:0;display:flex;flex-direction:column}
+  .store-help-studio .studio-help-thread{
+    min-height:0;flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding:22px 20px 17px;
+    background:transparent;display:flex;flex-direction:column;gap:13px
+  }
+  .studio-help-thread>*{margin:0;flex:none}
+  .studio-help-message-row{display:flex;align-items:flex-start;gap:10px;min-width:0}
+  .store-help-studio .studio-help-avatar{width:39px;height:39px;flex:0 0 39px;background:var(--accent-soft);color:var(--accent-link);border-radius:50%;display:grid;place-items:center}
+  .studio-help-avatar .store-icon{width:23px;height:23px}
+  .store-help-studio .studio-help-bubble{
+    min-width:0;max-width:min(86%,680px);border-radius:14px 14px 14px 3px;padding:12px 15px;font-size:14px;line-height:1.6;color:var(--main);
+    background:var(--card-soft);overflow-wrap:anywhere
+  }
+  .store-help-studio .studio-help-intro{background:color-mix(in srgb,var(--accent-soft) 64%,var(--card));max-width:min(88%,700px)}
+  .studio-help-bubble-name{font-size:11px;color:var(--accent-link);margin:0 0 2px}
+  .store-help-studio .studio-help-client-bubble{border-radius:14px 14px 3px 14px;background:var(--accent-soft);color:var(--main);border:1px solid color-mix(in srgb,var(--accent) 25%,transparent)}
+  .studio-help-quick{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 0 49px;max-width:none}
+  .store-help-studio .studio-help-quick button{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--border);border-radius:30px;padding:8px 12px;min-height:33px;background:transparent;color:var(--main);font-size:12px;font-weight:550;line-height:1.25;text-align:left}
+  .studio-help-quick button .store-icon{width:13px;height:13px;flex:none;color:var(--muted)}
+  .store-help-studio .studio-help-quick button:hover{background:var(--accent-soft);border-color:var(--accent);color:var(--accent-link)}
+  .studio-help-reply-contacts{
+    display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center;padding:13px 20px 9px;border-top:1px solid var(--border);flex-shrink:0
+  }
+  .studio-help-reply-label{margin:0;color:var(--main);font-size:12px;font-weight:660;white-space:nowrap}
+  .studio-help-contact-inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;min-width:0}
+  .store-help-studio .studio-help-contact-inputs input,.store-help-studio .studio-help-compose textarea{
+    min-width:0;border:1px solid var(--border);border-radius:8px;background:transparent;color:var(--main);font-size:13px;outline:none;box-shadow:none
+  }
+  .studio-help-contact-inputs input{width:100%;height:39px;padding:8px 10px}
+  .store-help-studio .studio-help-contact-inputs input:focus,.store-help-studio .studio-help-compose textarea:focus{border-color:var(--accent)}
+  .store-help-studio .studio-help-compose{display:flex;flex-direction:column;gap:10px;padding:9px 20px 15px;border:0;background:transparent;flex-shrink:0}
+  .studio-help-compose-row{display:flex;align-items:center;gap:11px;order:0}
+  .studio-help-compose textarea{padding:10px 12px;min-height:68px;max-height:120px;resize:vertical;flex:1;line-height:1.45}
+  .store-help-studio .studio-help-send{display:grid;place-items:center;flex:none;width:52px;height:48px;min-height:48px;padding:0;background:var(--studio-accent);color:var(--studio-accent-ink);border-radius:9px}
+  .studio-help-send .store-icon{width:25px;height:25px;stroke-width:1.7}
+  .store-help-studio .studio-help-send:hover:not(:disabled){background:var(--q-orange-hover)}
+  .store-help-studio .studio-help-send:disabled{opacity:.55}
+  .studio-help-consent{order:1}
+  .studio-help-consent .store-consent{margin:0;font-size:11px;line-height:1.45;gap:8px;color:var(--muted)}
+  .studio-help-consent .store-consent input{width:16px;height:16px;margin-top:1px}
+  .studio-help-error{order:2;margin:0;font-size:12px}
+  .studio-help-topic:focus-visible,.studio-help-quick button:focus-visible,.studio-help-send:focus-visible,.studio-help-channel:focus-visible,.studio-help-faq:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+}
+@media(min-width:1024px) and (max-width:1240px){
+  .store-help-studio .studio-help-layout{grid-template-columns:215px minmax(0,1fr);gap:12px}
+  .studio-help-chat-header{padding:14px 15px;gap:9px}
+  .studio-help-chat-header h2{font-size:21px}
+  .store-help-studio .studio-help-faq{font-size:11px;gap:4px}
+  .studio-help-reply-contacts{grid-template-columns:1fr;padding:10px 15px 6px;gap:6px}
+  .store-help-studio .studio-help-compose{padding:8px 15px 13px}
+  .store-help-studio .studio-help-thread{padding:18px 15px}
+}
+@media(prefers-reduced-motion:reduce){
+  .store-help-studio *{scroll-behavior:auto!important;transition:none!important}
+}

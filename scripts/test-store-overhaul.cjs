@@ -368,3 +368,29 @@ test('desktop filter panel has a close button, result count and numerically sort
  assert.equal(catalogResultLabel(12),'12 моделей');
  assert.equal(catalogResultLabel(21),'21 модель');
 });
+
+test('Support showroom keeps all real topics, quick replies and accessible message controls', () => {
+ const HelpPage=require('../src/app/help/page.tsx').default;
+ const {supportTopics}=require('../src/lib/support-topics.ts');
+ const html=render(React.createElement(HelpPage));
+ assert(html.includes('store-help-studio'));
+ assert(html.includes('studio-help-channels'));
+ assert(html.includes('Выберите тему'));
+ for(const topic of supportTopics) assert(html.includes(topic.shortTitle));
+ assert(html.includes(supportTopics[0].quickMessages[0]));
+ assert(html.includes('aria-label="Сообщение в поддержку"'));
+ assert(html.includes('aria-label="Отправить сообщение"'));
+ assert(html.includes('href="/faq"'));
+ assert(html.includes('href="/contacts"'));
+});
+
+test('Support contact links are limited to valid public contact schemes', () => {
+ const {supportContactHref}=require('../src/lib/support-contact-links.ts');
+ assert.equal(supportContactHref('telegram','@quantumm_store'),'https://t.me/quantumm_store');
+ assert.equal(supportContactHref('telegram','https://t.me/quantumm_store'),'https://t.me/quantumm_store');
+ assert.equal(supportContactHref('telegram','https://evil.test/quantumm_store'),null);
+ assert.equal(supportContactHref('phone','+7 (800) 555-33-10'),'tel:+78005553310');
+ assert.equal(supportContactHref('phone','+7 800 555 33 10?body=x'),null);
+ assert.equal(supportContactHref('email','support@example.com'),'mailto:support@example.com');
+ assert.equal(supportContactHref('email','support@example.com?body=hello'),null);
+});
