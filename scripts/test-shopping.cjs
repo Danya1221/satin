@@ -174,3 +174,13 @@ test('Product heading identifies the currently selected configuration without ch
   assert.match(render({initialSelection:{color:'Burgundy'}}),/<h1 class="studio-product-title">iPhone 18 Pro Max<span class="studio-product-variant-title">Burgundy<\/span><\/h1>/);
   assert.match(render({selectedPosition:position}),/<h1 class="studio-product-title">iPhone 18 Pro Max<span class="studio-product-variant-title">512 ГБ · Burgundy · SIM \+ eSIM<\/span><\/h1>/);
 });
+
+test('cart quote never displays totals from a previous cart quantity, promo or contact snapshot', () => {
+  const {currentCartQuote}=require('../src/lib/cart-quote-state.ts');
+  const previous={key:'one-item',quote:{subtotal:29,total:29}};
+  assert.deepEqual(currentCartQuote('one-item',previous,true),{quote:previous.quote,loading:false});
+  assert.deepEqual(currentCartQuote('two-items',previous,true),{quote:null,loading:true});
+  assert.deepEqual(currentCartQuote('two-items',{key:'two-items',quote:{subtotal:58,total:58}},true),{quote:{subtotal:58,total:58},loading:false});
+  assert.deepEqual(currentCartQuote('new-promo',{key:'new-promo',quote:null},true),{quote:null,loading:false});
+  assert.deepEqual(currentCartQuote('empty',previous,false),{quote:null,loading:false});
+});

@@ -1,6 +1,7 @@
 "use client";
 import { getCheckoutIssues, getContactValidationError, getDeliveryValidationError, type CheckoutIssue } from "@/lib/checkout-validation";
 import { deliveryQuote, type DeliverySettings } from "@/lib/delivery-settings";
+import { currentCartQuote } from "@/lib/cart-quote-state";
 import { ConsentFields, emptyConsent } from "@/components/consent-fields";
 
 import { BackLink } from "@/components/back-link";
@@ -339,8 +340,14 @@ export default function CartPage() {
  const [recentlyViewed, setRecentlyViewed] = useState<RecentlyViewedProduct[]>([]);
  const [promoInput, setPromoInput] = useState("");
  const [appliedPromoCode, setAppliedPromoCode] = useState("");
- const [quote, setQuote] = useState<DiscountQuote | null>(null);
- const [quoteLoading, setQuoteLoading] = useState(false);
+ const [quoteResult, setQuoteResult] = useState<{key:string;quote:DiscountQuote|null}|null>(null);
+ const quoteRequestBody = JSON.stringify({
+  items: items.map(item=>({sku:item.sku,quantity:item.quantity})),
+  promoCode: appliedPromoCode,
+  phone: normalizeRuPhone(customer.phone),
+ });
+ const quoteRequestKey = JSON.stringify([quoteRequestBody,items.map(item=>item.price)]);
+ const {quote,loading:quoteLoading} = currentCartQuote(quoteRequestKey,quoteResult,isCartLoaded&&items.length>0);
 
  useEffect(() => {
  const profile = getSavedProfile();
@@ -480,42 +487,33 @@ export default function CartPage() {
  useEffect(() => {
  if (!isCartLoaded) return;
  if (!items.length) {
- setQuote(null);
- setQuoteLoading(false);
+ setQuoteResult(null);
  return;
  }
 
- let active = true;
+ const controller = new AbortController();
  const timeout = window.setTimeout(async () => {
- setQuoteLoading(true);
  try {
  const response = await fetch("/api/checkout/quote", {
  method: "POST",
  headers: { "Content-Type": "application/json" },
- body: JSON.stringify({
- items: items.map((item) => ({ sku: item.sku, quantity: item.quantity })),
- promoCode: appliedPromoCode,
- phone: normalizeRuPhone(customer.phone),
- }),
+ body: quoteRequestBody,
+ signal: controller.signal,
  });
  const payload = (await response.json().catch(() => null)) as
  | { ok?: boolean; quote?: DiscountQuote; error?: string }
  | null;
- if (!active) return;
- if (response.ok && payload?.quote) setQuote(payload.quote);
- else setQuote(null);
+ if (!controller.signal.aborted) setQuoteResult({key:quoteRequestKey,quote:response.ok&&payload?.quote?payload.quote:null});
  } catch {
- if (active) setQuote(null);
- } finally {
- if (active) setQuoteLoading(false);
+ if (!controller.signal.aborted) setQuoteResult({key:quoteRequestKey,quote:null});
  }
  }, 250);
 
  return () => {
- active = false;
+ controller.abort();
  window.clearTimeout(timeout);
  };
- }, [appliedPromoCode, customer.phone, isCartLoaded, items]);
+ }, [quoteRequestBody, quoteRequestKey, isCartLoaded, items.length]);
 
  const totalQuantity = useMemo(
  () => items.reduce((sum, item) => sum + item.quantity, 0),
@@ -679,7 +677,7 @@ export default function CartPage() {
  setItemPendingRemove(null);
  setPromoInput("");
  setAppliedPromoCode("");
- setQuote(null);
+ setQuoteResult(null);
  localStorage.removeItem("netizen-promo-code");
  }
 
@@ -1093,7 +1091,7 @@ export default function CartPage() {
  <div className="studio-cart-item-price text-right">
  {item.oldPrice && (
  <div className="text-[10px] text-muted-soft line-through sm:text-sm">
- {item.oldPrice}
+ <span className="studio-cart-desktop-only">{getPriceNumber(item.oldPrice)>0?formatPrice(getPriceNumber(item.oldPrice)*item.quantity):item.oldPrice}</span><span className="studio-cart-mobile-only">{item.oldPrice}</span>
  </div>
  )}
 
