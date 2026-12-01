@@ -629,6 +629,8 @@ export function ProductDetailView({
  const safeColorHex = /^#[0-9a-f]{6}$/i.test(selectedColorHex || "") ? selectedColorHex : "#b8bec7";
  const currentPrice = activePosition ? (finalTotalPrice > 0 ? formatPrice(finalTotalPrice) : activePosition.price) : "Цена после выбора";
  const selectionSummary = [selectedMemory, selectedColor, selectedSim].filter(Boolean).join(" · ");
+ const variantHeading = activePosition?.title?.trim() || (selectionSummary ? `${product.name} · ${selectionSummary}` : product.name);
+ useEffect(() => { document.title = `${variantHeading} — Quantumm`; }, [variantHeading]);
  const supportDraft = `Здравствуйте! Уточните наличие и стоимость ${product.name}${selectionSummary ? " (" + selectionSummary + ")" : ""}.`;
  const supportHref = `/help?draft=${encodeURIComponent(supportDraft)}`;
  const techSpecs = (product.characteristics || "").split("\n").filter(line => line.trim()).map(line => {
@@ -812,8 +814,8 @@ export function ProductDetailView({
     <button type="button" aria-label="Скопировать ссылку" title="Поделиться" onClick={()=>void copyConfigurationLink()}><ShareIcon/></button>
    </div>
   </div>
-  <h1 className="studio-product-title">{product.name}</h1>
-  {product.shortDescription && <p className="studio-product-subtitle">{product.shortDescription}</p>}
+  <h1 className="studio-product-title">{product.name}{selectionSummary && <span className="studio-product-variant-title">{selectionSummary}</span>}</h1>
+  {!selectionSummary && product.shortDescription && <p className="studio-product-subtitle">{product.shortDescription}</p>}
   {visibleCommunity && <div className="studio-product-review-line"><button type="button" onClick={scrollToCommunity}>{(community?.summary.reviewsCount ?? 0)>0 ? `★ ${community?.summary.rating.toFixed(1)} · ${community?.summary.reviewsCount} отзывов` : "Отзывы"}</button><span>·</span><button type="button" onClick={()=>setShowQuestionForm(v=>!v)}>{community?.summary.questionsCount ?? 0} вопросов</button></div>}
   {communityMessage && <p className="studio-product-notice" role="status">{communityMessage}</p>}
   <div className="studio-config-options">

@@ -164,3 +164,13 @@ test('Purchase panel reserves price, unit, discount and quantity slots in every 
   assert(render({selectedPosition:position}).includes('Увеличить количество'));
   assert(!render({}).includes('Купить сейчас'));
 });
+
+
+test('Product heading identifies the currently selected configuration without changing the model card', () => {
+  const product={slug:'iphone-18-pro-max',name:'iPhone 18 Pro Max',brand:'Apple',price:'29 ₽',shortDescription:'Описание модели',images:[]};
+  const position={...blue,color:'Burgundy',memory:'512 ГБ',sim:'SIM + eSIM',sku:'test-burgundy',title:'iPhone 18 Pro Max 512 ГБ Burgundy SIM + eSIM',price:'29 ₽',stock:5,status:'active',images:[]};
+  const render=extra=>renderToStaticMarkup(React.createElement(ThemeProvider,null,React.createElement(ProductDetailView,{product,positions:[position],...extra})));
+  assert.match(render({}),/<h1 class="studio-product-title">iPhone 18 Pro Max<\/h1>/);
+  assert.match(render({initialSelection:{color:'Burgundy'}}),/<h1 class="studio-product-title">iPhone 18 Pro Max<span class="studio-product-variant-title">Burgundy<\/span><\/h1>/);
+  assert.match(render({selectedPosition:position}),/<h1 class="studio-product-title">iPhone 18 Pro Max<span class="studio-product-variant-title">512 ГБ · Burgundy · SIM \+ eSIM<\/span><\/h1>/);
+});
