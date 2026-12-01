@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CategoryGlyph } from "@/components/category-glyph";
 import { categoryArtwork } from "@/lib/category-artwork";
 import { StoreIcon } from "@/components/store-icon";
@@ -94,8 +94,7 @@ export function DesktopCatalogFilters({groups,priceFrom,priceTo,onPriceFrom,onPr
 }
 
 export function StudioCatalogCard({product,href,favorite,onToggleFavorite}:{product:StoreProduct;href?:string;favorite:boolean;onToggleFavorite:()=>void}){
-  const tone=product.colors?.find(color=>/^#[0-9a-f]{6}$/i.test(color))||"#a6a7b0";
-  return <article className="studio-catalog-model" style={{"--catalog-tone":tone} as CSSProperties}>
+  return <article className="studio-catalog-model">
     <StoreProductCard product={product} href={href}/>
     <button className="studio-catalog-favorite" type="button" aria-label={favorite?`Убрать ${product.name} из избранного`:`Добавить ${product.name} в избранное`} aria-pressed={favorite} onClick={onToggleFavorite}><StoreIcon name="heart"/></button>
   </article>;

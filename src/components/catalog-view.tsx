@@ -16,6 +16,7 @@ import { useStoreSettings } from "@/components/store-settings";
 import { CatalogCategoryRail, DesktopCatalogFilters, StudioCatalogCard, type DesktopFilterGroup } from "@/components/catalog-studio";
 import { StoreIcon } from "@/components/store-icon";
 import { groupCatalogModelMatches } from "@/lib/catalog-model-matches";
+import { productImageTones } from "@/lib/product-image-candidates";
 import type { CSSProperties } from "react";
 import { ArrowIcon } from "@/components/arrow-icon";
 
@@ -41,6 +42,7 @@ type ProductModel = CatalogProductBase & {
  description?: string;
  image?: string;
  images?: string[];
+ imageTones?: Record<string, string>;
  shortDescription?: string;
  status?: string;
  isNew?: boolean;
@@ -639,19 +641,12 @@ export function CatalogView({
 
  const allProducts = useMemo(
  () => {
- const positionImagesByModel = catalogPositionsData.reduce<Record<string, string[]>>(
- (acc, position) => {
- const images = getCleanImages(position.images);
-
- if (images.length === 0) {
- return acc;
+ const positionsByModel = new Map<string, ProductPosition[]>();
+ for (const position of catalogPositionsData) {
+  const group = positionsByModel.get(position.modelSlug);
+  if (group) group.push(position);
+  else positionsByModel.set(position.modelSlug, [position]);
  }
-
- acc[position.modelSlug] = getCleanImages(acc[position.modelSlug], images);
- return acc;
- },
- {}
- );
 
  return catalogProductsData.map((product) => {
  const priceStats = getProductPriceStats(
@@ -660,13 +655,15 @@ export function CatalogView({
  catalogPositionsData
  );
  const productImages = getModelImages(product);
- const positionImages = positionImagesByModel[product.slug] ?? [];
+ const modelPositions = positionsByModel.get(product.slug) ?? [];
+ const positionImages = getCleanImages(...modelPositions.map(position => position.images));
  const images = getCleanImages(productImages, positionImages);
 
  return {
  ...product,
  image: images[0] ?? "",
  images,
+ imageTones: productImageTones(modelPositions),
  ...priceStats,
  };
  }) as ProductModel[];

@@ -327,3 +327,27 @@ test('photo fallback for a matched color retains all photos of that color only',
  assert.equal(match.product.image,'/blue.jpg');
  assert.deepEqual(match.product.images,['/blue.jpg','/blue-detail.jpg','/blue-other.jpg']);
 });
+
+test('catalog photo tone follows the actual image, including a different-color fallback', () => {
+ const {productImageCandidates,nextProductImage,productImageTones,productImageTone}=require('../src/lib/product-image-candidates.ts');
+ const tones=productImageTones([
+   {colorHex:'#202020',images:['/black.jpg']},
+   {colorHex:'#b1c9df',images:['/blue.jpg']},
+   {colorHex:'#7d2139',images:['/burgundy.jpg']},
+   {colorHex:'#7d2139',images:['/burgundy.jpg']},
+   {colorHex:'invalid',images:['/unknown.jpg']},
+   {colorHex:'#111111',images:['/shared.jpg']},
+   {colorHex:'#eeeeee',images:['/shared.jpg']},
+ ]);
+ const images=productImageCandidates({image:'/blue.jpg',images:['/burgundy.jpg','/black.jpg']});
+ assert.equal(productImageTone(nextProductImage(images,[]),tones),'#b1c9df');
+ assert.equal(productImageTone(nextProductImage(images,['/blue.jpg']),tones),'#7d2139');
+ assert.equal(productImageTone('/unknown.jpg',tones),'#b8bec7');
+ assert.equal(productImageTone('/shared.jpg',tones),'#b8bec7');
+});
+
+test('catalog desktop card renders a photo-specific tone instead of the first swatch', () => {
+ const {StoreProductCard}=require('../src/components/store-product-card.tsx');
+ const html=render(React.createElement(StoreProductCard,{product:{slug:'phone',name:'Phone',price:'Цена по запросу',colors:['#202020','#b1c9df'],image:'/blue.jpg',images:['/blue.jpg','/black.jpg'],imageTones:{'/blue.jpg':'#b1c9df','/black.jpg':'#202020'}}}));
+ assert(html.includes('--catalog-tone:#b1c9df'));
+});

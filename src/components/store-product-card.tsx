@@ -3,15 +3,12 @@ import { ProductCardPhoto } from "@/components/product-card-photo";
 import { productImageCandidates } from "@/lib/product-image-candidates";
 import { StoreIcon } from "@/components/store-icon";
 
-export type StoreProduct = { slug: string; name: string; price: string; colors?: string[]; brand?: string; image?: string; images?: string[]; isNew?: boolean; isPopular?: boolean };
+export type StoreProduct = { slug: string; name: string; price: string; colors?: string[]; brand?: string; image?: string; images?: string[]; imageTones?: Record<string, string>; isNew?: boolean; isPopular?: boolean };
 export function productImage(product: StoreProduct) { return productImageCandidates(product)[0] ?? ""; }
 
 export function StoreProductCard({ product, href }: { product: StoreProduct; href?: string }) {
   return <Link href={href ?? `/product/${product.slug}`} className="store-product-card" draggable={false} data-soft-nav="true">
-    <div className="store-product-photo">
-      {product.isNew && <span className="store-product-badge">Новинка</span>}
-      <ProductCardPhoto images={productImageCandidates(product)} name={product.name} />
-    </div>
+    <ProductCardPhoto images={productImageCandidates(product)} name={product.name} imageTones={product.imageTones} isNew={product.isNew} />
     <div className="store-product-info">
       {product.brand && <p className="store-product-brand">{product.brand}</p>}
       <h3>{product.name}</h3>

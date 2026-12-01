@@ -1,5 +1,5 @@
 import { formatPrice, getPriceNumber } from "@/lib/product-pricing";
-import { productImageCandidates } from "@/lib/product-image-candidates";
+import { productImageCandidates, productImageTones } from "@/lib/product-image-candidates";
 
 type MatchingPosition = {
   sku: string;
@@ -47,7 +47,7 @@ export function groupCatalogModelMatches<T extends MatchingPosition>(positions: 
     const min = prices.length ? Math.min(...prices) : 0;
     const max = prices.length ? Math.max(...prices) : 0;
     const price = !min ? "Цена по запросу" : min === max ? formatPrice(min) : `от ${formatPrice(min)} до ${formatPrice(max)}`;
-    const product = { ...first.product, price, ...(selection.color ? { image, images } : {}) } as T["product"];
+    const product = { ...first.product, price, ...(selection.color ? { image, images, imageTones: productImageTones(group) } : {}) } as T["product"];
     return { product, href };
   });
 }
