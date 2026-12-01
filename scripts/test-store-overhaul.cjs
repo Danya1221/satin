@@ -288,7 +288,7 @@ test('missing color photo never falls back to another color in search results', 
 });
 
 
-test('Desktop catalog puts live filters in the existing navigation and retains one model card with a visual category rail', () => {
+test('Desktop catalog keeps categories in the navigation until filters are opened, with one model card and a visual rail', () => {
  const {CatalogView}=require('../src/components/catalog-view.tsx');
  const category={id:'smartphones',slug:'smartphones',name:'Смартфоны',description:'',href:'/catalog/smartphones'};
  const product={slug:'iphone-17',name:'iPhone 17',brand:'Apple',category:'smartphones',categoryName:'Смартфоны',price:'Цена по запросу',description:'',shortDescription:'',images:['/phone.webp'],colors:['#34475d'],sortOrder:1,isNew:true,isPopular:false};
@@ -298,9 +298,9 @@ test('Desktop catalog puts live filters in the existing navigation and retains o
  assert(html.includes('studio-catalog-directory'));
  assert(html.includes('/images/quantumm/smartphones.webp'));
  const sidebar=html.match(/<aside class="studio-sidebar"[\s\S]*?<\/aside>/)?.[0];
- assert(sidebar?.includes('studio-catalog-sidebar-filters'));
- assert(sidebar?.includes('Apple'));
- assert(!sidebar?.includes('studio-sidebar-categories'));
+ assert(!sidebar?.includes('studio-catalog-sidebar-filters'));
+ assert(sidebar?.includes('studio-sidebar-categories'));
+ assert(/class="studio-catalog-filter-toggle" aria-expanded="false"/.test(html));
  assert.equal((html.match(/class="studio-catalog-model"/g)||[]).length,1);
  assert(html.includes('Добавить iPhone 17 в избранное'));
  assert(html.includes('от 29 ₽ до 49 ₽'));
@@ -350,4 +350,21 @@ test('catalog desktop card renders a photo-specific tone instead of the first sw
  const {StoreProductCard}=require('../src/components/store-product-card.tsx');
  const html=render(React.createElement(StoreProductCard,{product:{slug:'phone',name:'Phone',price:'Цена по запросу',colors:['#202020','#b1c9df'],image:'/blue.jpg',images:['/blue.jpg','/black.jpg'],imageTones:{'/blue.jpg':'#b1c9df','/black.jpg':'#202020'}}}));
  assert(html.includes('--catalog-tone:#b1c9df'));
+});
+
+test('desktop filter panel has a close button, result count and numerically sorted storage options', () => {
+ const {DesktopCatalogFilters,catalogResultLabel}=require('../src/components/catalog-studio.tsx');
+ const groups=[{id:'brand',label:'Бренд',selected:'Apple',options:[{value:'Apple',label:'Apple'}],onSelect:()=>{}},{id:'memory',label:'Память',selected:'256 ГБ',options:['2 ТБ','256 ГБ','512 ГБ','1 ТБ','128 ГБ'].map(value=>({value,label:value})),onSelect:()=>{}}];
+ const html=render(React.createElement(DesktopCatalogFilters,{groups,priceFrom:'',priceTo:'',onPriceFrom:()=>{},onPriceTo:()=>{},onReset:()=>{},onClose:()=>{},resultCount:3,activeCount:2}));
+ assert(html.includes('id="desktop-catalog-filters"'));
+ assert(html.includes('Закрыть фильтры'));
+ assert(html.includes('Показать 3 модели'));
+ assert(html.includes('Выбрано: 2'));
+ assert(html.includes('Сбросить фильтры'));
+ const memory=html.match(/class="studio-filter-options studio-filter-chips"[\s\S]*?<\/div>/)?.[0];
+ assert(memory);
+ const ordered=[...memory.matchAll(/title="([^"]+)"/g)].map(match=>match[1]);
+ assert.deepEqual(ordered,['128 ГБ','256 ГБ','512 ГБ','1 ТБ','2 ТБ']);
+ assert.equal(catalogResultLabel(12),'12 моделей');
+ assert.equal(catalogResultLabel(21),'21 модель');
 });

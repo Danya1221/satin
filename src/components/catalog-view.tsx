@@ -13,7 +13,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { ProductCarousel } from "@/components/product-carousel";
 import { usePageContent, PageExtras } from "@/components/page-content";
 import { useStoreSettings } from "@/components/store-settings";
-import { CatalogCategoryRail, DesktopCatalogFilters, StudioCatalogCard, type DesktopFilterGroup } from "@/components/catalog-studio";
+import { CatalogCategoryRail, catalogResultLabel, DesktopCatalogFilters, StudioCatalogCard, type DesktopFilterGroup } from "@/components/catalog-studio";
 import { StoreIcon } from "@/components/store-icon";
 import { groupCatalogModelMatches } from "@/lib/catalog-model-matches";
 import { productImageTones } from "@/lib/product-image-candidates";
@@ -521,6 +521,25 @@ export function CatalogView({
  );
 
  const [isFilterOpen, setIsFilterOpen] = useState(false);
+ const [isDesktopFilterOpen, setIsDesktopFilterOpen] = useState(false);
+ const desktopFilterToggle = useRef<HTMLButtonElement>(null);
+
+ function closeDesktopFilters() {
+  setIsDesktopFilterOpen(false);
+  desktopFilterToggle.current?.focus();
+ }
+
+ useEffect(() => {
+  if (!isDesktopFilterOpen) return;
+  const onKeyDown = (event: KeyboardEvent) => {
+   if (event.key === "Escape" && window.matchMedia("(min-width:1024px)").matches) {
+    setIsDesktopFilterOpen(false);
+    desktopFilterToggle.current?.focus();
+   }
+  };
+  window.addEventListener("keydown", onKeyDown);
+  return () => window.removeEventListener("keydown", onKeyDown);
+ }, [isDesktopFilterOpen]);
  const [isCategoriesOpen, setIsCategoriesOpen] = useState(
  () => activeCategoryIndex >= 6
  );
@@ -1086,6 +1105,8 @@ export function CatalogView({
   {id:"color",label:"Цвет",selected:selectedColor,options:colorOptions.map(color=>({value:color.name,label:color.name,color:color.hex,disabled:disabledColorOptions.includes(color.name)})),onSelect:setSelectedColor},
   {id:"sim",label:"SIM",selected:selectedSim,options:simOptions.map(value=>({value,label:value,disabled:disabledSimOptions.includes(value)})),onSelect:setSelectedSim},
  ];
+ const desktopFilterCount = desktopGroups.filter(group=>Boolean(group.selected)).length + Number(Boolean(priceFrom||priceTo));
+ const desktopSortEnabled = content.visible("catalog-filters")&&content.settings("catalog-filters").showSort!==false;
  const desktopChips: {key:string,label:string,clear:()=>void}[] = [];
  if(activeCategory) desktopChips.push({key:"category",label:activeCategory.name,clear:()=>handleSelectCategory(activeCategory.id)});
  if(selectedBrand) desktopChips.push({key:"brand",label:selectedBrand,clear:handleResetBrand});
@@ -1115,11 +1136,14 @@ export function CatalogView({
  <main className="storefront storefront-page store-catalog-studio min-h-screen">
  <div className="w-full">
  <div className="mx-auto max-w-[1440px]">
- <SiteHeader catalogSidebar={filtersEnabled ? <DesktopCatalogFilters groups={desktopGroups} priceFrom={priceFrom} priceTo={priceTo} onPriceFrom={value=>setPriceFrom(sanitizePriceInput(value))} onPriceTo={value=>setPriceTo(sanitizePriceInput(value))} onReset={()=>{setSelectedBrand(null);resetSpecificationFilters()}}/> : undefined} />
+ <SiteHeader catalogSidebar={filtersEnabled && isDesktopFilterOpen ? <DesktopCatalogFilters groups={desktopGroups} priceFrom={priceFrom} priceTo={priceTo} onPriceFrom={value=>setPriceFrom(sanitizePriceInput(value))} onPriceTo={value=>setPriceTo(sanitizePriceInput(value))} onReset={()=>{setSelectedBrand(null);resetSpecificationFilters()}} onClose={closeDesktopFilters} resultCount={resultCount} activeCount={desktopFilterCount}/> : undefined} />
  </div>
- <section className="studio-catalog-desktop-header" hidden={!content.visible("catalog-header")}>
-   <div className="studio-catalog-heading"><h1>{normalizedSearchQuery ? `Поиск: ${normalizedSearchQuery}` : onlyPopular ? "Популярные товары" : content.text("catalog-header", "title", "Каталог")}</h1><span>{resultCount} {resultCount%10===1&&resultCount%100!==11?"модель":resultCount%10>=2&&resultCount%10<=4&&!(resultCount%100>=12&&resultCount%100<=14)?"модели":"моделей"}</span></div>
-   {content.visible("catalog-filters")&&content.settings("catalog-filters").showSort!==false&&<label className="studio-catalog-sort"><span className="sr-only">Сортировка</span><select value={sortMode} onChange={event=>setSortMode(event.target.value as SortMode)}>{sortModeOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
+ <section className="studio-catalog-desktop-header" hidden={!content.visible("catalog-header")&&!filtersEnabled&&!desktopSortEnabled}>
+   {content.visible("catalog-header")&&<div className="studio-catalog-heading"><h1>{normalizedSearchQuery ? `Поиск: ${normalizedSearchQuery}` : onlyPopular ? "Популярные товары" : content.text("catalog-header", "title", "Каталог")}</h1><span>{catalogResultLabel(resultCount)}</span></div>}
+   <div className="studio-catalog-toolbar">
+     {filtersEnabled&&<button ref={desktopFilterToggle} type="button" className="studio-catalog-filter-toggle" aria-expanded={isDesktopFilterOpen} aria-controls={isDesktopFilterOpen?"desktop-catalog-filters":undefined} onClick={()=>setIsDesktopFilterOpen(open=>!open)}><StoreIcon name="filter"/><span>Фильтры</span>{desktopFilterCount>0&&<span className="studio-filter-toggle-count">{desktopFilterCount}</span>}</button>}
+     {desktopSortEnabled&&<label className="studio-catalog-sort"><span className="sr-only">Сортировка</span><select value={sortMode} onChange={event=>setSortMode(event.target.value as SortMode)}>{sortModeOptions.map(option=><option key={option.value} value={option.value}>{option.label}</option>)}</select></label>}
+   </div>
  </section>
  {content.visible("category-grid")&&categories.length>0&&<CatalogCategoryRail categories={categories} selectedId={selectedCategoryId} onSelect={handleSelectCategory}/>}
  {desktopChips.length>0&&<div className="studio-catalog-chips">{desktopChips.map(chip=><button type="button" key={chip.key} onClick={chip.clear} aria-label={`Убрать фильтр: ${chip.label}`}>{chip.label}<StoreIcon name="close"/></button>)}<button type="button" className="studio-catalog-reset" onClick={handleResetCatalogState}>Сбросить всё</button></div>}
