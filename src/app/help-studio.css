@@ -24,7 +24,7 @@
   .store-help-studio .studio-help-topic[aria-pressed=true]{color:var(--main);background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 25%,transparent)}
   .store-help-studio .studio-help-topic-icon{display:grid;place-items:center;flex:0 0 25px;width:25px;height:29px;background:transparent;border:0;border-radius:0;color:var(--accent-link)}
   .studio-help-topic-icon .store-icon{width:24px;height:24px}
-  .studio-help-topic-name{display:block;flex:1;min-width:0;font-size:13px;line-height:1.26;font-weight:580;overflow-wrap:anywhere}
+  .studio-help-topic-name{display:block;flex:1;min-width:0;font-size:14px;line-height:1.26;font-weight:580;overflow-wrap:anywhere}
   .studio-help-topic[aria-pressed=true] .studio-help-topic-name{font-weight:690}
   .studio-help-topic-arrow{width:15px;height:15px;flex:none;color:var(--muted)}
   .studio-help-topic[aria-pressed=true] .studio-help-topic-arrow{color:var(--accent-link)}
@@ -40,7 +40,7 @@
   .studio-help-channel>.store-icon:last-child{width:15px;height:15px;flex:none;color:var(--muted)}
   .studio-help-channel-note{font-size:12px;line-height:1.5;color:var(--muted);padding:0 8px 10px;margin:0}
   .store-help-studio .studio-help-chat{
-    display:flex;flex-direction:column;min-width:0;min-height:540px;height:clamp(540px,calc(100dvh - 214px),730px);
+    display:flex;flex-direction:column;min-width:0;min-height:480px;height:clamp(480px,calc(100dvh - 264px),730px);
     border:1px solid var(--border);border-radius:15px;background:color-mix(in srgb,var(--card) 35%,var(--page));box-shadow:none;overflow:hidden
   }
   .studio-help-chat-header{display:flex;gap:13px;flex-shrink:0;min-height:83px;padding:17px 20px;border-bottom:1px solid var(--border)}
