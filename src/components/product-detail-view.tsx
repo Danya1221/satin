@@ -207,8 +207,11 @@ export function ProductDetailView({
 
  const categoryName = product.categoryName || product.category;
 
- const memoryOptions = uniqueBy(positions, (position) => position.memory).filter(p => p.memory);
- const colorOptions = uniqueBy(positions, (position) => position.color).filter(p => p.color);
+ const groupedApple = product.brand === "Apple" && ["MacBook Air", "MacBook Pro", "MacBook Pro Touch", "MacBook Neo", "iPad", "iPad Air", "iPad Pro", "iPad mini"].includes(product.name);
+ const versionLabel = groupedApple ? (product.category === "tablets" ? "Версия и подключение" : "Диагональ и чип") : "SIM";
+ const versionPositions = groupedApple && selectedSim ? positions.filter(position => position.sim === selectedSim) : positions;
+ const memoryOptions = uniqueBy(versionPositions, (position) => position.memory).filter(p => p.memory);
+ const colorOptions = uniqueBy(versionPositions, (position) => position.color).filter(p => p.color);
  const simOptions = uniqueBy(positions, (position) => position.sim).filter(p => p.sim);
 
  const isConfigurationComplete =
@@ -268,11 +271,11 @@ export function ProductDetailView({
  isConfigurationComplete && !activePosition;
 
  // Show a photo of the selected color even while the buyer is still choosing SIM or memory.
- const previewPosition = activePosition ?? (selectedColor ? positions.find(position => position.color === selectedColor && position.images?.length) : undefined);
+ const previewPosition = activePosition ?? (selectedColor ? versionPositions.find(position => position.color === selectedColor && position.images?.length) : undefined);
  const mediaImages = previewPosition?.images?.length
  ? previewPosition.images
  : selectedColor
- ? positions.find(position => position.color === selectedColor && position.images?.length)?.images ?? []
+ ? versionPositions.find(position => position.color === selectedColor && position.images?.length)?.images ?? []
  : product.images?.length
  ? product.images
  : product.image ? [product.image] : [];
@@ -819,10 +822,11 @@ export function ProductDetailView({
   {visibleCommunity && <div className="studio-product-review-line"><button type="button" onClick={scrollToCommunity}>{(community?.summary.reviewsCount ?? 0)>0 ? `★ ${community?.summary.rating.toFixed(1)} · ${community?.summary.reviewsCount} отзывов` : "Отзывы"}</button><span>·</span><button type="button" onClick={()=>setShowQuestionForm(v=>!v)}>{community?.summary.questionsCount ?? 0} вопросов</button></div>}
   {communityMessage && <p className="studio-product-notice" role="status">{communityMessage}</p>}
   <div className="studio-config-options">
+   {simOptions.length > 0 && <fieldset className="studio-choice-group"><legend>{versionLabel} <span>{selectedSim}</span></legend><div className="studio-choice-options">{simOptions.map(position=><button type="button" key={position.sim} aria-pressed={selectedSim===position.sim} disabled={!canSelectConfiguration({sim:position.sim})} onClick={()=>selectSim(position.sim)}>{position.sim}</button>)}</div></fieldset>}
    {colorOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Цвет <span>{selectedColor || "Выберите цвет"}</span></legend>
     <div className="studio-color-options">{colorOptions.map(position => {
      const isActive = selectedColor === position.color;
-     const photo = positions.find(variant => variant.color===position.color && variant.images?.length)?.images[0];
+     const photo = versionPositions.find(variant => variant.color===position.color && variant.images?.length)?.images[0];
      return <button key={position.color} type="button" className="studio-color-option" aria-pressed={isActive} disabled={!isActive&&!canSelectConfiguration({color:position.color})} onClick={()=>selectColor(position.color)}>
       <span className="studio-color-photo" aria-hidden="true"><StudioProductPhoto src={photo} alt={position.color} color={position.colorHex}/></span>
       <span className="studio-color-name"><span className="studio-color-dot" style={{backgroundColor:position.colorHex}}/>{position.color}</span>
@@ -831,7 +835,7 @@ export function ProductDetailView({
     })}</div>
    </fieldset>}
    {memoryOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Память <span>{selectedMemory}</span></legend><div className="studio-choice-options">{memoryOptions.map(position=><button type="button" key={position.memory} aria-pressed={selectedMemory===position.memory} disabled={!canSelectConfiguration({memory:position.memory})} onClick={()=>selectMemory(position.memory)}>{position.memory}</button>)}</div></fieldset>}
-   {simOptions.length > 0 && <fieldset className="studio-choice-group"><legend>SIM <span>{selectedSim}</span></legend><div className="studio-choice-options">{simOptions.map(position=><button type="button" key={position.sim} aria-pressed={selectedSim===position.sim} disabled={!canSelectConfiguration({sim:position.sim})} onClick={()=>selectSim(position.sim)}>{position.sim}</button>)}</div></fieldset>}
+
   </div>
   <div className="studio-purchase-panel">
    <div className="studio-price-top">
@@ -844,7 +848,7 @@ export function ProductDetailView({
    </div>
    <div className="studio-discount-slot" aria-hidden={!positionDiscountQuote?.statusDiscount}>{positionDiscountQuote?.statusDiscount ? `Ваша цена · ${positionDiscountQuote.statusLabel} · скидка ${formatPrice(positionDiscountQuote.statusDiscount)}` : ""}</div>
    <div className="studio-purchase-state">
-    {!activePosition ? <div className="store-config-hint" role="status"><strong>Выберите конфигурацию</strong><span>{hasInvalidCompleteConfiguration ? "Такой комбинации нет. Измените один из параметров." : `Осталось выбрать: ${[colorOptions.length&&!selectedColor?"цвет":"",memoryOptions.length&&!selectedMemory?"память":"",simOptions.length&&!selectedSim?"SIM":""].filter(Boolean).join(", ") || "доступный вариант"}.`}</span></div> : !canPurchase ? <p className="studio-price-caption">Уточним наличие выбранной комплектации</p> :
+    {!activePosition ? <div className="store-config-hint" role="status"><strong>Выберите конфигурацию</strong><span>{hasInvalidCompleteConfiguration ? "Такой комбинации нет. Измените один из параметров." : `Осталось выбрать: ${[colorOptions.length&&!selectedColor?"цвет":"",memoryOptions.length&&!selectedMemory?"память":"",simOptions.length&&!selectedSim?versionLabel:""].filter(Boolean).join(", ") || "доступный вариант"}.`}</span></div> : !canPurchase ? <p className="studio-price-caption">Уточним наличие выбранной комплектации</p> :
     <div className="studio-purchase-quantity"><span>Количество</span><div><button type="button" onClick={decreaseQuantity} disabled={quantity<=1} aria-label="Уменьшить количество">−</button><strong>{quantity}</strong><button type="button" onClick={increaseQuantity} disabled={quantity>=(activePosition?.stock??0)} aria-label="Увеличить количество">+</button></div></div>}
    </div>
    <div className="studio-purchase-actions">
