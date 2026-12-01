@@ -441,11 +441,11 @@ export default function ProfilePage() {
 
  if (!isAuthenticated) {
  return (
- <main className="storefront storefront-page min-h-screen">
+ <main className="storefront storefront-page store-profile-studio min-h-screen">
  <div className="mx-auto max-w-[1440px]">
  <SiteHeader />
 
- <section className="mt-10 grid min-h-[520px] place-items-center">
+ <section className="studio-profile-signin mt-10 grid min-h-[520px] place-items-center">
  <div className="card w-full max-w-[720px] rounded-[34px] p-8 text-center">
  <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-600 text-2xl font-bold text-white">
  <StoreIcon name="user" className="showroom-empty-icon" />
@@ -504,7 +504,7 @@ export default function ProfilePage() {
  const currentStatusRank = statusProgress ? getStatusRank(statusProgress.status) : 1;
 
  return (
- <main className="storefront storefront-page min-h-screen">
+ <main className="storefront storefront-page store-profile-studio min-h-screen">
  <div className="mx-auto max-w-[1440px]">
  <SiteHeader />
 

@@ -533,13 +533,19 @@ export function CatalogView({
  useEffect(() => {
   if (!isDesktopFilterOpen) return;
   const onKeyDown = (event: KeyboardEvent) => {
-   if (event.key === "Escape" && window.matchMedia("(min-width:1024px)").matches) {
+   if (event.key === "Escape") {
     setIsDesktopFilterOpen(false);
     desktopFilterToggle.current?.focus();
    }
   };
+  const overlay = window.matchMedia("(max-width:1439px)");
+  const previousOverflow = document.body.style.overflow;
+  const syncOverlay = () => { document.body.style.overflow = overlay.matches ? "hidden" : previousOverflow; };
+  syncOverlay();
+  overlay.addEventListener("change", syncOverlay);
+  document.getElementById("desktop-catalog-filters")?.querySelector<HTMLButtonElement>(".studio-filter-close")?.focus({preventScroll:true});
   window.addEventListener("keydown", onKeyDown);
-  return () => window.removeEventListener("keydown", onKeyDown);
+  return () => { window.removeEventListener("keydown", onKeyDown); overlay.removeEventListener("change", syncOverlay); document.body.style.overflow = previousOverflow; };
  }, [isDesktopFilterOpen]);
  const [isCategoriesOpen, setIsCategoriesOpen] = useState(
  () => activeCategoryIndex >= 6
@@ -1139,6 +1145,7 @@ export function CatalogView({
  <div className="mx-auto max-w-[1440px]">
  <SiteHeader catalogSidebar={filtersEnabled && isDesktopFilterOpen ? <DesktopCatalogFilters groups={desktopGroups} priceFrom={priceFrom} priceTo={priceTo} onPriceFrom={value=>setPriceFrom(sanitizePriceInput(value))} onPriceTo={value=>setPriceTo(sanitizePriceInput(value))} onReset={()=>{setSelectedBrand(null);resetSpecificationFilters()}} onClose={closeDesktopFilters} resultCount={resultCount} activeCount={desktopFilterCount}/> : undefined} />
  </div>
+ {filtersEnabled && isDesktopFilterOpen && <button type="button" className="studio-filter-scrim" aria-label="Закрыть фильтры каталога" onClick={closeDesktopFilters}/>}
  <section className="studio-catalog-desktop-header" hidden={!content.visible("catalog-header")&&!filtersEnabled&&!desktopSortEnabled}>
    {content.visible("catalog-header")&&<div className="studio-catalog-heading"><h1>{selectedBrand || activeCategory || selectedModel || normalizedSearchQuery || onlyPopular ? pageTitle : content.text("catalog-header", "title", "Каталог")}</h1><span>{catalogResultLabel(resultCount)}</span></div>}
    <div className="studio-catalog-toolbar">

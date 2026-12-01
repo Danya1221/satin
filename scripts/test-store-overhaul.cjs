@@ -459,3 +459,33 @@ test('Reference blue storefront palette keeps only the logo orange and has reada
  const {defaultSiteEditorSettings}=require('../src/lib/site-settings-db.ts');
  assert.equal(defaultSiteEditorSettings.branding.accentColor,'#2576b8');
 });
+
+test('Adaptive header exposes the primary mobile destinations and a category menu without losing desktop navigation', () => {
+ const {SiteHeader}=require('../src/components/site-header.tsx');
+ const category={id:'smartphones',slug:'smartphones',name:'Смартфоны',href:'/catalog/smartphones'};
+ const html=render(React.createElement(SiteHeader,{initialCategories:[category]}));
+ assert(html.includes('studio-sidebar-toggle'));
+ assert(html.includes('aria-label="Развернуть меню"'));
+ assert(html.includes('studio-mobile-menu-panel'));
+ const mobile=html.match(/<nav[^>]+class="store-bottom-nav"[\s\S]*?<\/nav>/)?.[0];
+ for(const [href,label] of [['/','Главная'],['/catalog','Каталог'],['/favorites','Избранное'],['/cart','Корзина'],['/profile','Профиль']]){
+  assert(mobile.includes('href="'+href+'"'));
+  assert(mobile.includes(label));
+ }
+ assert(html.includes('href="/help"'));
+ assert(html.includes('href="/catalog/smartphones"'));
+});
+
+test('Adaptive system preserves wide desktop and covers phone, tablet and compact desktop with fixed purchase actions', () => {
+ const css=fs.readFileSync(path.join(root,'src/app/responsive-studio.css'),'utf8');
+ for(const breakpoint of ['(min-width:1024px) and (max-width:1439px)','(min-width:600px) and (max-width:1023px)','(max-width:599px)','(max-width:359px)'])assert(css.includes(breakpoint));
+ assert(css.includes('--studio-sidebar-width:76px'));
+ assert(css.includes('repeat(2,minmax(0,1fr))'));
+ assert(css.includes('repeat(3,minmax(0,1fr))'));
+ assert(css.includes('--store-purchase-height'));
+ assert(css.includes('--store-cart-dock-height'));
+ const cart=fs.readFileSync(path.join(root,'src/app/cart/page.tsx'),'utf8');
+ assert.match(cart,/className="studio-cart-checkout-dock"[\s\S]*?onClick=\{placeOrder\}/);
+ const layout=fs.readFileSync(path.join(root,'src/app/layout.tsx'),'utf8');
+ assert(layout.indexOf('responsive-studio.css')>layout.indexOf('collection-studio.css'));
+});

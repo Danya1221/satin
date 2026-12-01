@@ -1,4 +1,4 @@
-/* Quantumm catalog showroom — desktop composition only. */
+/* Quantumm catalog showroom — responsive catalog composition. */
 .studio-catalog-desktop-header,.studio-catalog-directory,.studio-catalog-chips,.studio-catalog-favorite,.studio-catalog-sidebar-filters{display:none}
 .studio-catalog-model{display:contents}
 .studio-catalog-brand-link{display:inline-flex;align-items:center;gap:8px;color:var(--main);text-decoration:none;transition:color .15s}
@@ -6,7 +6,7 @@
 .studio-catalog-brand-link:hover,.studio-catalog-brand-link:focus-visible{color:var(--accent-link)}
 .studio-catalog-brand-link:hover .store-icon{transform:translateX(3px)}
 .studio-catalog-brand-link:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:3px}
-@media(min-width:1024px){
+@media(min-width:0px){
   .store-catalog-studio .studio-catalog-mobile-header,.store-catalog-studio .studio-catalog-mobile-categories,.store-catalog-studio .studio-catalog-mobile-filters,.store-catalog-studio .store-filter-overlay{display:none!important}
   .store-catalog-studio .store-header{margin-bottom:0}
   .store-catalog-studio .studio-catalog-desktop-header{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:13px 0 15px}

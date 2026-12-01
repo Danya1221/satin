@@ -13,6 +13,7 @@ import "./catalog-studio.css";
 import "./cart-studio.css";
 import "./help-studio.css";
 import "./collection-studio.css";
+import "./responsive-studio.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteEditorSettings().catch(() => null);

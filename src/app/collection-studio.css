@@ -1,7 +1,7 @@
-/* Quantumm: saved models and new arrivals. Scoped desktop treatments. */
+/* Quantumm: saved models and new arrivals. Shared adaptive treatments. */
 .studio-collection-header,.studio-collection-desktop-only{display:none!important}
 .studio-collection-empty-icon{display:none}
-@media(min-width:1024px){
+@media(min-width:0px){
   .store-collection-studio .studio-collection-mobile-only{display:none!important}
   .store-collection-studio .studio-collection-desktop-only{display:block!important}
   .store-collection-studio .storefront-shell{padding-inline:0;width:100%;max-width:1640px}

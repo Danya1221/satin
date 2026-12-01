@@ -248,7 +248,7 @@ function StudioDirectory({ categories, settings }: { categories: HomeCategory[];
         const source = category.image || (categoryArtwork(slug) ? `${studioArt}/categories/${slug}.webp` : "");
         return <Link className="studio-directory-item" key={category.id} href={categoryPath(slug)} data-has-image={Boolean(category.image)}>
           <span className="studio-directory-image">{source ? <StoreImage src={source} alt="" width={120} height={120} sizes="60px" /> : <CategoryGlyph slug={slug} />}</span>
-          <span className="studio-directory-name">{category.name}</span><StoreIcon name="arrow" />
+          <span className="studio-directory-mobile-glyph"><CategoryGlyph slug={slug}/></span><span className="studio-directory-name">{category.name}</span><StoreIcon name="arrow" />
         </Link>;
       })}
     </nav>

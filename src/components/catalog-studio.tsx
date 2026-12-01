@@ -54,7 +54,7 @@ export function CatalogCategoryRail({categories,selectedId,onSelect}:{categories
     </div></div>
     <div className="studio-catalog-rail" ref={railRef} onScroll={updateScroll}>
       {categories.map(category=><button type="button" key={category.id} aria-pressed={category.id===selectedId} className="studio-catalog-rail-card" onClick={()=>onSelect(category.id)}>
-        <CategoryRailArt category={category}/><span className="studio-rail-label">{category.name}</span>
+        <CategoryRailArt category={category}/><span className="studio-rail-mobile-glyph"><CategoryGlyph slug={category.slug||category.id}/></span><span className="studio-rail-label">{category.name}</span>
       </button>)}
     </div>
   </section>;

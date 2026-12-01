@@ -12,6 +12,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { products } from "@/data/products";
 import { productPositions } from "@/data/product-positions";
 import { SiteHeader } from "@/components/site-header";
+import { useDockHeight } from "@/components/use-dock-height";
 import { StoreIcon } from "@/components/store-icon";
 import { SiteFooter } from "@/components/site-footer";
 import { formatPrice, getPriceNumber } from "@/lib/product-pricing";
@@ -302,6 +303,7 @@ function getStoredDelivery(): DeliveryData {
 }
 
 export default function CartPage() {
+ const cartDock = useDockHeight<HTMLDivElement>("--store-cart-dock-height");
  const [consent, setConsent] = useState(emptyConsent);
  const content = usePageContent("cart");
  const [items, setItems] = useState<CartItem[]>([]);
@@ -336,6 +338,7 @@ export default function CartPage() {
  const [orderNumber, setOrderNumber] = useState("");
  const [isOrderSubmitting, setIsOrderSubmitting] = useState(false);
  const [orderError, setOrderError] = useState("");
+ useEffect(()=>{if(orderError&&window.matchMedia("(max-width:599px)").matches)document.getElementById("cart-order-error")?.scrollIntoView({block:"center"});},[orderError]);
  const [recentlyAddedSku, setRecentlyAddedSku] = useState("");
  const [recentlyViewed, setRecentlyViewed] = useState<RecentlyViewedProduct[]>([]);
  const [promoInput, setPromoInput] = useState("");
@@ -1112,7 +1115,11 @@ export default function CartPage() {
  </div>
  </section>
 
- <section hidden={!content.visible("delivery-methods")} className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+ <section hidden={!content.visible("delivery-methods")} className="studio-cart-delivery-section grid grid-cols-1 gap-3 sm:grid-cols-2">
+ <div className="studio-cart-mobile-methods">
+  <h2>Получение заказа</h2>
+  <div>{deliveryOptions.map(option=><button type="button" className="studio-cart-method" key={option.key} aria-pressed={delivery.deliveryKey===option.key} onClick={()=>{if(option.type==="courier")selectCourier(option);else selectPickupPoint(option);setActiveModal("delivery")}}><StoreIcon name={option.type==="courier"?(option.key==="cdek"?"bag":"truck"):"home"}/><span><strong>{option.title}</strong><small>{option.text}</small></span><StoreIcon name={delivery.deliveryKey===option.key?"check":"chevron"}/></button>)}</div>
+ </div>
  <CheckoutCard
  title="Контактные данные"
  text={
@@ -1244,7 +1251,7 @@ export default function CartPage() {
  )}
 
  {orderError && (
- <div className="studio-cart-summary-error mt-5 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-500">
+ <div id="cart-order-error" role="alert" className="studio-cart-summary-error mt-5 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-500">
  {orderError}
  </div>
  )}
@@ -1283,6 +1290,7 @@ export default function CartPage() {
  <PageExtras content={content} />
  <SiteFooter />
  </div>
+ {content.visible("order-summary") && <div ref={cartDock} className="studio-cart-checkout-dock" aria-label="Итого заказа"><div><small>Итого</small><strong>{formatPrice(payableTotal)}</strong></div><button type="button" disabled={isOrderSubmitting} onClick={placeOrder}>{isOrderSubmitting?"Отправляем…":"Оформить заказ"}<StoreIcon name="arrow"/></button></div>}
 
  {activeModal === "validation" && (
  <Modal title="Проверьте данные заказа" onClose={() => setActiveModal(null)}>
