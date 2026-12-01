@@ -7,7 +7,7 @@ import { BackLink } from "@/components/back-link";
 import Link from "next/link";
 import { usePageContent, PageExtras } from "@/components/page-content";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { products } from "@/data/products";
 import { productPositions } from "@/data/product-positions";
 import { SiteHeader } from "@/components/site-header";
@@ -943,47 +943,50 @@ export default function CartPage() {
  }
 
  return (
- <main className="storefront storefront-page min-h-screen">
+ <main className="storefront storefront-page store-cart-studio min-h-screen">
  <div className="mx-auto max-w-[1440px]">
  <SiteHeader />
 
- <div className="mt-3 sm:mt-6">
+ <div className="studio-cart-mobile-back mt-3 sm:mt-6">
  <BackLink href="/catalog" label="Вернуться в каталог" />
  </div>
+ <nav className="studio-cart-breadcrumb" aria-label="Хлебные крошки">
+  <Link href="/">Главная</Link><span aria-hidden="true">/</span><span aria-current="page">Корзина</span>
+ </nav>
 
- <div className="mt-3 grid items-start gap-3 lg:mt-6 lg:grid-cols-[1fr_420px] lg:gap-8">
- <div className="space-y-3 sm:space-y-6">
- <section hidden={!content.visible("cart-items")} className="card rounded-[20px] p-3 sm:rounded-[32px] sm:p-6 md:p-8">
- <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
- <div>
+ <div className="studio-cart-layout mt-3 grid items-start gap-3 lg:mt-6 lg:grid-cols-[1fr_420px] lg:gap-8">
+ <div className="studio-cart-main space-y-3 sm:space-y-6">
+ <section hidden={!content.visible("cart-items")} className="studio-cart-items card rounded-[20px] p-3 sm:rounded-[32px] sm:p-6 md:p-8">
+ <div className="studio-cart-heading flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
+ <div className="studio-cart-heading-title">
  <h1 className="store-transaction-heading text-[24px] font-bold leading-none tracking-[-0.04em] sm:text-5xl">
  Корзина
  </h1>
 
- <p className="mt-1 text-xs text-muted sm:mt-2 sm:text-base">
- {totalQuantity} {totalQuantity === 1 ? "товар" : "товара"} в заказе
+ <p className="studio-cart-heading-count mt-1 text-xs text-muted sm:mt-2 sm:text-base">
+ {totalQuantity} {totalQuantity%10===1&&totalQuantity%100!==11?"товар":totalQuantity%10>=2&&totalQuantity%10<=4&&!(totalQuantity%100>=12&&totalQuantity%100<=14)?"товара":"товаров"}<span className="studio-cart-mobile-only"> в заказе</span>
  </p>
  </div>
 
- <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
+ <div className="studio-cart-heading-actions grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-3">
  <Link
  href="/catalog"
- className="rounded-xl border border-theme bg-transparent px-3 py-2 text-center text-xs transition-colors hover:border-blue-500/40 hover:bg-blue-soft sm:px-5 sm:py-3 sm:text-sm"
+ className="studio-cart-continue rounded-xl border border-theme bg-transparent px-3 py-2 text-center text-xs transition-colors hover:border-blue-500/40 hover:bg-blue-soft sm:px-5 sm:py-3 sm:text-sm"
  >
- Продолжить покупки
+ Продолжить покупки <StoreIcon name="arrow" className="studio-cart-desktop-only"/>
  </Link>
 
  <button
  type="button"
  onClick={clearCart}
- className="rounded-xl border border-theme bg-transparent px-3 py-2 text-xs text-muted transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500 sm:px-5 sm:py-3 sm:text-sm"
+ className="studio-cart-clear rounded-xl border border-theme bg-transparent px-3 py-2 text-xs text-muted transition-colors hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-500 sm:px-5 sm:py-3 sm:text-sm"
  >
  Очистить корзину
  </button>
  </div>
  </div>
 
- <div className="mt-3 space-y-2.5 sm:mt-8 sm:space-y-4">
+ <div className="studio-cart-item-list mt-3 space-y-2.5 sm:mt-8 sm:space-y-4">
  {items.map((item) => {
  const stock = getItemStock(item);
  const status = getItemStatus(item);
@@ -993,11 +996,13 @@ export default function CartPage() {
  return (
  <article
  key={item.sku}
+ data-multiple={item.quantity>1}
  className="store-cart-item rounded-[18px] border border-theme bg-blue-soft p-2.5 sm:rounded-3xl sm:p-5"
  >
  <div className="store-cart-item-grid grid grid-cols-[62px_minmax(0,1fr)] gap-2 sm:grid-cols-[110px_minmax(0,1fr)] sm:gap-4 md:grid-cols-[140px_1fr_auto] md:items-center md:gap-5">
  <Link
  href={productHref}
+ style={{"--cart-photo-tone":/^#[0-9a-f]{6}$/i.test(item.colorHex||"")?item.colorHex:"#b8bec7"} as CSSProperties}
  className="store-cart-item-photo soft-box photo-white-box relative flex h-[62px] items-center justify-center overflow-hidden rounded-2xl bg-white dark:bg-white text-[10px] text-muted-soft sm:h-[110px] md:h-[140px] md:text-sm"
  >
  {item.image ? (
@@ -1014,27 +1019,27 @@ export default function CartPage() {
  )}
  </Link>
 
- <div>
- <div className="truncate text-[10px] text-muted-soft sm:text-sm">{item.brand}</div>
+ <div className="studio-cart-item-info">
+ <div className="studio-cart-item-brand truncate text-[10px] text-muted-soft sm:text-sm">{item.brand}</div>
 
  <Link
  href={productHref}
  className="mt-0.5 line-clamp-2 block text-[12px] font-bold leading-tight transition-colors hover:text-blue-500 sm:mt-1 sm:text-xl"
  >
- {item.title || item.productName}
+ <span className="studio-cart-desktop-only">{item.productName || item.title}</span><span className="studio-cart-mobile-only">{item.title || item.productName}</span>
  </Link>
 
- <p className="mt-0.5 line-clamp-1 text-[10px] text-muted sm:mt-2 sm:text-sm">
+ <p className="studio-cart-item-config mt-0.5 line-clamp-1 text-[10px] text-muted sm:mt-2 sm:text-sm">
  {item.memory} · {item.color} · {item.sim}
  </p>
 
- <div className="mt-2 hidden flex-wrap gap-2 sm:flex sm:mt-3">
- <span className="inline-flex rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs text-blue-500">
+ <div className="studio-cart-item-meta mt-2 hidden flex-wrap gap-2 sm:flex sm:mt-3">
+ <span className="studio-cart-sku inline-flex rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs text-blue-500">
  Код товара: {item.sku}
  </span>
 
  <span
- className={`inline-flex rounded-full border px-3 py-1 text-xs ${
+ className={`studio-cart-stock inline-flex rounded-full border px-3 py-1 text-xs ${
  stock > 0
  ? "border-green-500/30 bg-green-500/10 text-green-500"
  : "border-orange-500/30 bg-orange-500/10 text-orange-500"
@@ -1044,7 +1049,7 @@ export default function CartPage() {
  </span>
  </div>
 
- <div className="mt-1 flex flex-wrap gap-1.5 text-[10px] text-muted-soft sm:mt-5 sm:gap-3 sm:text-sm">
+ <div className="studio-cart-item-actions mt-1 flex flex-wrap gap-1.5 text-[10px] text-muted-soft sm:mt-5 sm:gap-3 sm:text-sm">
  <button className="transition-colors hover:text-blue-500">
  В избранное
  </button>
@@ -1059,7 +1064,7 @@ export default function CartPage() {
  </div>
  </div>
 
- <div className="col-span-2 flex items-center justify-between gap-2 pt-1 md:col-span-1 md:flex-col md:items-end md:gap-6 md:pt-0">
+ <div className="studio-cart-item-controls col-span-2 flex items-center justify-between gap-2 pt-1 md:col-span-1 md:flex-col md:items-end md:gap-6 md:pt-0">
  <div className="store-cart-quantity flex items-center gap-1.5 sm:gap-3">
  <button
  type="button"
@@ -1085,21 +1090,22 @@ export default function CartPage() {
  </button>
  </div>
 
- <div className="text-right">
+ <div className="studio-cart-item-price text-right">
  {item.oldPrice && (
  <div className="text-[10px] text-muted-soft line-through sm:text-sm">
  {item.oldPrice}
  </div>
  )}
 
- <div className="text-base font-bold sm:text-xl">
+ <div className="studio-cart-line-total text-base font-bold sm:text-xl">
  {formatPrice(getItemLineTotal(item))}
  </div>
 
- <div className="mt-0.5 text-[10px] text-muted-soft sm:mt-1 sm:text-sm">
+ <div className="studio-cart-unit-price mt-0.5 text-[10px] text-muted-soft sm:mt-1 sm:text-sm">
  {item.price} за 1 шт.
  </div>
  </div>
+ <button type="button" className="studio-cart-remove studio-cart-desktop-only" aria-label={`Удалить ${item.productName || item.title} из корзины`} onClick={()=>setItemPendingRemove(item)}><StoreIcon name="trash"/></button>
  </div>
  </div>
  </article>
@@ -1133,27 +1139,28 @@ export default function CartPage() {
  </section>
  </div>
 
- <aside hidden={!content.visible("order-summary")} className="store-cart-summary card h-fit rounded-[22px] p-3.5 sm:rounded-[32px] sm:p-8 lg:sticky lg:top-6">
- <h2 className="text-lg font-bold sm:text-2xl">{content.text("order-summary", "title", "Итого")}</h2>
+ <div hidden={!content.visible("order-summary")} className="studio-cart-order-column">
+ <aside className="store-cart-summary card h-fit rounded-[22px] p-3.5 sm:rounded-[32px] sm:p-8 lg:sticky lg:top-6">
+ <h2 className="studio-cart-summary-heading text-lg font-bold sm:text-2xl">{content.text("order-summary","title","Итого")==="Итого"?<><span className="studio-cart-desktop-only">Ваш заказ</span><span className="studio-cart-mobile-only">Итого</span></>:content.text("order-summary","title","Ваш заказ")}</h2>
 
- <div className="mt-3 space-y-2 text-xs text-muted sm:mt-6 sm:space-y-4 sm:text-base">
+ <div className="studio-cart-summary-rows mt-3 space-y-2 text-xs text-muted sm:mt-6 sm:space-y-4 sm:text-base">
  <div className="flex justify-between gap-4">
- <span>Товары</span>
+ <span>Товары<span className="studio-cart-desktop-only"> ({totalQuantity})</span></span>
  <span className="text-main">{formatPrice(calculatedSubtotal)}</span>
  </div>
 
- <div className="flex justify-between gap-4">
+ <div className="studio-cart-summary-extra flex justify-between gap-4">
  <span>Количество</span>
  <span className="text-main">{totalQuantity} шт.</span>
  </div>
 
  <div className="flex justify-between gap-4">
  <span>Доставка</span>
- <span className="max-w-[190px] text-right text-main">{hasDelivery ? deliverySummary : "не выбрана"}</span>
+ <span className="max-w-[190px] text-right text-main"><span className="studio-cart-mobile-only">{hasDelivery ? deliverySummary : "не выбрана"}</span><span className="studio-cart-desktop-only">{!hasDelivery||deliveryCost.fee===null?"Уточним":deliveryCost.fee===0?"Бесплатно":formatPrice(deliveryCost.fee)}</span></span>
  </div>
 
  {!isRegistered && (
- <div className="flex justify-between gap-4">
+ <div className="studio-cart-summary-extra flex justify-between gap-4">
  <span>Заполнить контакты</span>
  <span className="max-w-[190px] text-right text-main">{hasGuestContacts ? customer.phone : "не указаны"}</span>
  </div>
@@ -1173,16 +1180,17 @@ export default function CartPage() {
  </div>
  ) : null}
 
- <div className="flex justify-between gap-4">
+ <div className="studio-cart-summary-extra flex justify-between gap-4">
  <span>Оплата</span>
  <span className="text-main">Согласуем с менеджером</span>
  </div>
  </div>
 
- <div className="mt-5 rounded-2xl border border-theme bg-blue-soft p-3 sm:p-4">
- <div className="text-sm font-semibold text-main">Промокод</div>
- <div className="mt-2 flex gap-2">
+ <div className="studio-cart-promo mt-5 rounded-2xl border border-theme bg-blue-soft p-3 sm:p-4">
+ <div className="studio-cart-promo-label text-sm font-semibold text-main">Промокод</div>
+ <div className="studio-cart-promo-field mt-2 flex gap-2">
  <input
+ aria-label="Промокод"
  value={promoInput}
  onChange={(event) => setPromoInput(event.target.value.toUpperCase())}
  onKeyDown={(event) => {
@@ -1197,10 +1205,11 @@ export default function CartPage() {
  <button
  type="button"
  onClick={applyPromoCode}
+ aria-label="Применить промокод"
  disabled={quoteLoading}
- className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
+ className="studio-cart-promo-apply rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60"
  >
- {quoteLoading ? "…" : "Применить"}
+ {quoteLoading ? "…" : <><span className="studio-cart-mobile-only">Применить</span><StoreIcon className="studio-cart-desktop-only" name="arrow"/></>}
  </button>
  </div>
 
@@ -1212,22 +1221,22 @@ export default function CartPage() {
  </button>
  </div>
  ) : (
- <p className="mt-2 text-xs leading-relaxed text-muted-soft">
+ <p className="studio-cart-promo-hint mt-2 text-xs leading-relaxed text-muted-soft">
  Введите промокод — скидка появится в итоговой сумме.
  </p>
  )}
  </div>
 
- <div className="mt-4 border-t border-theme pt-4 sm:mt-6 sm:pt-6">
- <div className="flex justify-between gap-4 mb-3 text-sm"><span>Доставка</span><span>{deliveryCost.fee === null ? "Согласует менеджер" : deliveryCost.fee === 0 ? "Бесплатно" : formatPrice(deliveryCost.fee)}</span></div>
- <div className="flex justify-between gap-4 text-base font-bold sm:text-xl">
+ <div className="studio-cart-summary-total mt-4 border-t border-theme pt-4 sm:mt-6 sm:pt-6">
+ <div className="studio-cart-summary-extra flex justify-between gap-4 mb-3 text-sm"><span>Доставка</span><span>{deliveryCost.fee === null ? "Согласует менеджер" : deliveryCost.fee === 0 ? "Бесплатно" : formatPrice(deliveryCost.fee)}</span></div>
+ <div className="studio-cart-total-row flex justify-between gap-4 text-base font-bold sm:text-xl">
  <span>Итого</span>
  <span>{formatPrice(payableTotal)}</span>
  </div>
  </div>
 
  {!canPlaceOrder && (
- <div className="mt-4 rounded-2xl border border-orange-500/30 bg-orange-500/10 p-3 text-xs text-orange-500 sm:p-4 sm:text-sm">
+ <div className="studio-cart-summary-notice mt-4 rounded-2xl border border-orange-500/30 bg-orange-500/10 p-3 text-xs text-orange-500 sm:p-4 sm:text-sm">
  {promoHasError
  ? quote?.promoMessage
  : quoteLoading
@@ -1237,26 +1246,31 @@ export default function CartPage() {
  )}
 
  {orderError && (
- <div className="mt-5 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-500">
+ <div className="studio-cart-summary-error mt-5 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-500">
  {orderError}
  </div>
  )}
 
- <ConsentFields value={consent} onChange={setConsent} order />
+ <div className="studio-cart-consents"><ConsentFields value={consent} onChange={setConsent} order /></div>
  <button
  type="button"
  disabled={isOrderSubmitting}
  onClick={placeOrder}
- className="mt-4 flex w-full justify-center rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-blue-600/40 disabled:text-white/60 sm:mt-6 sm:px-7 sm:py-4"
+ className="studio-cart-order-button mt-4 flex w-full justify-center rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:bg-blue-600/40 disabled:text-white/60 sm:mt-6 sm:px-7 sm:py-4"
  >
- {isOrderSubmitting ? "Отправляем заявку..." : "Оформить заказ"}
+ {isOrderSubmitting ? "Отправляем заявку..." : <>Оформить заказ <StoreIcon name="arrow" className="studio-cart-desktop-only"/></>}
  </button>
 
- <p className="mt-3 text-[11px] leading-relaxed text-muted-soft sm:mt-4 sm:text-xs">
+ <p className="studio-cart-summary-footnote mt-3 text-[11px] leading-relaxed text-muted-soft sm:mt-4 sm:text-xs">
  Менеджер свяжется с вами и подтвердит заказ, способ оплаты,
  доставку и итоговую стоимость заказа.
  </p>
  </aside>
+ <div className="studio-cart-reassurance">
+  <Link href="/payment"><StoreIcon name="shield"/><span><strong>Оплата заказа</strong><small>Способ оплаты согласуем с менеджером</small></span><StoreIcon name="arrow"/></Link>
+  <Link href="/help"><StoreIcon name="help"/><span><strong>Поможем с оформлением</strong><small>Ответим на вопросы о заказе и доставке</small></span><StoreIcon name="arrow"/></Link>
+ </div>
+ </div>
  </div>
 
  <div className="mt-5 space-y-6 sm:mt-10 sm:space-y-12">

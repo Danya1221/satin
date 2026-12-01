@@ -10,6 +10,7 @@ import "./showroom.css";
 import "./studio.css";
 import "./product-studio.css";
 import "./catalog-studio.css";
+import "./cart-studio.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteEditorSettings().catch(() => null);
