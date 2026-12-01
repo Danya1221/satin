@@ -137,3 +137,30 @@ test('Changing memory retains the color and clears only an incompatible SIM opti
   const available=[{color:'Deep Blue',memory:'256 ГБ',sim:'SIM + eSIM'},{color:'Deep Blue',memory:'2 ТБ',sim:'eSIM'}];
   assert.deepEqual(toggleConfiguration(available[0],'memory','2 ТБ',available),{color:'Deep Blue',memory:'2 ТБ',sim:''});
 });
+
+test('Product price is hidden for all incomplete choices and displayed for an exact configuration only', () => {
+  const product={slug:'iphone-18-pro-max',name:'iPhone 18 Pro Max',brand:'Apple',category:'smartphones',categoryName:'Смартфоны',price:'от 29 ₽ до 139 990 ₽',description:'Описание',images:[]};
+  const base={color:'Burgundy',colorHex:'#692b3a',memory:'256 ГБ',images:[],title:product.name,oldPrice:'',status:'active',stock:1};
+  const positions=[{...base,sim:'eSIM',sku:'test-esim',price:'29 ₽'},{...base,sim:'SIM + eSIM',sku:'test-sim',price:'139 990 ₽'}];
+  const render=initialSelection=>renderToStaticMarkup(React.createElement(ThemeProvider,null,React.createElement(ProductDetailView,{product,positions,initialSelection})));
+  const price=html=>html.match(/<strong class="studio-product-price">([^<]+)<\/strong>/)?.[1];
+  for(const selection of [{},{color:'Burgundy'},{memory:'256 ГБ'},{sim:'eSIM'},{color:'Burgundy',memory:'256 ГБ'},{color:'Burgundy',sim:'eSIM'},{memory:'256 ГБ',sim:'eSIM'},{color:'Black',memory:'256 ГБ',sim:'eSIM'}]){
+    const html=render(selection);
+    assert.equal(price(html),'Цена после выбора');
+    assert(!html.includes('29 ₽'));
+    assert(!html.includes('Купить сейчас'));
+  }
+  assert.equal(price(render({color:'Burgundy',memory:'256 ГБ',sim:'eSIM'})),'29 ₽');
+  assert.match(price(render({color:'Burgundy',memory:'256 ГБ',sim:'SIM + eSIM'})),/139\s990 ₽/);
+});
+
+test('Purchase panel reserves price, unit, discount and quantity slots in every configuration state', () => {
+  const product={slug:'phone',name:'Phone',brand:'Apple',price:'29 ₽',images:[]};
+  const position={...blue,sku:'p',title:'Phone',price:'29 ₽',oldPrice:'49 ₽',stock:5,status:'active',images:[]};
+  const render=extra=>renderToStaticMarkup(React.createElement(ThemeProvider,null,React.createElement(ProductDetailView,{product,positions:[position],...extra})));
+  for(const html of [render({}),render({initialSelection:{color:blue.color}}),render({selectedPosition:position}),render({selectedPosition:{...position,stock:0,status:'out_of_stock'}})]) {
+    for(const slot of ['studio-price-main','studio-old-price','studio-unit-price','studio-discount-slot','studio-purchase-state','studio-purchase-actions','studio-purchase-sku']) assert(html.includes(slot),slot);
+  }
+  assert(render({selectedPosition:position}).includes('Увеличить количество'));
+  assert(!render({}).includes('Купить сейчас'));
+});

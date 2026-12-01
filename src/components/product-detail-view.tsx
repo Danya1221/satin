@@ -180,7 +180,7 @@ export function ProductDetailView({
  const [addedToCart, setAddedToCart] = useState(false);
  const [isFavorite, setIsFavorite] = useState(false);
  const [activeImageIndex, setActiveImageIndex] = useState(0);
- const [positionDiscountQuote, setPositionDiscountQuote] = useState<PositionDiscountQuote | null>(null);
+ const [quoteState, setQuoteState] = useState<{ sku: string; quantity: number; quote: PositionDiscountQuote } | null>(null);
  const [community, setCommunity] = useState<ProductCommunity | null>(null);
  const [communityLoading, setCommunityLoading] = useState(true);
  const [showQuestionForm, setShowQuestionForm] = useState(false);
@@ -320,7 +320,7 @@ export function ProductDetailView({
 
  useEffect(() => {
  if (!activePosition?.sku) {
- setPositionDiscountQuote(null);
+ setQuoteState(null);
  return;
  }
 
@@ -332,10 +332,10 @@ export function ProductDetailView({
  })
  .then((response) => response.json())
  .then((payload: { quote?: PositionDiscountQuote }) => {
- if (active) setPositionDiscountQuote(payload.quote ?? null);
+ if (active) setQuoteState(payload.quote ? {sku: activePosition.sku, quantity, quote: payload.quote} : null);
  })
  .catch(() => {
- if (active) setPositionDiscountQuote(null);
+ if (active) setQuoteState(null);
  });
 
  return () => {
@@ -607,13 +607,8 @@ export function ProductDetailView({
  }
  }
 
- const priceRange = useMemo(() => {
- const prices = positions.filter(position => (!selectedColor || position.color===selectedColor) && (!selectedMemory || position.memory===selectedMemory) && (!selectedSim || position.sim===selectedSim))
- .map(position => getPriceNumber(position.price)).filter(price => price>0);
- if(!prices.length) return "Цена по запросу";
- const min=Math.min(...prices), max=Math.max(...prices);
- return min===max ? formatPrice(min) : `от ${formatPrice(min)} до ${formatPrice(max)}`;
- }, [positions, selectedColor, selectedMemory, selectedSim]);
+ // Never display a price or a discount from another SKU or an incomplete selection.
+ const positionDiscountQuote = activePosition && quoteState?.sku===activePosition.sku && quoteState.quantity===quantity ? quoteState.quote : null;
 
  const unitPrice = activePosition ? getPriceNumber(activePosition.price) : 0;
  const oldUnitPrice = activePosition ? getPriceNumber(activePosition.oldPrice) : 0;
@@ -632,7 +627,7 @@ export function ProductDetailView({
  const canPurchase = Boolean(activePosition && activePosition.status === "active" && activePosition.stock > 0 && unitPrice > 0);
  const selectedColorHex = colorOptions.find(position => position.color === selectedColor)?.colorHex;
  const safeColorHex = /^#[0-9a-f]{6}$/i.test(selectedColorHex || "") ? selectedColorHex : "#b8bec7";
- const currentPrice = activePosition ? (finalTotalPrice > 0 ? formatPrice(finalTotalPrice) : activePosition.price) : priceRange;
+ const currentPrice = activePosition ? (finalTotalPrice > 0 ? formatPrice(finalTotalPrice) : activePosition.price) : "Цена после выбора";
  const selectionSummary = [selectedMemory, selectedColor, selectedSim].filter(Boolean).join(" · ");
  const supportDraft = `Здравствуйте! Уточните наличие и стоимость ${product.name}${selectionSummary ? " (" + selectionSummary + ")" : ""}.`;
  const supportHref = `/help?draft=${encodeURIComponent(supportDraft)}`;
@@ -838,20 +833,22 @@ export function ProductDetailView({
   </div>
   <div className="studio-purchase-panel">
    <div className="studio-price-top">
-    <div>
-     {crossedTotalPrice>0 && <span className="studio-old-price">{formatPrice(crossedTotalPrice)}</span>}
+    <div className="studio-price-main">
+     <span className="studio-old-price" aria-hidden={crossedTotalPrice<=0}>{crossedTotalPrice>0 ? formatPrice(crossedTotalPrice) : ""}</span>
      <strong className="studio-product-price">{currentPrice}</strong>
-     {quantity>1 && finalUnitPrice>0 && <span className="studio-price-caption">{formatPrice(finalUnitPrice)} за 1 шт.</span>}
+     <span className="studio-price-caption studio-unit-price" aria-hidden={!(quantity>1 && finalUnitPrice>0)}>{quantity>1 && finalUnitPrice>0 ? `${formatPrice(finalUnitPrice)} за 1 шт.` : ""}</span>
     </div>
     {activePosition && <span className="studio-stock-pill" data-available={canPurchase}>{getStatusName(activePosition.status)}{canPurchase ? ` · ${activePosition.stock} шт.` : ""}</span>}
    </div>
-   {positionDiscountQuote?.statusDiscount ? <p className="studio-price-caption">Ваша цена · {positionDiscountQuote.statusLabel} · скидка {formatPrice(positionDiscountQuote.statusDiscount)}</p> : null}
-   {!activePosition ? <div className="store-config-hint" role="status"><strong>Выберите конфигурацию</strong><span>{hasInvalidCompleteConfiguration ? "Такой комбинации нет. Измените один из параметров." : `Осталось выбрать: ${[colorOptions.length&&!selectedColor?"цвет":"",memoryOptions.length&&!selectedMemory?"память":"",simOptions.length&&!selectedSim?"SIM":""].filter(Boolean).join(", ") || "доступный вариант"}.`}</span></div> : !canPurchase && <p className="studio-price-caption">Уточним наличие выбранной комплектации</p>}
-   {canPurchase && <div className="studio-purchase-quantity"><span>Количество</span><div><button type="button" onClick={decreaseQuantity} disabled={quantity<=1} aria-label="Уменьшить количество">−</button><strong>{quantity}</strong><button type="button" onClick={increaseQuantity} disabled={quantity>=(activePosition?.stock??0)} aria-label="Увеличить количество">+</button></div></div>}
+   <div className="studio-discount-slot" aria-hidden={!positionDiscountQuote?.statusDiscount}>{positionDiscountQuote?.statusDiscount ? `Ваша цена · ${positionDiscountQuote.statusLabel} · скидка ${formatPrice(positionDiscountQuote.statusDiscount)}` : ""}</div>
+   <div className="studio-purchase-state">
+    {!activePosition ? <div className="store-config-hint" role="status"><strong>Выберите конфигурацию</strong><span>{hasInvalidCompleteConfiguration ? "Такой комбинации нет. Измените один из параметров." : `Осталось выбрать: ${[colorOptions.length&&!selectedColor?"цвет":"",memoryOptions.length&&!selectedMemory?"память":"",simOptions.length&&!selectedSim?"SIM":""].filter(Boolean).join(", ") || "доступный вариант"}.`}</span></div> : !canPurchase ? <p className="studio-price-caption">Уточним наличие выбранной комплектации</p> :
+    <div className="studio-purchase-quantity"><span>Количество</span><div><button type="button" onClick={decreaseQuantity} disabled={quantity<=1} aria-label="Уменьшить количество">−</button><strong>{quantity}</strong><button type="button" onClick={increaseQuantity} disabled={quantity>=(activePosition?.stock??0)} aria-label="Увеличить количество">+</button></div></div>}
+   </div>
    <div className="studio-purchase-actions">
     {canPurchase ? <><button type="button" className="studio-primary-cta" onClick={handleAddToCart}>{addedToCart ? "Добавлено ✓" : "В корзину"}<StoreIcon name="bag"/></button><Link className="studio-secondary-cta" href="/cart" onClick={saveSelectedPositionToCart}>Купить сейчас</Link></> : <><Link className="studio-primary-cta" href={supportHref}>Уточнить наличие <span aria-hidden="true">↗</span></Link><button type="button" className="studio-secondary-cta" onClick={()=>setShowQuestionForm(v=>!v)}>Задать вопрос</button></>}
    </div>
-   {content.settings("product-info").showSku!==false && activePosition && <div className="studio-purchase-sku">Артикул: {activePosition.sku}</div>}
+   {content.settings("product-info").showSku!==false && <div className="studio-purchase-sku" aria-hidden={!activePosition}>{activePosition ? `Артикул: ${activePosition.sku}` : ""}</div>}
   </div>
    {showQuestionForm ? (
  <div className="mt-4 rounded-2xl border border-theme bg-page p-4">
