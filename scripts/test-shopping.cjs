@@ -95,3 +95,45 @@ test('Conflicting SKU and slug identify the field and preserve the existing posi
     assert.equal(response.status,409); assert.match((await response.json()).error,text); assert.equal(created,undefined);
   }
 });
+
+test('Product studio uses the selected color photo and offers a configuration-specific support draft for unpriced models', () => {
+  const product={slug:'iphone-17-pro-max',name:'iPhone 17 Pro Max',brand:'Apple',category:'smartphones',categoryName:'Смартфоны',price:'Цена по запросу',description:'Описание',shortDescription:'A19 Pro',characteristics:'Экран: 6,9″\nПроцессор: Apple A19 Pro\nПамять: 256 ГБ, 512 ГБ',images:['/silver.jpg'],image:'/silver.jpg'};
+  const positions=[
+    {sku:'silver',title:'iPhone 17 Pro Max Silver',color:'Silver',memory:'256 ГБ',sim:'eSIM',images:['/silver.jpg'],colorHex:'#e1e2e3',price:'Цена по запросу',oldPrice:'',status:'out_of_stock',stock:0},
+    {sku:'blue',title:'iPhone 17 Pro Max Deep Blue',color:'Deep Blue',memory:'256 ГБ',sim:'eSIM',images:['/blue.jpg'],colorHex:'#34475d',price:'Цена по запросу',oldPrice:'',status:'out_of_stock',stock:0},
+  ];
+  const html=renderToStaticMarkup(React.createElement(ThemeProvider,null,React.createElement(ProductDetailView,{product,positions,selectedPosition:positions[1]})));
+  assert(html.includes('store-product-studio'));
+  assert(html.includes('studio-product-main-photo'));
+  assert(html.includes('Deep Blue'));
+  assert(html.includes('Уточнить наличие'));
+  assert(html.includes('/help?draft='));
+  assert(html.includes('studio-product-tabs'));
+  assert(html.includes('Характеристики'));
+  assert(!html.includes('Купить сейчас'));
+});
+
+test('All missing seeded iPhone color photos are mapped exactly once without updating prices/stock', () => {
+  const path=require('node:path');
+  const fs=require('node:fs');
+  const base=fs.readFileSync(path.resolve(__dirname,'../prisma/migrations/20261201030000_quantumm_iphone_models/migration.sql'),'utf8');
+  const photo=fs.readFileSync(path.resolve(__dirname,'../prisma/migrations/20261201050000_iphone_variant_color_photos/migration.sql'),'utf8');
+  const missing=[];
+  for(const block of base.split(/\n-- iPhone /).slice(1)){
+    const slug=block.match(/SELECT 'q-model-[^']+', '([^']+)'/)[1];
+    const colors=block.match(/CROSS JOIN \(VALUES (.*?)\) AS color/)[1];
+    for(const entry of colors.matchAll(/\('[^']+', '([^']+)', '[^']+', false\)/g)){
+      if(slug==='iphone-17-pro-max'&&entry[1]==='Deep Blue')continue;
+      missing.push([slug,entry[1]]);
+    }
+  }
+  assert.equal(missing.length,48);
+  for(const [slug,color] of missing)assert.equal(photo.split(`('${slug}', '${color}', 'https://`).length,2,`${slug} ${color}`);
+  assert(photo.includes('COALESCE(cardinality(v."images"), 0) = 0'));
+  assert(!/SET[^;]*"price"\s*=|SET[^;]*"stock"\s*=/i.test(photo));
+});
+
+test('Changing memory retains the color and clears only an incompatible SIM option', () => {
+  const available=[{color:'Deep Blue',memory:'256 ГБ',sim:'SIM + eSIM'},{color:'Deep Blue',memory:'2 ТБ',sim:'eSIM'}];
+  assert.deepEqual(toggleConfiguration(available[0],'memory','2 ТБ',available),{color:'Deep Blue',memory:'2 ТБ',sim:''});
+});

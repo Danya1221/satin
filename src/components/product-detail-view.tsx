@@ -7,11 +7,11 @@ import { usePageContent, PageExtras } from "@/components/page-content";
 import { useStoreSettings } from "@/components/store-settings";
 import Image from "@/components/store-image";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { KeyboardEvent, PointerEvent } from "react";
+import type { CSSProperties, KeyboardEvent, PointerEvent } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { StoreProductCard } from "@/components/store-product-card";
-import { ProductTabs } from "@/components/product-tabs";
+import { StoreIcon } from "@/components/store-icon";
 import { ArrowIcon } from "@/components/arrow-icon";
 import type {
  PublicProductModel,
@@ -150,26 +150,13 @@ function saveFavoriteSlugs(slugs: string[]) {
  window.dispatchEvent(new Event("netizen-favorites-updated"));
 }
 
-function ProductMainImage({ src, alt }: { src: string; alt: string }) {
- return (
- <div className="relative mx-auto flex h-full min-h-[220px] w-full items-center justify-center overflow-hidden rounded-[16px] border border-theme bg-slate-50 text-muted-soft sm:h-auto sm:min-h-0 sm:aspect-square sm:max-w-[560px] sm:rounded-[30px] sm:border-0 sm:bg-white">
- {/* eslint-disable-next-line @next/next/no-img-element */}
- <Image quality={75} src={src}
- alt={alt}
- draggable={false}
- className="pointer-events-none h-full w-full select-none object-contain"
- />
- </div>
- );
+function StudioProductPhoto({ src, alt, color, className = "" }: { src?: string; alt: string; color?: string; className?: string }) {
+ const [failedSrc, setFailedSrc] = useState("");
+ return src && failedSrc !== src ? <Image src={src} alt={alt} quality={85} width={900} height={900} priority={className==="studio-product-main-photo"} sizes={className==="studio-product-main-photo"?"(max-width: 799px) 90vw, 45vw":"110px"} draggable={false} className={className} onError={() => setFailedSrc(src)} /> :
+ <span className={`studio-photo-fallback ${className}`} role="img" aria-label={alt}><span style={color ? {backgroundColor:color} : undefined} /> <small>Фото уточняется</small></span>;
 }
 
-function ProductImagePlaceholder() {
- return (
- <div className="mx-auto flex h-full min-h-[220px] w-full items-center justify-center overflow-hidden rounded-[16px] border border-theme bg-blue-soft text-muted-soft sm:h-auto sm:min-h-0 sm:aspect-square sm:max-w-[520px] sm:rounded-[30px]">
- Фото товара
- </div>
- );
-}
+function ShareIcon() { return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M7 11H4v10h16V11h-3"/></svg>; }
 
 export function ProductDetailView({
  product,
@@ -188,6 +175,8 @@ export function ProductDetailView({
  const purchaseDock = useDockHeight<HTMLDivElement>("--store-purchase-height");
 
  const [quantity, setQuantity] = useState(1);
+ const [studioTab, setStudioTab] = useState<"description" | "specs" | "community">("description");
+ const [photoZoom, setPhotoZoom] = useState(false);
  const [addedToCart, setAddedToCart] = useState(false);
  const [isFavorite, setIsFavorite] = useState(false);
  const [activeImageIndex, setActiveImageIndex] = useState(0);
@@ -208,7 +197,6 @@ export function ProductDetailView({
  const [communityMessage, setCommunityMessage] = useState("");
  const [communitySubmitting, setCommunitySubmitting] = useState(false);
  const [communityTab, setCommunityTab] = useState<"reviews" | "questions">("reviews");
- const [showCharacteristics, setShowCharacteristics] = useState(true);
  const galleryDragStartRef = useRef<{
  x: number;
  y: number;
@@ -281,7 +269,6 @@ export function ProductDetailView({
 
  // Show a photo of the selected color even while the buyer is still choosing SIM or memory.
  const previewPosition = activePosition ?? (selectedColor ? positions.find(position => position.color === selectedColor && position.images?.length) : undefined);
- const detailsPosition = activePosition ?? positions[0];
  const mediaImages = previewPosition?.images?.length
  ? previewPosition.images
  : selectedColor
@@ -377,10 +364,8 @@ export function ProductDetailView({
  }, [product.slug]);
 
  function scrollToCommunity() {
- document.getElementById("product-community")?.scrollIntoView({
- behavior: "smooth",
- block: "start",
- });
+ setStudioTab("community");
+ requestAnimationFrame(() => document.getElementById("product-community")?.scrollIntoView({behavior:"smooth",block:"start"}));
  }
 
  async function submitQuestion() {
@@ -623,23 +608,12 @@ export function ProductDetailView({
  }
 
  const priceRange = useMemo(() => {
- const prices = positions
- .map((position) => getPriceNumber(position.price))
- .filter((price) => price > 0);
-
- if (prices.length === 0) {
- return "Цена по запросу";
- }
-
- const minPrice = Math.min(...prices);
- const maxPrice = Math.max(...prices);
-
- if (minPrice === maxPrice) {
- return formatPrice(minPrice);
- }
-
- return `от ${formatPrice(minPrice)} до ${formatPrice(maxPrice)}`;
- }, [positions]);
+ const prices = positions.filter(position => (!selectedColor || position.color===selectedColor) && (!selectedMemory || position.memory===selectedMemory) && (!selectedSim || position.sim===selectedSim))
+ .map(position => getPriceNumber(position.price)).filter(price => price>0);
+ if(!prices.length) return "Цена по запросу";
+ const min=Math.min(...prices), max=Math.max(...prices);
+ return min===max ? formatPrice(min) : `от ${formatPrice(min)} до ${formatPrice(max)}`;
+ }, [positions, selectedColor, selectedMemory, selectedSim]);
 
  const unitPrice = activePosition ? getPriceNumber(activePosition.price) : 0;
  const oldUnitPrice = activePosition ? getPriceNumber(activePosition.oldPrice) : 0;
@@ -655,8 +629,21 @@ export function ProductDetailView({
  positionDiscountQuote?.statusDiscount && baseTotalPrice > finalTotalPrice
  ? baseTotalPrice
  : oldTotalPrice;
- const quantityPriceLabel =
- quantity > 1 ? `Итого за ${quantity} шт.` : "Цена за 1 шт.";
+ const canPurchase = Boolean(activePosition && activePosition.status === "active" && activePosition.stock > 0 && unitPrice > 0);
+ const selectedColorHex = colorOptions.find(position => position.color === selectedColor)?.colorHex;
+ const safeColorHex = /^#[0-9a-f]{6}$/i.test(selectedColorHex || "") ? selectedColorHex : "#b8bec7";
+ const currentPrice = activePosition ? (finalTotalPrice > 0 ? formatPrice(finalTotalPrice) : activePosition.price) : priceRange;
+ const selectionSummary = [selectedMemory, selectedColor, selectedSim].filter(Boolean).join(" · ");
+ const supportDraft = `Здравствуйте! Уточните наличие и стоимость ${product.name}${selectionSummary ? " (" + selectionSummary + ")" : ""}.`;
+ const supportHref = `/help?draft=${encodeURIComponent(supportDraft)}`;
+ const techSpecs = (product.characteristics || "").split("\n").filter(line => line.trim()).map(line => {
+   const split = line.indexOf(":");
+   return {label: split > 0 ? line.slice(0,split).trim() : "Характеристика", value: split > 0 ? line.slice(split+1).trim() : line.trim()};
+ });
+ const highlights = ["Экран","Процессор","Память"].map(label => techSpecs.find(spec => spec.label === label)).filter((spec): spec is {label:string;value:string} => Boolean(spec)).map(spec => spec.label === "Память" ? {...spec,value:selectedMemory || (spec.value.includes(",") ? "до "+spec.value.split(",").at(-1)?.trim() : spec.value)} : spec).map(spec => ({...spec,value:spec.value.replace(/^Apple /,"")}));
+ const visibleSpecs = site?.productPage?.showSpecs !== false;
+ const visibleCommunity = site?.productPage?.showProductFaq !== false;
+
 
  useEffect(() => {
  setIsFavorite(getFavoriteSlugs().includes(product.slug));
@@ -681,7 +668,7 @@ export function ProductDetailView({
  }
 
  function saveSelectedPositionToCart() {
- if (!activePosition) return;
+ if (!activePosition || !canPurchase) return;
 
  const cartItem = {
  sku: activePosition.sku,
@@ -700,9 +687,8 @@ export function ProductDetailView({
  status: activePosition.status,
  image:
  activePosition.images?.[0] ||
- product.images?.[0] ||
- product.image ||
- "",
+ positions.find(position => position.color===activePosition.color && position.images?.length)?.images[0] ||
+ (!activePosition.color ? product.images?.[0] || product.image : "") || "",
  };
 
  try {
@@ -755,7 +741,7 @@ export function ProductDetailView({
  }
 
  function handleAddToCart() {
- if (!activePosition) return;
+ if (!activePosition || !canPurchase) return;
 
  saveSelectedPositionToCart();
  setAddedToCart(true);
@@ -784,11 +770,11 @@ export function ProductDetailView({
  }
 
  return (
- <main className="storefront storefront-page min-h-screen">
+ <main className="storefront storefront-page store-product-studio min-h-screen">
  <div className="mx-auto max-w-[1440px]">
  <SiteHeader />
 
- <nav className="mt-4 flex flex-wrap items-center gap-1.5 text-xs text-muted sm:mt-10 sm:text-sm" aria-label="Хлебные крошки">
+ <nav className="studio-product-breadcrumb" aria-label="Хлебные крошки">
  <Link href="/" className="transition-colors hover:text-blue-500">
  Главная
  </Link>
@@ -808,184 +794,66 @@ export function ProductDetailView({
  <span className="text-main">{product.name}</span>
  </nav>
 
- <section className="store-detail-grid mt-4 grid grid-cols-1 items-start gap-4 sm:grid-cols-[52%_1fr] lg:mt-8 lg:grid-cols-[1.05fr_0.95fr] lg:gap-10">
- <div hidden={!content.visible("product-gallery")} className="flex h-full flex-col gap-4">
- <div className="store-detail-gallery card rounded-[28px] p-4 sm:rounded-[36px] sm:p-6">
- <div
- className="relative cursor-grab touch-pan-y select-none active:cursor-grabbing"
- role="region"
- tabIndex={0}
- aria-label="Галерея товара. Проведите мышкой или пальцем влево или вправо, чтобы сменить фото."
- onPointerDown={handleGalleryPointerDown}
- onPointerUp={handleGalleryPointerUp}
- onPointerCancel={handleGalleryPointerCancel}
- onKeyDown={handleGalleryKeyDown}
- >
- {activeImage ? (
- <ProductMainImage
- src={activeImage}
- alt={previewPosition?.title ?? product.name}
- />
- ) : (
- <ProductImagePlaceholder />
- )}
-
- {mediaImages.length > 1 && (
- <>
- <button
- type="button"
- onClick={showPreviousImage}
- className="absolute left-2 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl border border-theme bg-card/90 text-main backdrop-blur transition-colors hover:border-blue-500/50 hover:bg-blue-soft sm:flex sm:left-4 sm:h-11 sm:w-11 sm:rounded-2xl"
- aria-label="Предыдущее фото"
- >
- <ArrowIcon width={14} height={14} direction="left" />
- </button>
- <button
- type="button"
- onClick={showNextImage}
- className="absolute right-2 top-1/2 hidden h-9 w-9 -translate-y-1/2 items-center justify-center rounded-xl border border-theme bg-card/90 text-main backdrop-blur transition-colors hover:border-blue-500/50 hover:bg-blue-soft sm:flex sm:right-4 sm:h-11 sm:w-11 sm:rounded-2xl"
- aria-label="Следующее фото"
- >
- <ArrowIcon width={14} height={14} />
- </button>
- </>
- )}
+ <section className="studio-product-hero">
+ <div className="studio-product-gallery" hidden={!content.visible("product-gallery")}>
+  <div className="studio-product-stage" style={{"--photo-tone":safeColorHex} as CSSProperties}
+   role="region" aria-label="Галерея товара" tabIndex={0}
+   onPointerDown={handleGalleryPointerDown} onPointerUp={handleGalleryPointerUp} onPointerCancel={handleGalleryPointerCancel} onKeyDown={handleGalleryKeyDown}>
+   <div className="studio-product-stage-top">
+    <span className="studio-photo-tag">{selectedColor || "ОБЗОР МОДЕЛИ"}</span>
+    {mediaImages.length > 0 && <span className="studio-photo-count">{String(activeImageIndex+1).padStart(2,"0")} / {String(mediaImages.length).padStart(2,"0")}</span>}
+   </div>
+   <StudioProductPhoto key={activeImage || selectedColor} src={activeImage} color={selectedColorHex} alt={selectedColor ? `${product.name} — ${selectedColor}` : product.name} className="studio-product-main-photo"/>
+   {mediaImages.length > 1 && <><button type="button" className="studio-gallery-arrow prev" aria-label="Предыдущее фото" onClick={showPreviousImage}><StoreIcon name="back"/></button><button type="button" className="studio-gallery-arrow next" aria-label="Следующее фото" onClick={showNextImage}><StoreIcon name="arrow"/></button></>}
+   {activeImage && <button className="studio-gallery-zoom" type="button" onClick={()=>setPhotoZoom(true)} aria-label="Увеличить фото"><StoreIcon name="search"/><span>Увеличить</span></button>}
+  </div>
+  {mediaImages.length > 1 ? <div className="studio-photo-thumbs" aria-label="Фотографии товара">{mediaImages.slice(0,8).map((src,index)=><button type="button" key={src+index} className="studio-photo-thumb" aria-current={index===activeImageIndex ? "true":undefined} aria-label={`Показать фото ${index+1}`} onClick={()=>setActiveImageIndex(index)}><StudioProductPhoto src={src} alt={`${product.name}, фото ${index+1}`}/></button>)}</div> : <div className="studio-gallery-caption"><span>{selectedColor ? `Цвет: ${selectedColor}` : "Выберите цвет, чтобы увидеть его фото"}</span><span>{mediaImages.length ? "Фото товара" : "Фото уточняется"}</span></div>}
  </div>
-
- <div className="mx-auto mt-1.5 flex justify-center gap-1 sm:hidden">
- {mediaImages.slice(0, 7).map((_, dotIndex) => (
- <button
- key={dotIndex}
- type="button"
- onClick={() => setActiveImageIndex(dotIndex)}
- aria-label={`Показать фото ${dotIndex + 1}`}
- aria-current={activeImageIndex === dotIndex}
- className={`store-gallery-dot h-1 rounded-full transition-all duration-300 ${
- activeImageIndex === dotIndex ? "w-4 bg-blue-500" : "w-1.5 bg-black/20"
- }`}
- />
- ))}
- </div>
- </div>
-
- <div className="hidden w-full rounded-[20px] border border-theme bg-white px-3 py-2.5 sm:block sm:rounded-[24px] sm:px-4 sm:py-3">
- <div className="flex items-center gap-3 overflow-x-auto">
- {(mediaImages.length > 0
- ? mediaImages.slice(0, 8)
- : Array.from({ length: 4 })
- ).map((image, index) => (
- <button
- key={typeof image === "string" ? `${image}-${index}` : index}
- type="button"
- onClick={() =>
- typeof image === "string" && setActiveImageIndex(index)
- }
- className={`flex h-[84px] w-[84px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] border bg-white p-1.5 transition-all ${
- activeImageIndex === index && typeof image === "string"
- ? "border-blue-500 ring-2 ring-blue-500/20"
- : "border-theme hover:border-blue-500/50"
- }`}
- aria-label={`Показать фото ${index + 1}`}
- >
- {typeof image === "string" ? (
- <Image
- quality={75}
- src={image}
- alt={`${product.name} фото ${index + 1}`}
- draggable={false}
- className="pointer-events-none h-full w-full select-none object-contain p-1"
- />
- ) : (
- "Фото"
- )}
- </button>
- ))}
- </div>
- </div>
- </div>
-
- <div hidden={!content.visible("product-info")} id="product-purchase">
- <div className="store-detail-info card rounded-[22px] p-3 sm:rounded-[36px] sm:p-8">
- <div hidden={content.settings("product-info").showBrand === false} className="text-[11px] sm:text-sm text-muted">{product.brand}</div>
-
- <h1 className="store-transaction-heading mt-1 text-[15px] font-bold leading-tight tracking-[-0.03em] sm:mt-2 sm:text-5xl">
- {product.name}
- </h1>
-
- <p className="mt-2 hidden max-w-[620px] text-sm leading-relaxed text-muted sm:mt-4 sm:block">
- {product.shortDescription}
- </p>
-
- <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted sm:mt-3 sm:text-sm">
- <span>
- {content.settings("product-info").showSku !== false && (activePosition ? `Артикул: ${activePosition.sku}` : `Модель: ${product.slug}`)}
- </span>
- {activePosition ? (
- <>
- <span className="text-muted-soft">·</span>
- <button
- type="button"
- onClick={() => void copyConfigurationLink()}
- className="font-medium text-blue-500 transition-colors hover:text-blue-400"
- >
- Скопировать ссылку
- </button>
- </>
- ) : null}
- </div>
-
- <div className="mt-4 sm:mt-5">
- <button
- type="button"
- onClick={toggleFavorite}
- className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors sm:px-5 sm:py-3 sm:text-sm ${
- isFavorite
- ? "border-blue-500 bg-blue-500/10 text-blue-500 hover:bg-blue-500/15"
- : "border-theme bg-transparent text-muted hover:border-blue-500/40 hover:bg-blue-soft hover:text-main"
- }`}
- >
- {isFavorite ? "В избранном ✓" : "В избранное"}
- </button>
- </div>
-
- <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm">
- {!communityLoading && (community?.summary.reviewsCount ?? 0) > 0 ? (
- <>
- <button
- type="button"
- onClick={scrollToCommunity}
- className="font-medium text-main transition-colors hover:text-blue-500"
- >
- <span className="text-amber-500">★</span>{" "}
- {community?.summary.rating.toFixed(1)}
- </button>
-
- <span className="text-muted-soft">·</span>
- </>
- ) : null}
-
- <button
- type="button"
- onClick={scrollToCommunity}
- className="font-semibold text-main transition-colors hover:text-blue-500"
- >
- <span className="text-amber-500">★</span>{" "}
- {community?.summary.reviewsCount ?? 0} отзывов
- </button>
-
- <span className="text-muted-soft">·</span>
-
- <button
- type="button"
- onClick={() => setShowQuestionForm((value) => !value)}
- className="font-semibold text-main transition-colors hover:text-blue-500"
- >
- <span className="font-bold text-blue-500">?</span>{" "}
- {community?.summary.questionsCount ?? 0} вопросов
- </button>
- </div>
-
- {showQuestionForm ? (
+ <div id="product-purchase" className="studio-product-config" hidden={!content.visible("product-info")}>
+  <div className="studio-config-head">
+   <div hidden={content.settings("product-info").showBrand === false} className="studio-product-eyebrow">{product.brand} / {categoryName}</div>
+   <div className="studio-config-actions">
+    <button type="button" aria-label={isFavorite ? "Убрать из избранного" : "В избранное"} aria-pressed={isFavorite} title="Избранное" onClick={toggleFavorite}><StoreIcon name="heart"/></button>
+    <button type="button" aria-label="Скопировать ссылку" title="Поделиться" onClick={()=>void copyConfigurationLink()}><ShareIcon/></button>
+   </div>
+  </div>
+  <h1 className="studio-product-title">{product.name}</h1>
+  {product.shortDescription && <p className="studio-product-subtitle">{product.shortDescription}</p>}
+  {visibleCommunity && <div className="studio-product-review-line"><button type="button" onClick={scrollToCommunity}>{(community?.summary.reviewsCount ?? 0)>0 ? `★ ${community?.summary.rating.toFixed(1)} · ${community?.summary.reviewsCount} отзывов` : "Отзывы"}</button><span>·</span><button type="button" onClick={()=>setShowQuestionForm(v=>!v)}>{community?.summary.questionsCount ?? 0} вопросов</button></div>}
+  {communityMessage && <p className="studio-product-notice" role="status">{communityMessage}</p>}
+  <div className="studio-config-options">
+   {colorOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Цвет <span>{selectedColor || "Выберите цвет"}</span></legend>
+    <div className="studio-color-options">{colorOptions.map(position => {
+     const isActive = selectedColor === position.color;
+     const photo = positions.find(variant => variant.color===position.color && variant.images?.length)?.images[0];
+     return <button key={position.color} type="button" className="studio-color-option" aria-pressed={isActive} disabled={!isActive&&!canSelectConfiguration({color:position.color})} onClick={()=>selectColor(position.color)}>
+      <span className="studio-color-photo" aria-hidden="true"><StudioProductPhoto src={photo} alt={position.color} color={position.colorHex}/></span>
+      <span className="studio-color-name"><span className="studio-color-dot" style={{backgroundColor:position.colorHex}}/>{position.color}</span>
+      {isActive && <span className="studio-choice-check"><StoreIcon name="check"/></span>}
+     </button>;
+    })}</div>
+   </fieldset>}
+   {memoryOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Память <span>{selectedMemory}</span></legend><div className="studio-choice-options">{memoryOptions.map(position=><button type="button" key={position.memory} aria-pressed={selectedMemory===position.memory} disabled={!canSelectConfiguration({memory:position.memory})} onClick={()=>selectMemory(position.memory)}>{position.memory}</button>)}</div></fieldset>}
+   {simOptions.length > 0 && <fieldset className="studio-choice-group"><legend>SIM <span>{selectedSim}</span></legend><div className="studio-choice-options">{simOptions.map(position=><button type="button" key={position.sim} aria-pressed={selectedSim===position.sim} disabled={!canSelectConfiguration({sim:position.sim})} onClick={()=>selectSim(position.sim)}>{position.sim}</button>)}</div></fieldset>}
+  </div>
+  <div className="studio-purchase-panel">
+   <div className="studio-price-top">
+    <div>
+     {crossedTotalPrice>0 && <span className="studio-old-price">{formatPrice(crossedTotalPrice)}</span>}
+     <strong className="studio-product-price">{currentPrice}</strong>
+     {quantity>1 && finalUnitPrice>0 && <span className="studio-price-caption">{formatPrice(finalUnitPrice)} за 1 шт.</span>}
+    </div>
+    {activePosition && <span className="studio-stock-pill" data-available={canPurchase}>{getStatusName(activePosition.status)}{canPurchase ? ` · ${activePosition.stock} шт.` : ""}</span>}
+   </div>
+   {positionDiscountQuote?.statusDiscount ? <p className="studio-price-caption">Ваша цена · {positionDiscountQuote.statusLabel} · скидка {formatPrice(positionDiscountQuote.statusDiscount)}</p> : null}
+   {!activePosition ? <div className="store-config-hint" role="status"><strong>Выберите конфигурацию</strong><span>{hasInvalidCompleteConfiguration ? "Такой комбинации нет. Измените один из параметров." : `Осталось выбрать: ${[colorOptions.length&&!selectedColor?"цвет":"",memoryOptions.length&&!selectedMemory?"память":"",simOptions.length&&!selectedSim?"SIM":""].filter(Boolean).join(", ") || "доступный вариант"}.`}</span></div> : !canPurchase && <p className="studio-price-caption">Уточним наличие выбранной комплектации</p>}
+   {canPurchase && <div className="studio-purchase-quantity"><span>Количество</span><div><button type="button" onClick={decreaseQuantity} disabled={quantity<=1} aria-label="Уменьшить количество">−</button><strong>{quantity}</strong><button type="button" onClick={increaseQuantity} disabled={quantity>=(activePosition?.stock??0)} aria-label="Увеличить количество">+</button></div></div>}
+   <div className="studio-purchase-actions">
+    {canPurchase ? <><button type="button" className="studio-primary-cta" onClick={handleAddToCart}>{addedToCart ? "Добавлено ✓" : "В корзину"}<StoreIcon name="bag"/></button><Link className="studio-secondary-cta" href="/cart" onClick={saveSelectedPositionToCart}>Купить сейчас</Link></> : <><Link className="studio-primary-cta" href={supportHref}>Уточнить наличие <span aria-hidden="true">↗</span></Link><button type="button" className="studio-secondary-cta" onClick={()=>setShowQuestionForm(v=>!v)}>Задать вопрос</button></>}
+   </div>
+   {content.settings("product-info").showSku!==false && activePosition && <div className="studio-purchase-sku">Артикул: {activePosition.sku}</div>}
+  </div>
+   {showQuestionForm ? (
  <div className="mt-4 rounded-2xl border border-theme bg-page p-4">
  <div className="text-sm font-bold">Задать вопрос о товаре</div>
 
@@ -1027,321 +895,29 @@ export function ProductDetailView({
  </div>
  ) : null}
 
- {communityMessage ? (
- <div className="mt-3 text-sm text-blue-500">{communityMessage}</div>
- ) : null}
 
-
- {/* Full vertical selectors — always desktop, mobile only when not complete or editing */}
- <div className="store-config-options">
-
- <div className="mt-2 sm:mt-8">
- <div className="text-[11px] font-semibold text-muted sm:text-sm sm:text-main">Цвет</div>
-
- <div className="mt-1.5 flex flex-wrap gap-1.5 sm:mt-3 sm:gap-3">
- {colorOptions.map((position) => {
- const isActive = selectedColor === position.color;
- const isDisabled =
- !isActive &&
- !canSelectConfiguration({ color: position.color });
-
- return (
- <button
- key={position.color}
- type="button"
- aria-pressed={isActive}
- disabled={isDisabled}
- onClick={() => selectColor(position.color)}
- className={`flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] transition-all duration-300 sm:gap-3 sm:px-4 sm:py-3 sm:text-sm ${
- isActive
- ? "border-blue-500 bg-blue-500/10 text-blue-500"
- : isDisabled
- ? "cursor-not-allowed border-theme bg-transparent text-muted-soft opacity-40"
- : "border-theme bg-transparent text-muted hover:border-blue-500/40 hover:bg-blue-soft hover:text-main"
- }`}
- >
- <span
- className="h-3 w-3 rounded-full border border-theme sm:h-5 sm:w-5"
- style={{ backgroundColor: position.colorHex }}
- />
-
- {position.color}
- </button>
- );
- })}
- </div>
- </div>
-
- <div className="mt-2 sm:mt-7">
- <div className="text-[11px] font-semibold text-muted sm:text-sm sm:text-main">Память</div>
-
- <div className="mt-1.5 flex flex-wrap gap-1.5 sm:mt-3 sm:gap-3">
- {memoryOptions.map((position) => {
- const isActive = selectedMemory === position.memory;
- const isDisabled =
- !isActive &&
- !canSelectConfiguration({ memory: position.memory });
-
- return (
- <button
- key={position.memory}
- type="button"
- aria-pressed={isActive}
- disabled={isDisabled}
- onClick={() => selectMemory(position.memory)}
- className={`rounded-lg border px-2 py-1 text-[11px] transition-all duration-300 sm:px-5 sm:py-3 sm:text-sm ${
- isActive
- ? "border-blue-500 bg-blue-500/10 text-blue-500"
- : isDisabled
- ? "cursor-not-allowed border-theme bg-transparent text-muted-soft opacity-40"
- : "border-theme bg-transparent text-muted hover:border-blue-500/40 hover:bg-blue-soft hover:text-main"
- }`}
- >
- {position.memory}
- </button>
- );
- })}
- </div>
- </div>
-
- <div className="mt-2 sm:mt-7">
- <div className="text-[11px] font-semibold text-muted sm:text-sm sm:text-main">SIM</div>
-
- <div className="mt-1.5 flex flex-wrap gap-1.5 sm:mt-3 sm:gap-3">
- {simOptions.map((position) => {
- const isActive = selectedSim === position.sim;
- const isDisabled =
- !isActive &&
- !canSelectConfiguration({ sim: position.sim });
-
- return (
- <button
- key={position.sim}
- type="button"
- aria-pressed={isActive}
- disabled={isDisabled}
- onClick={() => selectSim(position.sim)}
- className={`rounded-lg border px-2 py-1 text-[11px] transition-all duration-300 sm:px-5 sm:py-3 sm:text-sm ${
- isActive
- ? "border-blue-500 bg-blue-500/10 text-blue-500"
- : isDisabled
- ? "cursor-not-allowed border-theme bg-transparent text-muted-soft opacity-40"
- : "border-theme bg-transparent text-muted hover:border-blue-500/40 hover:bg-blue-soft hover:text-main"
- }`}
- >
- {position.sim}
- </button>
- );
- })}
- </div>
- </div>
-
- </div>{/* end config editor wrapper */}
-
- {!activePosition && (
- <div className="mt-5 border-t border-theme pt-5 sm:mt-8 sm:pt-7">
- <div className="text-sm text-muted">Цена</div>
-
- <div className="mt-1 text-[28px] font-bold tracking-[-0.045em] sm:text-4xl">
- {priceRange}
- </div>
-
- <div className="store-config-hint" role="status">
- <strong>Выберите конфигурацию</strong>
- <span>{hasInvalidCompleteConfiguration
- ? "Такой комбинации нет. Измените один из параметров."
- : `Осталось выбрать: ${[colorOptions.length && !selectedColor ? "цвет" : "", memoryOptions.length && !selectedMemory ? "память" : "", simOptions.length && !selectedSim ? "SIM" : ""].filter(Boolean).join(", ") || "доступный вариант"}.`}</span>
- </div>
-
- <div className="mt-4 grid gap-3 sm:mt-6 sm:grid-cols-2">
- <button
- type="button"
- disabled
- className="flex cursor-not-allowed justify-center rounded-xl bg-blue-600/50 px-5 py-3 text-sm font-medium text-white sm:px-7 sm:py-4"
- >
- Купить сейчас
- </button>
-
- <button
- type="button"
- disabled
- className="flex cursor-not-allowed justify-center rounded-xl border border-theme px-5 py-3 text-sm font-medium text-muted-soft sm:px-7 sm:py-4"
- >
- В корзину
- </button>
- </div>
-
- <Link
- href="/help"
- className="mt-3 flex justify-center rounded-xl border border-theme bg-transparent px-5 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-soft sm:px-7 sm:py-4"
- >
- Задать вопрос
- </Link>
- </div>
- )}
-
- {activePosition && (
- <div className="mt-5 border-t border-theme pt-5 sm:mt-8 sm:pt-7">
- <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
- <div>
- {crossedTotalPrice > 0 && (
- <div className="text-sm text-muted line-through">
- {formatPrice(crossedTotalPrice)}
- </div>
- )}
-
- <div className="mt-1 text-xs font-semibold uppercase tracking-[0.12em] text-muted">
- {quantityPriceLabel}
- </div>
-
- <div className="mt-1 text-[28px] font-bold tracking-[-0.045em] sm:text-4xl">
- {finalTotalPrice > 0 ? formatPrice(finalTotalPrice) : activePosition.price}
- </div>
-
- {quantity > 1 && finalUnitPrice > 0 ? (
- <div className="mt-1 text-xs font-medium text-muted sm:text-sm">
- {formatPrice(finalUnitPrice)} за 1 шт.
- </div>
- ) : null}
-
- {positionDiscountQuote?.statusDiscount ? (
- <div className="mt-1 text-xs font-medium text-green-500 sm:text-sm">
- Ваша цена · {positionDiscountQuote.statusLabel} · скидка {formatPrice(positionDiscountQuote.statusDiscount)}
- </div>
- ) : null}
- </div>
-
- {activePosition.stock > 0 ? (
- <div className="w-fit rounded-full border border-green-500/30 bg-green-500/10 px-4 py-2 text-sm font-medium text-green-500">
- {getStatusName(activePosition.status)} ·{" "}
- {activePosition.stock} шт.
- </div>
- ) : (
- <div className="w-fit rounded-full border border-orange-500/30 bg-orange-500/10 px-4 py-2 text-sm font-medium text-orange-500">
- {getStatusName(activePosition.status)}
- </div>
- )}
- </div>
-
- <div className="mt-4 sm:mt-7">
- <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
- <div>
- <div className="text-sm font-semibold">Количество</div>
-
- <div className="mt-3 flex h-12 w-fit items-center overflow-hidden rounded-xl border border-theme">
- <button
- type="button"
- onClick={decreaseQuantity}
- className="flex h-full w-10 items-center justify-center text-lg transition-colors hover:bg-blue-soft sm:w-12"
- >
- −
- </button>
-
- <div className="flex h-full w-12 items-center justify-center border-x border-theme text-sm font-bold sm:w-14">
- {quantity}
- </div>
-
- <button
- type="button"
- onClick={increaseQuantity}
- disabled={activePosition.stock <= 0}
- className="flex h-full w-10 items-center justify-center text-lg transition-colors hover:bg-blue-soft disabled:cursor-not-allowed disabled:opacity-40 sm:w-12"
- >
- +
- </button>
- </div>
- </div>
-
- {activePosition.stock > 0 ? (
- <div className="text-sm text-muted">
- Цена пересчитывается по количеству · максимум {activePosition.stock} шт.
- </div>
- ) : (
- <div className="text-sm text-orange-500">
- Нет в наличии
- </div>
- )}
- </div>
-
- <div className="mt-4 grid gap-3 sm:mt-6 sm:grid-cols-2">
- {activePosition.stock > 0 ? (
- <Link
- href="/cart"
- onClick={saveSelectedPositionToCart}
- className="flex justify-center rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-blue-500 sm:px-7 sm:py-4"
- >
- Купить сейчас
- </Link>
- ) : (
- <button
- type="button"
- disabled
- className="flex cursor-not-allowed justify-center rounded-xl bg-blue-600/50 px-5 py-3 text-sm font-medium text-white sm:px-7 sm:py-4"
- >
- Купить сейчас
- </button>
- )}
-
- <button
- type="button"
- onClick={handleAddToCart}
- disabled={activePosition.stock <= 0}
- className={`flex justify-center rounded-xl border px-5 py-3 text-sm font-medium transition-colors sm:px-7 sm:py-4 ${
- activePosition.stock > 0
- ? "border-theme bg-transparent hover:border-blue-500/40 hover:bg-blue-soft"
- : "cursor-not-allowed border-theme bg-transparent text-muted-soft"
- }`}
- >
- {addedToCart ? "Добавлено ✓" : "В корзину"}
- </button>
- </div>
-
- <Link
- href="/help"
- className="mt-3 flex justify-center rounded-xl border border-theme bg-transparent px-5 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-soft sm:px-7 sm:py-4"
- >
- Задать вопрос
- </Link>
- </div>
-
- <p className="mt-4 text-xs leading-relaxed text-muted">
- Цена и наличие могут измениться. Менеджер подтвердит
- конфигурацию, доставку и итоговую стоимость после
- оформления.
- </p>
- </div>
- )}
- </div>
  </div>
  </section>
-
- {content.visible("product-description") && content.settings("product-description").showDescriptionBlocks !== false && site?.productPage?.showSeoBlock !== false && hasProductStory(product) ? <ProductStory product={product} /> : null}
-
- {site?.productPage?.showAccessories !== false && relatedProducts.length > 0 ? (
- <section className="mt-6 sm:mt-10">
- <ProductStrip title="С этим товаром покупают" products={relatedProducts} />
- </section>
- ) : null}
-
- <section className="mt-6 sm:mt-10">
- <ProductTabs
- productName={product.name}
- brand={product.brand}
- category={categoryName}
- memory={detailsPosition?.memory || "Не выбрано"}
- color={detailsPosition?.color || "Не выбрано"}
- sim={detailsPosition?.sim || "Не выбрано"}
- sku={detailsPosition?.sku || "Будет выбран после конфигурации"}
- description={product.description}
- shortDescription={product.shortDescription}
- benefits={site?.productPage?.showDeliveryWarranty === false ? [] : benefits}
- />
+ {photoZoom && activeImage && <div className="studio-photo-zoom-layer" role="dialog" aria-modal="true" aria-label="Фото товара" onClick={()=>setPhotoZoom(false)} onKeyDown={e=>{if(e.key==="Escape")setPhotoZoom(false)}}><button autoFocus type="button" className="studio-photo-zoom-close" aria-label="Закрыть фото" onClick={()=>setPhotoZoom(false)}><StoreIcon name="close"/></button><div onClick={e=>e.stopPropagation()}><StudioProductPhoto src={activeImage} alt={product.name} color={selectedColorHex}/></div></div>}
+ <section className="studio-product-details" id="studio-product-details">
+  <nav className="studio-product-tabs" aria-label="Информация о товаре" role="tablist">
+   <button type="button" role="tab" aria-selected={studioTab==="description"} aria-controls="studio-product-description" onClick={()=>setStudioTab("description")}>Описание</button>
+   {visibleSpecs && <button type="button" role="tab" aria-selected={studioTab==="specs"} aria-controls="studio-product-specs" onClick={()=>setStudioTab("specs")}>Характеристики</button>}
+   {visibleCommunity && <button type="button" role="tab" aria-selected={studioTab==="community"} aria-controls="product-community" onClick={()=>setStudioTab("community")}>Отзывы и вопросы</button>}
+  </nav>
+  <div id="studio-product-description" role="tabpanel" hidden={studioTab!=="description"}>
+   {visibleSpecs && highlights.length>0 && <div className="studio-product-highlights">{highlights.map(spec=><div key={spec.label}><strong>{spec.value}</strong><span>{spec.label}</span></div>)}<Link href="/help">Поддержка и сервис <span aria-hidden="true">↗</span></Link></div>}
+   {content.visible("product-description") && content.settings("product-description").showDescriptionBlocks!==false && site?.productPage?.showSeoBlock!==false && hasProductStory(product) && (getProductStoryBlocks(product).length ? <ProductStory product={product}/> : <div className="studio-product-description-copy"><h2>О модели</h2><p>{product.description}</p></div>)}
+   {site?.productPage?.showDeliveryWarranty!==false && benefits.length>0 && <div className="studio-product-benefits">{benefits.map(benefit=><Link key={benefit.id} href={benefit.href || "/help"}><StoreIcon name="shield"/><div><strong>{benefit.title}</strong><span>{benefit.description}</span></div><StoreIcon name="arrow"/></Link>)}</div>}
+  </div>
+  {visibleSpecs && <div id="studio-product-specs" role="tabpanel" hidden={studioTab!=="specs"} className="studio-product-specs"><h2>Характеристики</h2><dl>{techSpecs.map((spec,index)=><div key={`${spec.label}-${index}`}><dt>{spec.label}</dt><dd>{spec.value}</dd></div>)}{selectionSummary && <div><dt>Выбранная конфигурация</dt><dd>{selectionSummary}</dd></div>}{activePosition && <div><dt>Артикул</dt><dd>{activePosition.sku}</dd></div>}</dl></div>}
  </section>
 
  <section
  id="product-community"
- hidden={site?.productPage?.showProductFaq === false}
- className="mt-6 scroll-mt-24 rounded-[24px] border border-theme bg-white sm:mt-10 sm:rounded-[36px]"
+ role="tabpanel"
+ hidden={!visibleCommunity || studioTab!=="community"}
+ className="studio-product-community mt-6 scroll-mt-24 rounded-[24px] border border-theme sm:mt-10 sm:rounded-[26px]"
  >
  <div className="border-b border-theme p-4 sm:p-7">
  <div className="flex flex-wrap items-center justify-between gap-4">
@@ -1401,19 +977,6 @@ export function ProductDetailView({
  </div>
 
  <div className="mt-5 flex gap-2 overflow-x-auto">
- {site?.productPage?.showSpecs !== false && product.characteristics ? (
- <button
- type="button"
- onClick={() => setShowCharacteristics(!showCharacteristics)}
- className={`shrink-0 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors ${
- showCharacteristics
- ? "bg-blue-600 text-white"
- : "border border-theme bg-transparent text-muted hover:border-blue-500/40 hover:bg-blue-soft hover:text-main"
- }`}
- >
- Характеристики
- </button>
- ) : null}
 
  <button
  type="button"
@@ -1442,18 +1005,6 @@ export function ProductDetailView({
  </div>
 
  <div className="p-4 sm:p-7">
- {site?.productPage?.showSpecs !== false && showCharacteristics && product.characteristics ? (
- <div className="mb-8">
- <div className="grid gap-3 sm:gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
- {product.characteristics.split('\n').filter(line => line.trim()).map((char, index) => (
- <div key={index} className="rounded-xl border border-theme bg-card p-3 sm:p-4">
- <p className="text-xs sm:text-sm leading-relaxed text-main break-words">{char.trim()}</p>
- </div>
- ))}
- </div>
- </div>
- ) : null}
-
  {communityTab === "reviews" ? (
  <>
  {showReviewForm ? (
@@ -1744,6 +1295,12 @@ export function ProductDetailView({
  </div>
  </section>
 
+ {site?.productPage?.showAccessories !== false && relatedProducts.length > 0 ? (
+ <section className="mt-6 sm:mt-10">
+ <ProductStrip title="С этим товаром покупают" products={relatedProducts} />
+ </section>
+ ) : null}
+
  {content.visible("related-products") && site?.productPage?.showRelated !== false && similarProducts.length > 0 ? (
  <section className="mb-8 mt-6 sm:mb-10 sm:mt-10">
  <ProductStrip title={content.text("related-products", "title", "Похожие товары")} products={similarProducts.slice(0, Math.max(0, Math.min(48, Number(content.settings("related-products").limit) || 8)))} />
@@ -1751,7 +1308,7 @@ export function ProductDetailView({
  ) : null}
  <PageExtras content={content} />
  <SiteFooter />
- <div ref={purchaseDock} className="store-mobile-purchase" aria-label="Покупка товара"><div><small>{activePosition ? "Выбранный вариант" : "Выберите параметры"}</small><strong>{activePosition ? (finalTotalPrice > 0 ? formatPrice(finalTotalPrice) : activePosition.price) : priceRange}</strong></div><button type="button" className="store-button" onClick={() => { if (activePosition && activePosition.stock > 0) { handleAddToCart(); } else { document.getElementById("product-purchase")?.scrollIntoView({behavior:"smooth",block:"start"}); } }}>{addedToCart ? "Добавлено ✓" : activePosition ? activePosition.stock > 0 ? "В корзину" : "Нет в наличии" : "Выбрать"}</button></div>
+ <div ref={purchaseDock} className="store-mobile-purchase" aria-label="Покупка товара"><div><small>{selectionSummary || "Выберите параметры"}</small><strong>{currentPrice}</strong></div>{canPurchase ? <button type="button" className="store-button" onClick={handleAddToCart}>{addedToCart ? "Добавлено ✓" : "В корзину"}</button> : activePosition ? <Link className="store-button" href={supportHref}>Уточнить</Link> : <button type="button" className="store-button" onClick={()=>document.getElementById("product-purchase")?.scrollIntoView({behavior:"smooth",block:"start"})}>Выбрать</button>}</div>
  </div>
  </main>
  );

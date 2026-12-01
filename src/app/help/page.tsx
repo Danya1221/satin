@@ -95,6 +95,11 @@ export default function HelpPage() {
   const authenticatedName = profileName(authProfile);
 
   useEffect(() => {
+    const draft = new URLSearchParams(window.location.search).get("draft");
+    if (draft) setMessage(draft.slice(0, 1000));
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
 
     fetch("/api/support/topics", { cache: "no-store" })
