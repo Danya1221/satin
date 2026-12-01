@@ -145,11 +145,29 @@ function getProductImages(product: ProductWithVariants) {
 }
 
 function getProductColors(product: ProductWithVariants) {
-  const variantColors = product.variants
-    .map((variant) => variant.colorHex)
-    .filter((color): color is string => Boolean(color));
+  // Model colors may contain labels ("Cosmic Blue"), not CSS colors.
+  // The storefront palette must only contain valid, unique swatches.
+  const normalizeHex = (value: string) => {
+    const hex = value.trim().toLowerCase();
+    if (/^#[0-9a-f]{6}$/.test(hex)) return hex;
+    if (/^#[0-9a-f]{3}$/.test(hex)) {
+      return "#" + hex.slice(1).split("").map((digit) => digit + digit).join("");
+    }
+    return "";
+  };
 
-  return Array.from(new Set([...product.colors, ...variantColors]));
+  const swatches = new Map<string, string>();
+  for (const variant of product.variants) {
+    const hex = normalizeHex(variant.colorHex ?? "");
+    if (!hex) continue;
+    const name = variant.color.trim().toLowerCase() || hex;
+    if (!swatches.has(name)) swatches.set(name, hex);
+  }
+
+  const colors = swatches.size
+    ? Array.from(swatches.values())
+    : product.colors.map(normalizeHex).filter(Boolean);
+  return Array.from(new Set(colors));
 }
 
 function getPriceRange(variants: ProductWithVariants["variants"]) {
