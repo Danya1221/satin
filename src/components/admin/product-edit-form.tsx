@@ -227,6 +227,7 @@ export function ProductEditForm({ product, categories, suggestions }: Props) {
   const finalSlug = slug.trim() || slugify(name);
   const characteristics = useMemo(() => serializeCharacteristics(characteristicRows), [characteristicRows]);
   const variants = product.variants ?? [];
+  const visibleVariants = variants.slice(0, 12);
 
   function updateCharacteristicRow(id: string, key: keyof Omit<CharacteristicRow, "id">, value: string) {
     setCharacteristicRows((rows) => rows.map((row) => (row.id === id ? { ...row, [key]: value } : row)));
@@ -405,10 +406,11 @@ export function ProductEditForm({ product, categories, suggestions }: Props) {
             <div className="mt-4 overflow-hidden rounded-2xl border border-white/10">
               {variants.length > 0 ? (
                 <div className="divide-y divide-white/10">
-                  {variants.map((variant) => (
+                  {visibleVariants.map((variant) => (
                     <Link
                       key={variant.id}
                       href={`/nz-console/positions/${encodeURIComponent(variant.sku)}`}
+                      prefetch={false}
                       className="grid gap-2 bg-white/[0.015] p-4 transition-colors hover:bg-white/[0.04] lg:grid-cols-[1fr_0.7fr_0.7fr_0.5fr] lg:items-center"
                     >
                       <div>
@@ -427,6 +429,11 @@ export function ProductEditForm({ product, categories, suggestions }: Props) {
                       </div>
                     </Link>
                   ))}
+                  {visibleVariants.length < variants.length && (
+                    <Link prefetch={false} className="block p-4 text-sm text-blue-400 hover:underline" href={`/nz-console/positions?productId=${encodeURIComponent(product.id)}`}>
+                      Все позиции товара ({variants.length})
+                    </Link>
+                  )}
                 </div>
               ) : (
                 <div className="p-6 text-center text-sm text-white/45">

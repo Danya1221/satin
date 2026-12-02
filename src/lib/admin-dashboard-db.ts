@@ -5,14 +5,6 @@ export type AdminDashboardMetric = {
   value: string;
 };
 
-export type AdminDashboardSection = {
-  title: string;
-  description: string;
-  href: string;
-  value: string;
-  label: string;
-};
-
 export type AdminDashboardAction = {
   title: string;
   text: string;
@@ -23,7 +15,6 @@ export type AdminDashboardAction = {
 
 export type AdminDashboardData = {
   metrics: AdminDashboardMetric[];
-  sections: AdminDashboardSection[];
   recentActions: AdminDashboardAction[];
 };
 
@@ -90,20 +81,9 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
 
   const [
     productsCount,
-    activeProductsCount,
-    popularProductsCount,
-    newProductsCount,
     variantsCount,
-    variantsInStockCount,
-    categoriesCount,
-    activeCategoriesCount,
-    customersCount,
-    ordersCount,
     ordersTodayCount,
-    openOrdersCount,
     revenueAggregate,
-    supportCount,
-    openSupportCount,
     products,
     variants,
     orders,
@@ -111,23 +91,12 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     customers,
   ] = await Promise.all([
     prisma.product.count(),
-    prisma.product.count({ where: { status: "active" } }),
-    prisma.product.count({ where: { isPopular: true } }),
-    prisma.product.count({ where: { isNew: true } }),
     prisma.productVariant.count(),
-    prisma.productVariant.count({ where: { status: "active", stock: { gt: 0 } } }),
-    prisma.category.count(),
-    prisma.category.count({ where: { status: "active" } }),
-    prisma.customer.count(),
-    prisma.order.count(),
     prisma.order.count({ where: { createdAt: { gte: today } } }),
-    prisma.order.count({ where: { status: { notIn: ["completed", "cancelled"] } } }),
     prisma.order.aggregate({
       _sum: { total: true },
       where: { status: { not: "cancelled" } },
     }),
-    prisma.supportRequest.count(),
-    prisma.supportRequest.count({ where: { status: { not: "closed" } } }),
     prisma.product.findMany({
       orderBy: { createdAt: "desc" },
       take: 3,
@@ -239,69 +208,6 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
       { label: "Позиции / SKU", value: formatCount(variantsCount) },
       { label: "Заявки сегодня", value: formatCount(ordersTodayCount) },
       { label: "Выручка", value: formatMoney(revenueAggregate._sum.total ?? 0) },
-    ],
-    sections: [
-      {
-        title: "Карточки товаров",
-        description:
-          "Материнские карточки, которые видит клиент: название, бренд, категория, фото, популярное и новинки.",
-        href: "/nz-console/products",
-        value: formatCount(activeProductsCount),
-        label: "активные",
-      },
-      {
-        title: "Позиции / SKU",
-        description:
-          "Конкретные конфигурации с ценой, наличием и SKU: память, цвет, SIM, склад.",
-        href: "/nz-console/positions",
-        value: formatCount(variantsInStockCount),
-        label: "в наличии",
-      },
-      {
-        title: "Заявки",
-        description: "Корзина, новые заказы, статусы, подтверждение и история клиента.",
-        href: "/nz-console/orders",
-        value: formatCount(openOrdersCount),
-        label: "открытые",
-      },
-      {
-        title: "Обращения",
-        description:
-          "Единый центр коммуникации: темы, диалоги и связь с клиентами.",
-        href: "/nz-console/support",
-        value: formatCount(openSupportCount),
-        label: "в работе",
-      },
-      {
-        title: "Категории",
-        description: "Категории каталога, фото плиток, SEO-страницы и структура витрины.",
-        href: "/nz-console/categories",
-        value: formatCount(activeCategoriesCount),
-        label: "активные",
-      },
-      {
-        title: "Клиенты",
-        description:
-          "Зарегистрированные пользователи, заявки, обращения, адреса и история покупок.",
-        href: "/nz-console/users",
-        value: formatCount(customersCount),
-        label: "клиентов",
-      },
-      {
-        title: "Редактор сайта",
-        description:
-          "Витрина сайта: логотипы, hero, блоки главной, каталог и страница товара.",
-        href: "/nz-console/site-editor",
-        value: formatCount(popularProductsCount + newProductsCount),
-        label: "витрина",
-      },
-      {
-        title: "Настройки",
-        description: "Интеграции, роли, доставка, уведомления и безопасность.",
-        href: "/nz-console/settings",
-        value: "⚙",
-        label: "система",
-      },
     ],
     recentActions,
   };

@@ -62,9 +62,7 @@ export default async function AdminPositionDetailPage({
       where: { sku: decodedSku },
       include: {
         product: {
-          include: {
-            category: true,
-          },
+          select: { name: true, brand: true, slug: true, image: true },
         },
       },
     }),
@@ -75,8 +73,6 @@ export default async function AdminPositionDetailPage({
         slug: true,
         name: true,
         brand: true,
-        image: true,
-        images: true,
       },
       orderBy: [{ brand: "asc" }, { name: "asc" }],
     }),
@@ -198,15 +194,7 @@ export default async function AdminPositionDetailPage({
                 ? variant.relatedProductIds
                 : [],
             }}
-            relatedProductOptions={relatedProductOptions
-              .filter((product) => product.id !== variant.productId)
-              .map((product) => ({
-                id: product.id,
-                slug: product.slug,
-                name: product.name,
-                brand: product.brand,
-                image: product.image || product.images?.[0] || "",
-              }))}
+            relatedProductOptions={relatedProductOptions.filter(product => product.id !== variant.productId)}
           />
         </section>
       </div>

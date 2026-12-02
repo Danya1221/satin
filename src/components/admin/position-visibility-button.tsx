@@ -8,21 +8,7 @@ type VariantStatus = "active" | "draft" | "hidden" | "out_of_stock";
 type VariantPayload = {
   id: string;
   productId: string;
-  sku: string;
-  slug: string;
-  title: string;
-  memory: string;
-  color: string;
-  colorHex: string;
-  sim: string;
-  images: string[];
-  price: number;
-  oldPrice: number | null;
-  stock: number;
-  status: VariantStatus | string;
-  seoTitle?: string;
-  seoDescription?: string;
-  seoKeywords?: string;
+  status: string;
 };
 
 type Props = {
@@ -54,23 +40,7 @@ export function PositionVisibilityButton({ variant }: Props) {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          sku: variant.sku,
-          slug: variant.slug,
-          title: variant.title,
-          memory: variant.memory,
-          color: variant.color,
-          colorHex: variant.colorHex,
-          sim: variant.sim,
-          images: variant.images,
-          price: variant.price,
-          oldPrice: variant.oldPrice,
-          stock: variant.stock,
-          status: nextStatus,
-          seoTitle: variant.seoTitle ?? "",
-          seoDescription: variant.seoDescription ?? "",
-          seoKeywords: variant.seoKeywords ?? "",
-        }),
+        body: JSON.stringify({ status: nextStatus }),
       });
 
       const payload = await response.json();

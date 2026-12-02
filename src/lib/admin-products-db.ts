@@ -368,7 +368,7 @@ export async function getAdminCategories(): Promise<AdminCategoryOption[]> {
 
 // Lightweight admin index: no full galleries, descriptions or repeated image blobs.
 export async function getAdminProductIndex(): Promise<AdminProductListItem[]> {
-  const [products, totals, visibleTotals] = await Promise.all([
+  const [products, totals, visibleTotals, priceRows] = await Promise.all([
     prisma.product.findMany({
       select: {
         id: true, slug: true, name: true, brand: true, categorySlug: true,
@@ -382,13 +382,13 @@ export async function getAdminProductIndex(): Promise<AdminProductListItem[]> {
     }),
     prisma.productVariant.groupBy({
       by: ["productId"], where: { status: { in: ["active", "out_of_stock"] } },
-      _count: { _all: true }, _sum: { stock: true },
+      _sum: { stock: true },
+    }),
+    prisma.productVariant.groupBy({
+      by: ["productId"], where: { price: { gt: 0 }, status: { in: ["active", "out_of_stock"] } },
+      _min: { price: true },
     }),
   ]);
-  const priceRows = await prisma.productVariant.groupBy({
-    by: ["productId"], where: { price: { gt: 0 }, status: { in: ["active", "out_of_stock"] } },
-    _min: { price: true },
-  });
   const allCounts = new Map(totals.map(row => [row.productId, row._count._all]));
   const available = new Map(visibleTotals.map(row => [row.productId, row]));
   const prices = new Map(priceRows.map(row => [row.productId, row._min.price]));
@@ -429,6 +429,10 @@ export async function getAdminProductBySlug(slug: string): Promise<AdminProductD
         category: true,
         variants: {
           orderBy: [{ price: "asc" }, { createdAt: "asc" }],
+          select: {
+            id: true, sku: true, slug: true, title: true, memory: true, color: true,
+            colorHex: true, sim: true, price: true, oldPrice: true, stock: true, status: true,
+          },
         },
       },
     });

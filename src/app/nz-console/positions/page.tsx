@@ -1,23 +1,16 @@
 import { BackLink } from "@/components/back-link";
 import type { ReactNode } from "react";
-import Image from "@/components/store-image";
 import Link from "next/link";
+import Form from "next/form";
 
 import { PositionCopyButton } from "@/components/admin/position-copy-button";
 import { PositionVisibilityButton } from "@/components/admin/position-visibility-button";
 import { PositionsImportForm } from "@/components/admin/positions-import-form";
-import { prisma } from "@/lib/db";
+import { getAdminPositionPage, type AdminPositionFilters } from "@/lib/admin-positions-db";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = {
-  tab?: string;
-  q?: string;
-  productId?: string;
-  brand?: string;
-  stock?: string;
-  status?: string;
-};
+type SearchParams = Record<string, string | string[] | undefined>;
 
 function formatPrice(value: number | null | undefined) {
   if (value === null || value === undefined) {
@@ -63,7 +56,7 @@ function getStatusClass(status: string, stock: number) {
   return "border-green-500/30 bg-green-500/10 text-green-300";
 }
 
-function buildHref(params: SearchParams, patch: SearchParams) {
+function buildHref(params: AdminPositionFilters, patch: AdminPositionFilters) {
   const merged = new URLSearchParams();
   const next = { ...params, ...patch };
 
@@ -78,134 +71,30 @@ function buildHref(params: SearchParams, patch: SearchParams) {
   return query ? `/nz-console/positions?${query}` : "/nz-console/positions";
 }
 
-function matchesTab(variant: { status: string; stock: number }, tab: string) {
-  if (tab === "active") {
-    return variant.status === "active" && variant.stock > 0;
-  }
-
-  if (tab === "out") {
-    return variant.stock <= 0 || variant.status === "out_of_stock";
-  }
-
-  if (tab === "draft") {
-    return variant.status === "draft";
-  }
-
-  if (tab === "hidden") {
-    return variant.status === "hidden";
-  }
-
-  return true;
-}
-
-export default async function AdminPositionsPage({
-  searchParams,
-}: {
-  searchParams: Promise<SearchParams>;
-}) {
+export default async function AdminPositionsPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
   const params = await searchParams;
-  const activeTab = params.tab ?? "all";
-  const q = (params.q ?? "").trim().toLowerCase();
-  const selectedProductId = params.productId ?? "";
-  const selectedBrand = params.brand ?? "";
-  const selectedStock = params.stock ?? "";
-  const selectedStatus = params.status ?? "";
-
-  const [variants, products] = await Promise.all([
-    prisma.productVariant.findMany({
-      include: {
-        product: {
-          select: {
-            id: true,
-            slug: true,
-            name: true,
-            brand: true,
-            image: true,
-            sortOrder: true,
-          },
-        },
-      },
-      orderBy: [
-        { product: { sortOrder: "asc" } },
-        { product: { brand: "asc" } },
-        { createdAt: "desc" },
-      ],
-    }),
-    prisma.product.findMany({
-      select: { id: true, name: true, brand: true, sortOrder: true },
-      orderBy: [{ sortOrder: "asc" }, { brand: "asc" }, { name: "asc" }],
-    }),
-  ]);
-
-  const activeCount = variants.filter((variant) => variant.status === "active" && variant.stock > 0).length;
-  const outOfStockCount = variants.filter((variant) => variant.stock <= 0 || variant.status === "out_of_stock").length;
-  const draftCount = variants.filter((variant) => variant.status === "draft").length;
-  const hiddenCount = variants.filter((variant) => variant.status === "hidden").length;
-
-  const filteredVariants = variants.filter((variant) => {
-    if (!matchesTab(variant, activeTab)) {
-      return false;
-    }
-
-    if (selectedProductId && variant.productId !== selectedProductId) {
-      return false;
-    }
-
-    if (selectedBrand && variant.product.brand !== selectedBrand) {
-      return false;
-    }
-
-    if (selectedStatus && variant.status !== selectedStatus) {
-      return false;
-    }
-
-    if (selectedStock === "in" && variant.stock <= 0) {
-      return false;
-    }
-
-    if (selectedStock === "out" && variant.stock > 0) {
-      return false;
-    }
-
-    if (q) {
-      const haystack = [
-        variant.sku,
-        variant.title,
-        variant.slug,
-        variant.color,
-        variant.memory,
-        variant.sim,
-        variant.product.name,
-        variant.product.brand,
-      ]
-        .join(" ")
-        .toLowerCase();
-
-      return haystack.includes(q);
-    }
-
-    return true;
-  });
-
-  const currentParams: SearchParams = {
-    tab: activeTab === "all" ? undefined : activeTab,
-    q: params.q,
-    productId: selectedProductId,
-    brand: selectedBrand,
-    stock: selectedStock,
-    status: selectedStatus,
+  const read = (key: string) => {
+    const value = params[key];
+    return Array.isArray(value) ? value[0] ?? "" : value ?? "";
   };
-
-  const brandOptions = Array.from(new Set(products.map((product) => product.brand).filter(Boolean))).sort((a, b) =>
-    a.localeCompare(b, "ru"),
-  );
-
+  const rawTab = read("tab");
+  const activeTab = ["active", "out", "draft", "hidden"].includes(rawTab) ? rawTab : "all";
+  const currentParams = {
+    tab: activeTab === "all" ? undefined : activeTab,
+    q: read("q"),
+    productId: read("productId"),
+    brand: read("brand"),
+    stock: read("stock"),
+    status: read("status"),
+  };
+  const { counts, positions, products, page, pageCount, offset } = await getAdminPositionPage({ ...currentParams, page: read("page") });
+  const brandOptions = [...new Set(products.map(product => product.brand).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ru"));
   const tabs = [
-    { label: "Все", value: "all", count: variants.length },
-    { label: "В продаже", value: "active", count: activeCount },
-    { label: "Нет в наличии", value: "out", count: outOfStockCount },
-    { label: "Черновики", value: "draft", count: draftCount },
-    { label: "Скрытые", value: "hidden", count: hiddenCount },
+    { label: "Все", value: "all", count: counts.all },
+    { label: "В продаже", value: "active", count: counts.active },
+    { label: "Нет в наличии", value: "out", count: counts.out },
+    { label: "Черновики", value: "draft", count: counts.draft },
+    { label: "Скрытые", value: "hidden", count: counts.hidden },
   ];
 
   return (
@@ -267,6 +156,7 @@ export default async function AdminPositionsPage({
                 <Link
                   key={tab.value}
                   href={buildHref(currentParams, { tab: tab.value === "all" ? undefined : tab.value })}
+                  prefetch={false}
                   className={`relative px-4 py-4 text-sm font-medium transition-colors ${
                     active ? "text-white" : "text-white/45 hover:text-white"
                   }`}
@@ -285,17 +175,17 @@ export default async function AdminPositionsPage({
         </section>
 
         <section className="mt-6 rounded-[28px] border border-white/10 bg-white/[0.035] p-5">
-          <form className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <Form action="/nz-console/positions" prefetch={false} key={buildHref(currentParams, {})} className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
             <input type="hidden" name="tab" value={activeTab === "all" ? "" : activeTab} />
             <div className="grid flex-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_220px_180px_160px_160px]">
               <input
                 name="q"
-                defaultValue={params.q ?? ""}
+                defaultValue={currentParams.q}
                 placeholder="Поиск по названию / модели / SKU"
                 className="h-12 flex-1 rounded-xl border border-white/10 bg-black/20 px-5 text-sm text-white outline-none placeholder:text-white/35 focus:border-blue-500/50"
               />
 
-              <select name="productId" defaultValue={selectedProductId} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
+              <select name="productId" defaultValue={currentParams.productId} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
                 <option value="">Все модели</option>
                 {products.map((product) => (
                   <option key={product.id} value={product.id}>
@@ -304,7 +194,7 @@ export default async function AdminPositionsPage({
                 ))}
               </select>
 
-              <select name="brand" defaultValue={selectedBrand} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
+              <select name="brand" defaultValue={currentParams.brand} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
                 <option value="">Все бренды</option>
                 {brandOptions.map((brand) => (
                   <option key={brand} value={brand}>
@@ -313,13 +203,13 @@ export default async function AdminPositionsPage({
                 ))}
               </select>
 
-              <select name="stock" defaultValue={selectedStock} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
+              <select name="stock" defaultValue={currentParams.stock} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
                 <option value="">Любое наличие</option>
                 <option value="in">В наличии</option>
                 <option value="out">Нет в наличии</option>
               </select>
 
-              <select name="status" defaultValue={selectedStatus} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
+              <select name="status" defaultValue={currentParams.status} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
                 <option value="">Любой статус</option>
                 <option value="active">Активна</option>
                 <option value="draft">Черновик</option>
@@ -336,7 +226,7 @@ export default async function AdminPositionsPage({
                 Применить
               </button>
             </div>
-          </form>
+          </Form>
         </section>
 
         <section className="mt-6 overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.035]">
@@ -353,32 +243,21 @@ export default async function AdminPositionsPage({
           </div>
 
           <div className="divide-y divide-slate-200/90 dark:divide-white/10">
-            {filteredVariants.length > 0 ? (
-              filteredVariants.map((variant) => {
-                const image = variant.images?.[0] ?? variant.product.image;
-
-                return (
+            {positions.length > 0 ? (
+              positions.map(variant => (
                   <div
                     key={variant.id}
                     className="grid gap-4 border-b border-slate-200/90 bg-white p-4 transition-colors last:border-b-0 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.015] dark:hover:bg-blue-500/[0.04] xl:grid-cols-[minmax(360px,1.8fr)_0.6fr_0.65fr_0.65fr_0.75fr_0.75fr_0.8fr_0.9fr_160px] xl:items-center"
                   >
                     <div className="flex min-w-0 items-center gap-3">
-                      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-white/[0.045] text-[10px] text-white/25">
-                        {image ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <Image width={96} height={96} quality={75} src={image} alt={variant.title} className="h-full w-full object-contain" />
-                        ) : (
-                          "Фото"
-                        )}
-                      </div>
                       <div>
                         <div className="line-clamp-2 font-semibold leading-snug">{variant.title}</div>
                         <div className="mt-1 max-w-[340px] truncate text-xs text-white/35" title={variant.sku}>SKU {variant.sku}</div>
-                        <div className="mt-1 text-xs text-white/30">Фото: {variant.images?.length ?? 0}</div>
+                        <div className="mt-1 text-xs text-white/30">Фото: {variant.imageCount}</div>
                       </div>
                     </div>
 
-                    <AdminCell label="Бренд">{variant.product.brand || "—"}</AdminCell>
+                    <AdminCell label="Бренд">{variant.brand || "—"}</AdminCell>
                     <AdminCell label="Цвет">{variant.color || "—"}</AdminCell>
                     <AdminCell label="Память">{variant.memory || "—"}</AdminCell>
                     <AdminCell label="SIM">{variant.sim || "—"}</AdminCell>
@@ -401,36 +280,16 @@ export default async function AdminPositionsPage({
                     <div className="flex flex-wrap gap-2 xl:justify-end">
                       <Link
                         href={`/nz-console/positions/${encodeURIComponent(variant.sku)}`}
+                        prefetch={false}
                         className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm transition-colors hover:border-blue-500/40 hover:bg-blue-500/10"
                       >
                         Изменить
                       </Link>
                       <PositionCopyButton productId={variant.productId} variantId={variant.id} />
-                      <PositionVisibilityButton
-                        variant={{
-                          id: variant.id,
-                          productId: variant.productId,
-                          sku: variant.sku,
-                          slug: variant.slug,
-                          title: variant.title,
-                          memory: variant.memory,
-                          color: variant.color,
-                          colorHex: variant.colorHex,
-                          sim: variant.sim,
-                          images: variant.images,
-                          price: variant.price,
-                          oldPrice: variant.oldPrice,
-                          stock: variant.stock,
-                          status: variant.status,
-                          seoTitle: variant.seoTitle,
-                          seoDescription: variant.seoDescription,
-                          seoKeywords: variant.seoKeywords,
-                        }}
-                      />
+                      <PositionVisibilityButton variant={{ id: variant.id, productId: variant.productId, status: variant.status }} />
                     </div>
                   </div>
-                );
-              })
+              ))
             ) : (
               <div className="p-8 text-center text-sm text-white/45">
                 По выбранным фильтрам SKU-позиций нет. Создайте позицию вручную или загрузите XLSX.
@@ -438,6 +297,17 @@ export default async function AdminPositionsPage({
             )}
           </div>
         </section>
+
+        {pageCount > 1 && (
+          <nav aria-label="Страницы позиций" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+            <span>Показано {offset + 1}–{offset + positions.length} из {counts.filtered}</span>
+            <div className="flex items-center gap-3">
+              {page > 1 && <Link prefetch={false} className="admin-mini-button" href={buildHref(currentParams, { page: page === 2 ? undefined : String(page - 1) })}>Назад</Link>}
+              <span>Страница {page} из {pageCount}</span>
+              {page < pageCount && <Link prefetch={false} className="admin-mini-button" href={buildHref(currentParams, { page: String(page + 1) })}>Далее</Link>}
+            </div>
+          </nav>
+        )}
 
         <section id="positions-import" className="my-8 scroll-mt-6">
           <PositionsImportForm />

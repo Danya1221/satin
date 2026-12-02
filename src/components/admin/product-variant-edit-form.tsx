@@ -34,7 +34,6 @@ type RelatedProductOption = {
   slug: string;
   name: string;
   brand: string;
-  image: string;
 };
 
 type Props = {
@@ -339,11 +338,6 @@ export function ProductVariantEditForm({ productId, variant, relatedProductOptio
                   key={product.id}
                   className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.03]"
                 >
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white dark:bg-white/[0.05]">
-                    {product.image ? (
-                      <img src={product.image} alt="" className="h-full w-full object-contain p-1" />
-                    ) : null}
-                  </div>
 
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">{product.name}</div>
@@ -396,11 +390,6 @@ export function ProductVariantEditForm({ productId, variant, relatedProductOptio
                     : "border-slate-200 bg-slate-50 hover:border-blue-500/35 hover:bg-blue-500/[0.05] dark:border-white/10 dark:bg-white/[0.02]"
                 }`}
               >
-                <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white dark:bg-white/[0.05]">
-                  {product.image ? (
-                    <img src={product.image} alt="" className="h-full w-full object-contain p-1" />
-                  ) : null}
-                </div>
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-slate-950 dark:text-white">{product.name}</div>
                   <div className="mt-1 text-xs text-slate-500 dark:text-white/45">{product.brand}</div>

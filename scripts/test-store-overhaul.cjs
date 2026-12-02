@@ -491,3 +491,29 @@ test('Adaptive system preserves wide desktop and covers phone, tablet and compac
  const layout=fs.readFileSync(path.join(root,'src/app/layout.tsx'),'utf8');
  assert(layout.indexOf('responsive-studio.css')>layout.indexOf('collection-studio.css'));
 });
+
+test('Admin SKU listing applies literal search in the database and fetches only the requested page', async () => {
+ const { getAdminPositionPage } = require('../src/lib/admin-positions-db.ts');
+ const previousQuery = prisma.$queryRaw;
+ const statements = [];
+ prisma.$queryRaw = async statement => {
+  statements.push(statement);
+  return statements.length === 1
+   ? [{ all: 940, active: 80, out: 860, draft: 12, hidden: 16, filtered: 64 }]
+   : [{ id: 'position', sku: 'SKU-001', imageCount: 2 }];
+ };
+ try {
+  const page = await getAdminPositionPage({ tab: 'active', q: '  50%_OFF  ', productId: 'product', page: '99' });
+  assert.equal(page.page, 3);
+  assert.equal(page.pageCount, 3);
+  assert.equal(page.counts.all, 940);
+  assert.deepEqual(statements[0].values, ['product', '50%_off']);
+  assert.match(statements[0].text, /COUNT\(\*\) FILTER/);
+  assert.match(statements[1].text, /STRPOS/);
+  assert.match(statements[1].text, /CARDINALITY\(v\."images"\) AS "imageCount"/);
+  assert.deepEqual(statements[1].values, ['product', '50%_off', 30, 60]);
+  assert.equal(page.positions[0].imageCount, 2);
+ } finally {
+  prisma.$queryRaw = previousQuery;
+ }
+});
