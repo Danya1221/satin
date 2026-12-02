@@ -3,6 +3,7 @@ import { decodeRouteSegment } from "@/lib/route-paths";
 
 import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/product-pricing";
+import { collectionProducts } from "@/lib/collection-products";
 import { getPublicCategoriesFromDb, type PublicCategory } from "@/lib/public-categories-db";
 import { publicImageUrl, publicImageUrls } from "@/lib/public-image-urls";
 
@@ -67,7 +68,7 @@ export type PublicCatalogData = {
 type ProductWithVariants = Awaited<ReturnType<typeof getDbProductsForPublicCatalog>>[number];
 
 
-function toPublicProductImageUrls(product: ProductWithVariants, images: string[]) {
+function toPublicProductImageUrls(product: Pick<ProductWithVariants, "slug">, images: string[]) {
   return publicImageUrls("product", product.slug, "images", images);
 }
 
@@ -125,7 +126,7 @@ function getVariantStatus(status: string, stock: number) {
   return "active";
 }
 
-function getProductImages(product: ProductWithVariants) {
+function getProductImages(product: Pick<ProductWithVariants, "images" | "image"> & { variants: Pick<ProductWithVariants["variants"][number], "images">[] }) {
   const productImages = Array.isArray(product.images)
     ? product.images.map(String).filter(Boolean)
     : [];
@@ -144,7 +145,7 @@ function getProductImages(product: ProductWithVariants) {
     .filter(Boolean);
 }
 
-function getProductColors(product: ProductWithVariants) {
+function getProductColors(product: Pick<ProductWithVariants, "colors"> & { variants: Pick<ProductWithVariants["variants"][number], "color" | "colorHex">[] }) {
   // Model colors may contain labels ("Cosmic Blue"), not CSS colors.
   // The storefront palette must only contain valid, unique swatches.
   const normalizeHex = (value: string) => {
@@ -170,7 +171,7 @@ function getProductColors(product: ProductWithVariants) {
   return Array.from(new Set(colors));
 }
 
-function getPriceRange(variants: ProductWithVariants["variants"]) {
+function getPriceRange(variants: Pick<ProductWithVariants["variants"][number], "price">[]) {
   const prices = variants
     .map((variant) => Number(variant.price))
     .filter((price) => Number.isFinite(price) && price > 0);
@@ -279,6 +280,61 @@ export async function getPublicCatalogData(): Promise<PublicCatalogData> {
     positions,
     categories,
   };
+}
+
+export async function getPublicCollectionProducts(selection: { slugs?: string[]; arrivalsOnly?: boolean }) {
+  if (selection.slugs?.length === 0) return [];
+
+  const products = await prisma.product.findMany({
+    where: {
+      status: "active",
+      slug: { not: "catalog", in: selection.slugs },
+      isNew: selection.arrivalsOnly ? true : undefined,
+    },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+    select: {
+      slug: true,
+      name: true,
+      brand: true,
+      categorySlug: true,
+      category: { select: { name: true } },
+      shortDescription: true,
+      description: true,
+      promoImage: true,
+      image: true,
+      images: true,
+      colors: true,
+      isNew: true,
+      isPopular: true,
+      variants: {
+        where: { status: { in: ["active", "out_of_stock"] } },
+        orderBy: [{ price: "asc" }, { createdAt: "asc" }],
+        select: { sku: true, price: true, color: true, colorHex: true, images: true },
+      },
+    },
+  });
+
+  const cards = products.map(product => ({
+    slug: product.slug,
+    name: product.name,
+    brand: product.brand,
+    category: product.categorySlug,
+    categoryName: product.category?.name ?? product.categorySlug,
+    shortDescription: product.shortDescription || product.description,
+    promoImage: publicImageUrl("product", product.slug, "promoImage", product.promoImage ?? ""),
+    price: getPriceRange(product.variants),
+    images: toPublicProductImageUrls(product, getProductImages(product)),
+    colors: getProductColors(product),
+    isNew: product.isNew,
+    isPopular: product.isPopular,
+  }));
+  const photos = products.flatMap(product => product.variants.map(variant => ({
+    modelSlug: product.slug,
+    colorHex: variant.colorHex,
+    images: publicImageUrls("variant", variant.sku, "images", variant.images),
+  })));
+
+  return collectionProducts(cards, photos);
 }
 
 export function catalogViewData(catalog: PublicCatalogData) {

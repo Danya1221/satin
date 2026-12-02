@@ -882,7 +882,7 @@ export function ProductDetailView({
     <button type="button" aria-label="Скопировать ссылку" title="Поделиться" onClick={()=>void copyConfigurationLink()}><ShareIcon/></button>
    </div>
   </div>
-  <h1 className="studio-product-title">{product.name}{selectionSummary && <span className="studio-product-variant-title">{selectionSummary}</span>}</h1>
+  <h1 className="studio-product-title">{product.name}{selectionSummary && <span key={selectionSummary} className="studio-product-variant-title">{selectionSummary}</span>}</h1>
   {!selectionSummary && product.shortDescription && <p className="studio-product-subtitle">{product.shortDescription}</p>}
   {visibleCommunity && <div className="studio-product-review-line"><button type="button" onClick={scrollToCommunity}>{(community?.summary.reviewsCount ?? 0)>0 ? `★ ${community?.summary.rating.toFixed(1)} · ${community?.summary.reviewsCount} отзывов` : "Отзывы"}</button><span>·</span><button type="button" onClick={()=>setShowQuestionForm(v=>!v)}>{community?.summary.questionsCount ?? 0} вопросов</button></div>}
   {communityMessage && <p className="studio-product-notice" role="status">{communityMessage}</p>}

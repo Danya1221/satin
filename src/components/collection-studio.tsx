@@ -39,7 +39,7 @@ export function FeaturedArrival({product,favorite,onToggleFavorite}:{product:Col
         <div className="studio-new-feature-price">{product.price||"Цена по запросу"}</div>
         <span className="studio-new-feature-action">Смотреть модель <StoreIcon name="arrow"/></span>
       </div>
-      <ProductCardPhoto images={productImageCandidates({image:product.promoImage||product.image,images:productImageCandidates(product)})} imageTones={product.imageTones} name={product.name}/>
+      <ProductCardPhoto images={productImageCandidates({image:product.promoImage||product.image,images:productImageCandidates(product)})} imageTones={product.imageTones} name={product.name} priority/>
     </Link>
     <button className="studio-catalog-favorite" type="button" aria-label={favorite?`Убрать ${product.name} из избранного`:`Добавить ${product.name} в избранное`} aria-pressed={favorite} onClick={onToggleFavorite}><StoreIcon name="heart"/></button>
   </article>;

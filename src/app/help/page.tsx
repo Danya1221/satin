@@ -328,7 +328,7 @@ export default function HelpPage() {
                 <span className="studio-help-mobile-only">{activeTopic.icon}</span><StoreIcon className="studio-help-desktop-only" name={getTopicIcon(activeTopic.id)}/>
               </span>
               <div className="min-w-0 flex-1">
-                <h2 className="truncate text-lg font-bold tracking-[-0.035em] sm:text-xl lg:text-2xl">
+                <h2 key={activeTopic.id} className="studio-help-topic-title truncate text-lg font-bold tracking-[-0.035em] sm:text-xl lg:text-2xl">
                   {activeTopic.title}
                 </h2>
                 <p className="mt-0.5 truncate text-[10px] text-muted sm:text-xs">

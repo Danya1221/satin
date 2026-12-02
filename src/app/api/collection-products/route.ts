@@ -1,14 +1,17 @@
-import { NextResponse } from "next/server";
-import { getPublicCatalogData } from "@/lib/public-catalog-db";
-import { collectionProducts } from "@/lib/collection-products";
+import { NextRequest, NextResponse } from "next/server";
+import { getPublicCollectionProducts } from "@/lib/public-catalog-db";
 
 export const dynamic = "force-dynamic";
-export async function GET() {
+
+export async function GET(request: NextRequest) {
+  const slugs = [...new Set(request.nextUrl.searchParams.getAll("slug").filter(Boolean))].slice(0, 40);
   try {
-    const catalog=await getPublicCatalogData();
-    const products=collectionProducts(catalog.productCards,catalog.positions).map(({slug,name,brand,price,colors,image,images,imageTones,isNew,isPopular})=>({slug,name,brand,price,colors,image,images,imageTones,isNew,isPopular}));
-    return NextResponse.json({products},{headers:{"Cache-Control":"no-store"}});
+    const cards = await getPublicCollectionProducts({ slugs });
+    const products = cards.map(({ slug, name, brand, price, colors, images, imageTones, isNew, isPopular }) =>
+      ({ slug, name, brand, price, colors, images, imageTones, isNew, isPopular })
+    );
+    return NextResponse.json({ products }, { headers: { "Cache-Control": "no-store" } });
   } catch {
-    return NextResponse.json({error:"Не удалось загрузить каталог."},{status:503});
+    return NextResponse.json({ error: "Не удалось загрузить сохранённые товары." }, { status: 503 });
   }
 }

@@ -1,0 +1,81 @@
+@media (prefers-reduced-motion: no-preference) {
+  .storefront {
+    --store-motion-ease: cubic-bezier(.2, .7, .3, 1);
+    --store-motion-select: 160ms var(--store-motion-ease);
+  }
+
+  .storefront :is(
+    .studio-intro,
+    .studio-catalog-desktop-header,
+    .studio-collection-header,
+    .studio-collection-empty,
+    .studio-new-feature,
+    .studio-cart-heading,
+    .studio-help-heading,
+    .faq-studio-intro,
+    .store-document > h1
+  ) {
+    animation: store-appear 200ms var(--store-motion-ease) both;
+  }
+
+  .storefront :is(
+    .studio-product-variant-title,
+    .studio-product-stage .studio-product-main-photo,
+    .studio-product-details > [role="tabpanel"]:not([hidden]),
+    .studio-product-community:not([hidden]),
+    .studio-help-topic-title,
+    .faq-studio-category,
+    .faq-studio-questions details[open] .faq-studio-answer
+  ) {
+    animation: store-appear 180ms var(--store-motion-ease) both;
+  }
+
+  .storefront :is(
+    .studio-color-option,
+    .studio-choice-options button,
+    .studio-photo-thumb,
+    .studio-product-tabs button,
+    .studio-catalog-filter-toggle,
+    .studio-filter-options button,
+    .studio-help-topic,
+    .studio-cart-method,
+    .faq-studio-topics button,
+    .studio-mobile-menu a,
+    .store-bottom-nav a,
+    .studio-rail-label
+  ) {
+    transition:
+      background-color var(--store-motion-select),
+      border-color var(--store-motion-select),
+      color var(--store-motion-select),
+      outline-color var(--store-motion-select),
+      opacity var(--store-motion-select);
+  }
+
+  .storefront :is(.studio-cart-method, .studio-primary-cta, .store-button, .studio-new-feature-action):not(:disabled) {
+    transition:
+      background-color var(--store-motion-select),
+      border-color var(--store-motion-select),
+      color var(--store-motion-select),
+      scale 100ms var(--store-motion-ease);
+  }
+
+  .storefront :is(.studio-cart-method, .studio-primary-cta, .store-button):not(:disabled):active {
+    scale: .98;
+  }
+
+  .storefront .studio-catalog-favorite[aria-pressed="true"] .store-icon,
+  .storefront .studio-color-option[aria-pressed="true"] .studio-choice-check,
+  .storefront .studio-config-actions [aria-pressed="true"] .store-icon {
+    animation: store-selection 180ms var(--store-motion-ease);
+  }
+
+  @keyframes store-appear {
+    from { opacity: .8; }
+    to { opacity: 1; }
+  }
+
+  @keyframes store-selection {
+    50% { scale: 1.14; }
+  }
+}

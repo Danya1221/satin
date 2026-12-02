@@ -14,6 +14,7 @@ import "./cart-studio.css";
 import "./help-studio.css";
 import "./collection-studio.css";
 import "./responsive-studio.css";
+import "./store-motion.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const site = await getSiteEditorSettings().catch(() => null);

@@ -10,9 +10,11 @@ function readSlugs(): string[] | null {
 
 export function useCollectionFavorites() {
   const [slugs,setSlugs]=useState<string[]>([]);
+  const [ready,setReady]=useState(false);
   useEffect(()=>{
     const sync=()=>{const saved=readSlugs();if(saved)setSlugs(saved)};
     sync();
+    setReady(true);
     window.addEventListener("netizen-favorites-updated",sync);
     window.addEventListener("storage",sync);
     return()=>{window.removeEventListener("netizen-favorites-updated",sync);window.removeEventListener("storage",sync)};
@@ -27,5 +29,5 @@ export function useCollectionFavorites() {
       window.dispatchEvent(new Event("netizen-favorites-updated"));
     } catch { /* The session remains usable when storage is disabled. */ }
   }
-  return {slugs,toggle};
+  return {slugs,toggle,ready};
 }

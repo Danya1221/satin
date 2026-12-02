@@ -1,5 +1,6 @@
 "use client";
-import { useEffect, useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import type { StoreProduct } from "@/components/store-product-card";
@@ -7,34 +8,74 @@ import { StudioCatalogCard } from "@/components/catalog-studio";
 import { CollectionHeader, CollectionEmpty } from "@/components/collection-studio";
 import { useCollectionFavorites } from "@/components/use-collection-favorites";
 
+async function loadFavorites(slugs: string[], signal: AbortSignal) {
+  const requests = [];
+  for (let index = 0; index < slugs.length; index += 40) {
+    const params = new URLSearchParams(slugs.slice(index, index + 40).map(slug => ["slug", slug]));
+    requests.push(fetch(`/api/collection-products?${params}`, { cache: "no-store", signal }).then(async response => {
+      if (!response.ok) throw new Error();
+      const data: { products: StoreProduct[] } = await response.json();
+      return data.products;
+    }));
+  }
+  return (await Promise.all(requests)).flat();
+}
+
 export default function FavoritesPage() {
-  const [products,setProducts]=useState<StoreProduct[]>([]);
-  const [loading,setLoading]=useState(true);
-  const [error,setError]=useState(false);
-  const [attempt,setAttempt]=useState(0);
-  const {slugs,toggle}=useCollectionFavorites();
-  useEffect(()=>{
-    const controller=new AbortController();
-    setLoading(true);setError(false);
-    fetch("/api/collection-products",{cache:"no-store",signal:controller.signal})
-      .then(async r=>{if(!r.ok)throw new Error();return r.json()})
-      .then(data=>{if(!controller.signal.aborted)setProducts(Array.isArray(data.products)?data.products:[])})
-      .catch(()=>{if(!controller.signal.aborted)setError(true)})
-      .finally(()=>{if(!controller.signal.aborted)setLoading(false)});
-    return()=>controller.abort();
-  },[attempt]);
-  const favorites=products.filter(product=>slugs.includes(product.slug));
-  return <main className="storefront storefront-page store-catalog-studio store-collection-studio store-favorites-studio">
-    <div className="storefront-shell">
-      <SiteHeader/>
-      <section className="studio-collection-section">
-        <CollectionHeader title="Избранное" count={loading||error?undefined:favorites.length} subtitle="Сохраняйте понравившиеся модели и возвращайтесь к ним в любое время."/>
-        <div className="store-document store-section studio-collection-mobile-only"><span className="store-eyebrow">Ваш выбор</span><h1>Избранное</h1><p>Модели, к которым хочется вернуться. Сохранённые на этом устройстве товары доступны без входа.</p></div>
-        {loading?<div className="studio-collection-state" role="status">Загружаем товары…</div>:error?<div className="studio-collection-state" role="alert">Не удалось загрузить каталог. <button className="store-text-link" type="button" onClick={()=>setAttempt(value=>value+1)}>Повторить</button></div>:favorites.length?
-          <div className="store-catalog-grid studio-collection-grid mt-8">{favorites.map(product=><div className="studio-favorite-item" key={product.slug}><StudioCatalogCard product={product} favorite onToggleFavorite={()=>toggle(product.slug)}/><button type="button" className="studio-collection-mobile-only store-text-link mt-4" onClick={()=>toggle(product.slug)}>Убрать из избранного</button></div>)}</div>:
-          <CollectionEmpty kind="favorites"/>}
-      </section>
-      <SiteFooter/>
-    </div>
-  </main>;
+  const [loaded, setLoaded] = useState(new Map<string, StoreProduct | null>());
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const { slugs, toggle, ready } = useCollectionFavorites();
+  const pending = useMemo(() => slugs.filter(slug => !loaded.has(slug)), [slugs, loaded]);
+
+  useEffect(() => {
+    if (!pending.length) return;
+    const controller = new AbortController();
+    setError(false);
+    loadFavorites(pending, controller.signal)
+      .then(products => {
+        if (controller.signal.aborted) return;
+        setLoaded(previous => {
+          const next = new Map(previous);
+          for (const product of products) next.set(product.slug, product);
+          for (const slug of pending) if (!next.has(slug)) next.set(slug, null);
+          return next;
+        });
+      })
+      .catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, [pending, attempt]);
+
+  const loading = !ready || pending.length > 0;
+  const favorites = [...loaded.values()].filter((product): product is StoreProduct =>
+    product !== null && slugs.includes(product.slug)
+  );
+
+  return (
+    <main className="storefront storefront-page store-catalog-studio store-collection-studio store-favorites-studio">
+      <div className="storefront-shell">
+        <SiteHeader />
+        <section className="studio-collection-section">
+          <CollectionHeader title="Избранное" count={loading ? undefined : favorites.length} subtitle="Сохраняйте понравившиеся модели и возвращайтесь к ним в любое время." />
+          {favorites.length > 0 && (
+            <div className="store-catalog-grid studio-collection-grid mt-8">
+              {favorites.map(product => (
+                <div className="studio-favorite-item" key={product.slug}>
+                  <StudioCatalogCard product={product} favorite onToggleFavorite={() => toggle(product.slug)} />
+                </div>
+              ))}
+            </div>
+          )}
+          {loading && error ? (
+            <div className="studio-collection-state" role="alert">
+              Не удалось загрузить сохранённые товары. <button className="store-text-link" type="button" onClick={() => setAttempt(value => value + 1)}>Повторить</button>
+            </div>
+          ) : loading ? (
+            <div className="studio-collection-state" role="status">Загружаем товары…</div>
+          ) : favorites.length === 0 ? <CollectionEmpty kind="favorites" /> : null}
+        </section>
+        <SiteFooter />
+      </div>
+    </main>
+  );
 }
