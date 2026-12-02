@@ -79,3 +79,29 @@
     50% { scale: 1.14; }
   }
 }
+
+.storefront a:has(> .store-menu-link-pending) {
+  position: relative;
+  color: var(--accent-link);
+}
+
+.store-menu-link-pending {
+  position: absolute;
+  inset-inline: 8px;
+  inset-block-end: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform-origin: left center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .store-menu-link-pending {
+    animation: store-menu-progress 350ms ease-out both;
+  }
+}
+
+@keyframes store-menu-progress {
+  from { transform: scaleX(.15); }
+  to { transform: scaleX(.85); }
+}

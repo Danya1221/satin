@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { cache } from "react";
 
 import { CatalogView } from "@/components/catalog-view";
 import { catalogViewData, getPublicCatalogData } from "@/lib/public-catalog-db";
@@ -8,6 +9,8 @@ import {
 } from "@/lib/public-categories-db";
 
 export const dynamic = "force-dynamic";
+
+const getCategory = cache(getPublicCategoryBySlug);
 
 export async function generateStaticParams() {
   try {
@@ -25,7 +28,7 @@ export async function generateMetadata({
   params: Promise<{ category: string }>;
 }) {
   const { category } = await params;
-  const activeCategory = await getPublicCategoryBySlug(category);
+  const activeCategory = await getCategory(category);
 
   if (!activeCategory) {
     return {
@@ -50,7 +53,7 @@ export default async function CatalogCategoryPage({
   const initialBrand = typeof query.brand === "string" ? query.brand : query.brand?.[0];
 
   const [activeCategory, catalog] = await Promise.all([
-    getPublicCategoryBySlug(category),
+    getCategory(category),
     getPublicCatalogData(),
   ]);
 

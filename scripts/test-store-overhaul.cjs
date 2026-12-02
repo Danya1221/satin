@@ -47,7 +47,9 @@ Module._load = function(request,...args) {
 Module._resolveFilename = function(request,...args) { return resolve.call(this,request.startsWith('@/') ? path.join(root,'src',request.slice(2)) : request,...args); };
 for (const extension of ['.ts','.tsx']) Module._extensions[extension] = function(module,filename) { module._compile(ts.transpileModule(fs.readFileSync(filename,'utf8'),{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2020,esModuleInterop:true}}).outputText,filename); };
 const React = require('react');
-const { renderToStaticMarkup } = require('react-dom/server');
+const { renderToStaticMarkup: renderMarkup } = require('react-dom/server');
+const { AppRouterContext } = require('next/dist/shared/lib/app-router-context.shared-runtime');
+const renderToStaticMarkup = node => renderMarkup(React.createElement(AppRouterContext.Provider, { value: { prefetch() {} } }, node));
 const { NextRequest } = require('next/server');
 const { PATCH } = require('../src/app/api/admin/site-editor/route.ts');
 const { getPublicCategoryBySlug } = require('../src/lib/public-categories-db.ts');

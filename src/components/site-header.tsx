@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { AuthModal } from "@/components/auth-modal";
 import { useTheme } from "@/components/theme-provider";
 import { StoreIcon, type StoreIconName } from "@/components/store-icon";
+import { StoreMenuLink } from "@/components/store-menu-link";
 import { CategoryGlyph } from "@/components/category-glyph";
 import { useStoreNavigation, type HeaderCategory } from "@/components/store-navigation";
 import { useStoreSettings, storeContact, type PublicStoreSettings } from "@/components/store-settings";
@@ -23,7 +24,7 @@ const bottomNav: { key: "Home" | "Catalog" | "New" | "Favorites" | "Cart" | "Pro
   { key: "Profile", label: "Профиль", href: "/profile", icon: "user" },
 ];
 
-export function SiteHeader({ initialCategories, initialSettings, catalogSidebar }: { initialCategories?: HeaderCategory[]; initialSettings?: PublicStoreSettings; catalogSidebar?: ReactNode } = {}) {
+export function SiteHeader({ initialCategories, initialSettings, catalogSidebar, onCatalogNavigate }: { initialCategories?: HeaderCategory[]; initialSettings?: PublicStoreSettings; catalogSidebar?: ReactNode; onCatalogNavigate?: (href: string) => boolean } = {}) {
   const { dark, toggleTheme } = useTheme();
   const pathname = usePathname() || "/";
   const site = useStoreSettings(initialSettings);
@@ -165,16 +166,16 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar 
       <Link href="/" className="store-brand studio-sidebar-brand" aria-label={`${name} — главная`}>{brand}</Link>
       <button ref={compactToggle} type="button" className="studio-sidebar-toggle" aria-label={sidebarExpanded?"Свернуть меню":"Развернуть меню"} aria-expanded={sidebarExpanded} onClick={()=>setSidebarExpanded(value=>!value)}><StoreIcon name={sidebarExpanded?"back":"menu"}/><span>Свернуть меню</span></button>
       <nav aria-label="Основное меню" className="studio-sidebar-primary">
-        {sidebarLinks.map((item) => <Link key={item.href} href={item.href} title={item.label} aria-label={item.label} data-catalog={item.href === "/catalog"} aria-current={isActive(item.href) || (pathname === "/" && item.href === "/catalog") ? "page" : undefined}><StoreIcon name={item.icon} /><span>{item.label}</span>{item.href === "/catalog" && <StoreIcon className="studio-sidebar-arrow" name="arrow" />}</Link>)}
+        {sidebarLinks.map((item) => <StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={item.href} href={item.href} title={item.label} aria-label={item.label} data-catalog={item.href === "/catalog"} aria-current={isActive(item.href) || (pathname === "/" && item.href === "/catalog") ? "page" : undefined}><StoreIcon name={item.icon} /><span>{item.label}</span>{item.href === "/catalog" && <StoreIcon className="studio-sidebar-arrow" name="arrow" />}</StoreMenuLink>)}
       </nav>
       {catalogSidebar ?? <nav aria-label="Категории каталога" className="studio-sidebar-categories">
         <p>Категории</p>
         {categories.length ? categories.map(category => {
           const href = category.href || `/catalog/${category.slug || category.id}`;
-          return <Link key={category.id} href={href} title={category.name} aria-label={category.name} aria-current={isActive(href) ? "page" : undefined}><CategoryGlyph slug={category.slug || category.id} /><span>{category.name}</span></Link>;
+          return <StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={category.id} href={href} title={category.name} aria-label={category.name} aria-current={isActive(href) ? "page" : undefined}><CategoryGlyph slug={category.slug || category.id} /><span>{category.name}</span></StoreMenuLink>;
         }) : <Link href="/catalog"><StoreIcon name="grid" /><span>Все разделы</span></Link>}
       </nav>}
-      <Link className="studio-sidebar-support" href="/faq" aria-label="Помощь покупателям" title="Помощь покупателям" aria-current={isActive("/faq") ? "page" : undefined}><StoreIcon name="help" /><span>Помощь покупателям</span><StoreIcon name="arrow" /></Link>
+      <StoreMenuLink onCatalogNavigate={onCatalogNavigate} className="studio-sidebar-support" href="/faq" aria-label="Помощь покупателям" title="Помощь покупателям" aria-current={isActive("/faq") ? "page" : undefined}><StoreIcon name="help" /><span>Помощь покупателям</span><StoreIcon name="arrow" /></StoreMenuLink>
     </aside>
     {sidebarExpanded && <button className="studio-sidebar-scrim" type="button" aria-label="Закрыть боковое меню" onClick={()=>{setSidebarExpanded(false);compactToggle.current?.focus()}}/>}
     <header className="store-header">
@@ -193,13 +194,13 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar 
           <summary aria-label="Открыть меню"><StoreIcon name="menu"/></summary>
           <div className="studio-mobile-menu-panel">
             <nav aria-label="Разделы магазина">
-              {sidebarLinks.map(item=><Link key={item.href} href={item.href} aria-current={isActive(item.href)?"page":undefined} onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name={item.icon}/><span>{item.label}</span><StoreIcon name="arrow"/></Link>)}
+              {sidebarLinks.map(item=><StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={item.href} href={item.href} aria-current={isActive(item.href)?"page":undefined} onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name={item.icon}/><span>{item.label}</span><StoreIcon name="arrow"/></StoreMenuLink>)}
               <Link href="/delivery" onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name="truck"/><span>Доставка</span><StoreIcon name="arrow"/></Link>
-              <Link href="/faq" onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name="help"/><span>Помощь покупателям</span><StoreIcon name="arrow"/></Link>
+              <StoreMenuLink onCatalogNavigate={onCatalogNavigate} href="/faq" onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name="help"/><span>Помощь покупателям</span><StoreIcon name="arrow"/></StoreMenuLink>
               <Link href={accountHref} onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name="user"/><span>{authUser?.role==="admin"?"Админ-панель":"Личный кабинет"}</span><StoreIcon name="arrow"/></Link>
             </nav>
             <p>Категории</p>
-            <nav aria-label="Категории каталога">{categories.map(category=>{const href=category.href||`/catalog/${category.slug||category.id}`;return <Link key={category.id} href={href} onClick={()=>mobileMenu.current?.removeAttribute("open")} aria-current={isActive(href)?"page":undefined}><CategoryGlyph slug={category.slug||category.id}/><span>{category.name}</span><StoreIcon name="arrow"/></Link>})}</nav>
+            <nav aria-label="Категории каталога">{categories.map(category=>{const href=category.href||`/catalog/${category.slug||category.id}`;return <StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={category.id} href={href} onClick={()=>mobileMenu.current?.removeAttribute("open")} aria-current={isActive(href)?"page":undefined}><CategoryGlyph slug={category.slug||category.id}/><span>{category.name}</span><StoreIcon name="arrow"/></StoreMenuLink>})}</nav>
           </div>
         </details>
         <nav className="store-nav showroom-nav" aria-label="Разделы магазина">
@@ -257,7 +258,7 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar 
               {contactPhone ? <><a className="store-phone-number" href={phoneHref}>{contactPhone}</a>{phoneText && <p>{phoneText}</p>}<a className="store-button store-phone-call" href={phoneHref}><StoreIcon name="phone" />Позвонить</a></> : <><p>Номер телефона пока не опубликован. Напишите нам в поддержку.</p><Link className="store-button store-phone-call" href="/help" onClick={() => setPhoneOpen(false)}>Написать в поддержку</Link></>}
             </section>}
           </div>
-          <Link href="/favorites" className="store-header-action store-header-favorite" aria-label="Избранное"><StoreIcon name="heart" /><span>Избранное</span></Link>
+          <StoreMenuLink onCatalogNavigate={onCatalogNavigate} href="/favorites" className="store-header-action store-header-favorite" aria-label="Избранное"><StoreIcon name="heart" /><span>Избранное</span></StoreMenuLink>
           {authUser ? <Link href={accountHref} className="store-header-action" aria-label={authUser.role === "admin" ? "Админ-панель" : "Личный кабинет"}><StoreIcon name="user" /><span>Кабинет</span></Link> : <button type="button" className="store-header-action" onClick={() => { setAuthMode("login"); setAuthOpen(true); }} aria-label="Войти в аккаунт"><StoreIcon name="user" /><span>Войти</span></button>}
           <Link href="/cart" className="store-header-action store-header-cart" aria-label={`Корзина${cartCount ? `, товаров: ${cartCount}` : ""}`}><StoreIcon name="bag" /><span>Корзина</span>{cartCount > 0 && <span className="store-count">{cartCount > 99 ? "99+" : cartCount}</span>}</Link>
         </div>
@@ -267,10 +268,10 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar 
       {bottomNav.map(item => {
         const custom = item.key === "Favorites" || item.key === "Profile" ? undefined : site?.branding?.[`navIcon${item.key}`];
         const href = item.key === "Profile" ? accountHref : item.href;
-        return <Link key={item.key} href={href} aria-current={isActive(href) ? "page" : undefined}>
+        return <StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={item.key} href={href} aria-current={isActive(href) ? "page" : undefined}>
           {custom && /^(\/|https?:\/\/|data:image\/)/i.test(custom) ? <img className="store-bottom-custom-icon" src={custom} alt="" width={22} height={22} /> : <StoreIcon name={item.icon} />}
           <span>{item.label}</span>{item.key === "Cart" && cartCount > 0 && <span className="store-count">{cartCount > 99 ? "99+" : cartCount}</span>}
-        </Link>;
+        </StoreMenuLink>;
       })}
     </nav>
     {authOpen && <AuthModal initialMode={authMode} onClose={() => setAuthOpen(false)} onSuccess={user => setAuthUser(user)} />}

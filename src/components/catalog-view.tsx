@@ -17,6 +17,7 @@ import { useStoreSettings } from "@/components/store-settings";
 import { CatalogCategoryRail, catalogResultLabel, DesktopCatalogFilters, StudioCatalogCard, type DesktopFilterGroup } from "@/components/catalog-studio";
 import { StoreIcon } from "@/components/store-icon";
 import { groupCatalogModelMatches } from "@/lib/catalog-model-matches";
+import { categoryPath, decodeRouteSegment } from "@/lib/route-paths";
 import { productImageTones } from "@/lib/product-image-candidates";
 import type { CSSProperties } from "react";
 import { ArrowIcon } from "@/components/arrow-icon";
@@ -28,6 +29,7 @@ type CategoryItem = {
  description: string;
  image?: string;
  href: string;
+ seoTitle?: string;
 };
 
 type CatalogViewProps = {
@@ -180,12 +182,10 @@ function getOnlyDigits(value: string) {
 }
 
 function getProductPriceStats(
- modelSlug: string,
  fallbackPrice: string,
  positions: ProductPosition[]
 ) {
  const prices = positions
- .filter((position) => position.modelSlug === modelSlug)
  .map((position) => getPriceNumber(position.price))
  .filter((price) => price > 0);
 
@@ -518,6 +518,14 @@ export function CatalogView({
  categoryId ?? null
  );
 
+ const titleCategory = useRef(categoryId ?? null);
+ useEffect(() => {
+ if (titleCategory.current === selectedCategoryId) return;
+ titleCategory.current = selectedCategoryId;
+ const category = categories.find(item => item.id === selectedCategoryId);
+ document.title = category?.seoTitle || (category ? `${category.name} — каталог Quantumm` : "Каталог — Quantumm");
+ }, [categories, selectedCategoryId]);
+
  const activeCategoryIndex = categories.findIndex(
  (category) => category.id === selectedCategoryId
  );
@@ -612,7 +620,7 @@ export function CatalogView({
  setSearchQuery(filters.searchQuery);
  setSortMode(filters.sortMode);
  const pathParts = window.location.pathname.split("/").filter(Boolean);
- const urlCategory = pathParts[0] === "catalog" && pathParts[1] ? decodeURIComponent(pathParts[1]) : null;
+ const urlCategory = pathParts[0] === "catalog" && pathParts[1] ? decodeRouteSegment(pathParts[1]) : null;
 
  setSelectedCategoryId(urlCategory);
  setOnlyPopular(filters.onlyPopular);
@@ -676,13 +684,9 @@ export function CatalogView({
  }
 
  return catalogProductsData.map((product) => {
- const priceStats = getProductPriceStats(
- product.slug,
- product.price,
- catalogPositionsData
- );
- const productImages = getModelImages(product);
  const modelPositions = positionsByModel.get(product.slug) ?? [];
+ const priceStats = getProductPriceStats(product.price, modelPositions);
+ const productImages = getModelImages(product);
  const positionImages = getCleanImages(...modelPositions.map(position => position.images));
  const images = getCleanImages(productImages, positionImages);
 
@@ -1065,14 +1069,14 @@ export function CatalogView({
  return;
  }
 
- const nextPath = nextCategoryId ? `/catalog/${encodeURIComponent(nextCategoryId)}` : "/catalog";
+ const nextPath = nextCategoryId ? categoryPath(nextCategoryId) : "/catalog";
  const nextUrl = popular ? `${nextPath}?popular=1` : nextPath;
+ const currentUrl = window.location.pathname + window.location.search + window.location.hash;
 
- window.history.pushState({}, "", nextUrl);
+ if (nextUrl !== currentUrl) window.history.pushState(null, "", nextUrl);
  }
 
- function handleSelectCategory(nextCategoryId: string | null) {
- nextCategoryId = nextCategoryId === selectedCategoryId ? null : nextCategoryId;
+ function navigateCatalogCategory(nextCategoryId: string | null) {
  setSelectedCategoryId(nextCategoryId);
  setOnlyPopular(false);
  setSelectedBrand(null);
@@ -1082,14 +1086,21 @@ export function CatalogView({
  replaceCatalogUrl(nextCategoryId);
  }
 
+ function handleSelectCategory(nextCategoryId: string | null) {
+ navigateCatalogCategory(nextCategoryId === selectedCategoryId ? null : nextCategoryId);
+ }
+
  function handleResetCatalogState() {
- setSelectedCategoryId(null);
- setOnlyPopular(false);
- setSelectedBrand(null);
- setSearchQuery("");
- resetSpecificationFilters();
- setSortMode("popular");
- replaceCatalogUrl(null);
+ navigateCatalogCategory(null);
+ }
+
+ function handleSidebarCatalogNavigate(href: string) {
+ const category = categories.find(item => categoryPath(item.slug || item.id) === href);
+ if (href !== "/catalog" && !category) return false;
+ navigateCatalogCategory(category?.id ?? null);
+ setIsDesktopFilterOpen(false);
+ window.scrollTo({ top: 0, behavior: "instant" });
+ return true;
  }
 
  function handleSelectModel(modelSlug: string) {
@@ -1132,7 +1143,7 @@ export function CatalogView({
  <main className="storefront storefront-page store-catalog-studio min-h-screen">
  <div className="w-full">
  <div className="mx-auto max-w-[1440px]">
- <SiteHeader catalogSidebar={filtersEnabled && isDesktopFilterOpen ? <DesktopCatalogFilters groups={desktopGroups} priceFrom={priceFrom} priceTo={priceTo} onPriceFrom={value=>setPriceFrom(sanitizePriceInput(value))} onPriceTo={value=>setPriceTo(sanitizePriceInput(value))} onReset={()=>{setSelectedBrand(null);resetSpecificationFilters()}} onClose={closeDesktopFilters} resultCount={resultCount} activeCount={desktopFilterCount}/> : undefined} />
+ <SiteHeader onCatalogNavigate={handleSidebarCatalogNavigate} catalogSidebar={filtersEnabled && isDesktopFilterOpen ? <DesktopCatalogFilters groups={desktopGroups} priceFrom={priceFrom} priceTo={priceTo} onPriceFrom={value=>setPriceFrom(sanitizePriceInput(value))} onPriceTo={value=>setPriceTo(sanitizePriceInput(value))} onReset={()=>{setSelectedBrand(null);resetSpecificationFilters()}} onClose={closeDesktopFilters} resultCount={resultCount} activeCount={desktopFilterCount}/> : undefined} />
  </div>
  {filtersEnabled && isDesktopFilterOpen && <button type="button" className="studio-filter-scrim" aria-label="Закрыть фильтры каталога" onClick={closeDesktopFilters}/>}
  <section className="studio-catalog-desktop-header" hidden={!content.visible("catalog-header")&&!filtersEnabled&&!desktopSortEnabled}>
