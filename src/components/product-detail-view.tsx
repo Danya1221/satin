@@ -124,9 +124,16 @@ function hasProductStory(product: ProductCard) {
  );
 }
 
-function StudioProductPhoto({ src, alt, color, className = "" }: { src?: string; alt: string; color?: string; className?: string }) {
+function StudioProductPhoto({ src, alt, color, className = "" }: {
+ src?: string;
+ alt: string;
+ color?: string;
+ className?: string;
+}) {
  const [failedSrc, setFailedSrc] = useState("");
- return src && failedSrc !== src ? <Image src={src} alt={alt} quality={85} width={900} height={900} priority={className==="studio-product-main-photo"} sizes={className==="studio-product-main-photo"?"(max-width: 799px) 90vw, 45vw":"110px"} draggable={false} className={className} onError={() => setFailedSrc(src)} /> :
+ const isMainPhoto = className === "studio-product-main-photo";
+ const sizes = isMainPhoto ? "(max-width: 799px) 90vw, 45vw" : className === "studio-color-photo-tight" ? "220px" : "110px";
+ return src && failedSrc !== src ? <Image src={src} alt={alt} quality={85} width={900} height={900} priority={isMainPhoto} sizes={sizes} draggable={false} className={className} onError={() => setFailedSrc(src)} /> :
  <span className={`studio-photo-fallback ${className}`} role="img" aria-label={alt}><span style={color ? {backgroundColor:color} : undefined} /> <small>Фото уточняется</small></span>;
 }
 
@@ -853,8 +860,10 @@ export function ProductDetailView({
     <div className="studio-color-options">{colorOptions.map(position => {
      const isActive = selectedColor === position.color;
      const photo = versionPositions.find(variant => variant.color===position.color && variant.images?.length)?.images[0];
+     // These iPad mini images include large margins around the device.
+     const photoClass = photo?.startsWith("/api/public-image/variant/SATIN-IPAD-MINI-") ? "studio-color-photo-tight" : undefined;
      return <button key={position.color} type="button" className="studio-color-option" aria-pressed={isActive} disabled={!isActive&&!canSelectConfiguration({color:position.color})} onClick={()=>selectColor(position.color)}>
-      <span className="studio-color-photo" aria-hidden="true"><StudioProductPhoto src={photo} alt={position.color} color={position.colorHex}/></span>
+      <span className="studio-color-photo" aria-hidden="true"><StudioProductPhoto src={photo} alt={position.color} color={position.colorHex} className={photoClass}/></span>
       <span className="studio-color-name"><span className="studio-color-dot" style={{backgroundColor:position.colorHex}}/>{position.color}</span>
       {isActive && <span className="studio-choice-check"><StoreIcon name="check"/></span>}
      </button>;
