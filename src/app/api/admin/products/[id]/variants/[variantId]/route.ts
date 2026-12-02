@@ -68,6 +68,21 @@ export async function PATCH(
   const { id, variantId } = await params;
   const body = await request.json();
 
+  // Visibility changes must not rewrite images, prices or other configuration fields.
+  if (body && typeof body === "object" && Object.keys(body).length === 1 && allowedStatuses.has(body.status)) {
+    try {
+      const result = await prisma.productVariant.updateMany({
+        where: { id: variantId, productId: id },
+        data: { status: body.status as VariantStatus },
+      });
+      return result.count
+        ? NextResponse.json({ ok: true })
+        : NextResponse.json({ error: "Позиция не найдена." }, { status: 404 });
+    } catch {
+      return NextResponse.json({ error: "Не удалось изменить статус позиции." }, { status: 500 });
+    }
+  }
+
   const price = toRequiredInt(body?.price);
   const stock = toRequiredInt(body?.stock) ?? 0;
 
