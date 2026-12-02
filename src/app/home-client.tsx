@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { CategoryGlyph } from "@/components/category-glyph";
 import { categoryArtwork, DEFAULT_HERO_ARTWORK } from "@/lib/category-artwork";
 import { SiteFooter } from "@/components/site-footer";
 import { StoreIcon, type StoreIconName } from "@/components/store-icon";
 import { ProductCarousel } from "@/components/product-carousel";
-import { productImage } from "@/components/store-product-card";
+import { productImage, StoreProductCard } from "@/components/store-product-card";
 import StoreImage from "@/components/store-image";
 import { categoryPath, safeStoreHref } from "@/lib/route-paths";
 import { useTheme } from "@/components/theme-provider";
@@ -172,7 +172,7 @@ export function HomeModule({ block, data }: { block: HomePageBlock; data: HomePa
   if (type === "categories" || type === "category-grid") {
     const categories = (data.categories ?? []).slice(0, limit(settings, 12));
     if (!categories.length) return null;
-    return block.pageKey === "home" ? <StudioCategoryGallery categories={categories} settings={settings} /> : <CategoryRail categories={categories} settings={settings} />;
+    return block.pageKey === "home" ? <StudioCategoryGallery categories={categories} products={all} settings={settings} /> : <CategoryRail categories={categories} settings={settings} />;
   }
   if (type === "popular-products" || type === "product-carousel") {
     const filter = text(settings, "filter", "all");
@@ -205,22 +205,95 @@ const studioHighlights = [
   { slug: "headphones", art: "headphones-violet", tone: "blue", detail: "Музыка без компромиссов" },
 ];
 const studioSelections = [
-  { slug: "smartphones", title: "Мобильная свобода", art: "phone-silver", tone: "cream" },
-  { slug: "laptops", title: "Работа везде", art: "laptop-blue", tone: "ink" },
-  { slug: "headphones", title: "Чистый звук", art: "headphones-blue", tone: "blue-dark" },
-  { slug: "home", title: "Умный дом", art: "speaker", tone: "cream" },
+  { topic: "phones", category: "smartphones", title: "Мобильная свобода", art: "phone-silver", tone: "cream" },
+  { topic: "work", category: "laptops", title: "Работа везде", art: "laptop-blue", tone: "ink" },
+  { topic: "music", category: "headphones", title: "Чистый звук", art: "headphones-blue", tone: "blue-dark" },
+  { topic: "home", category: "home", title: "Техника для дома", art: "speaker", tone: "cream" },
 ];
 
-function StudioCategoryGallery({ categories, settings }: { categories: HomeCategory[]; settings: BlockSettings }) {
+const studioTopics: { id: string; label: string; icon: StoreIconName; featured: string[]; categories: string[] }[] = [
+  { id: "work", label: "Для работы", icon: "sparkles",
+    featured: ["macbook-air-13-m5", "macbook-air-15-m5", "macbook-pro-14-m5", "ipad-air-13-m4"], categories: ["laptops", "monitors"] },
+  { id: "games", label: "Для игр", icon: "grid",
+    featured: ["poco-f8-ultra", "xiaomi-pad-8", "poco-f8-pro", "ipad-pro-11-m5", "poco-x8-pro", "samsung-galaxy-s26-ultra"], categories: ["gaming"] },
+  { id: "sport", label: "Для спорта", icon: "check",
+    featured: ["apple-watch-series-12", "airpods-pro-3"], categories: ["watches"] },
+  { id: "home", label: "Для дома", icon: "home",
+    featured: ["xiaomi-robot-vacuum-s40", "ipad-a16", "xiaomi-pad-8"], categories: ["home", "vacuums", "tv"] },
+  { id: "study", label: "Для учёбы", icon: "card",
+    featured: ["macbook-neo-a18-pro", "ipad-a16", "macbook-air-13-m4", "ipad-air-11-m4", "xiaomi-pad-8", "ipad-mini-a17-pro"], categories: ["tablets"] },
+  { id: "travel", label: "В поездку", icon: "bag",
+    featured: ["ipad-mini-a17-pro", "iphone-air", "airpods-pro-3", "macbook-air-13-m5", "ipad-mini-a20-pro", "samsung-galaxy-s26"], categories: [] },
+  { id: "photo", label: "Для фото и видео", icon: "sun",
+    featured: ["xiaomi-17-ultra", "iphone-17-pro-max", "samsung-galaxy-s26-ultra", "iphone-18-pro-max", "iphone-18-pro", "iphone-17-pro", "xiaomi-18-pro-max", "iphone-16-pro-max"], categories: ["photo", "cameras"] },
+  { id: "music", label: "Для музыки", icon: "help", featured: [], categories: ["headphones"] },
+  { id: "phones", label: "Смартфоны", icon: "phone", featured: [], categories: ["smartphones"] },
+];
+
+const interestPageSize = 4;
+
+function StudioInterests({ categories, products }: { categories: HomeCategory[]; products: HomeProduct[] }) {
+  const id = useId();
+  const [selected, setSelected] = useState("");
+  const [visible, setVisible] = useState(interestPageSize);
+  const topicButtons = useRef(new Map<string, HTMLButtonElement>());
+  const bySlug = new Map(products.map(product => [product.slug, product]));
+  const topics = studioTopics.map(topic => {
+    const slugs = new Set(topic.featured);
+    for (const product of bySlug.values()) {
+      if (topic.categories.includes(product.category || "")) slugs.add(product.slug);
+    }
+    return { ...topic, products: [...slugs].flatMap(slug => bySlug.get(slug) ?? []) };
+  }).filter(topic => topic.products.length > 0);
+  const selections = studioSelections.filter(item => topics.some(topic => topic.id === item.topic));
+  const active = topics.find(topic => topic.id === selected) ?? (selections.length ? undefined : topics[0]);
+
+  function chooseTopic(topic: string) {
+    setSelected(topic);
+    setVisible(interestPageSize);
+  }
+
+  if (!topics.length) return null;
+
+  return <section className="studio-selection" aria-labelledby={`${id}-title`}>
+    <div className="studio-selection-head">
+      <h2 id={`${id}-title`}>Найди своё<span>.</span></h2>
+      <div className="studio-interest-topics" role="group" aria-label="Подборки по интересам">
+        {selections.length > 0 && <button type="button" aria-pressed={!active} aria-controls={`${id}-results`} onClick={() => chooseTopic("")}>Все темы</button>}
+        {topics.map(topic => <button key={topic.id} type="button" aria-pressed={active?.id === topic.id}
+          aria-controls={`${id}-results`}
+          ref={node => { if (node) topicButtons.current.set(topic.id, node); else topicButtons.current.delete(topic.id); }}
+          onClick={() => chooseTopic(topic.id)}><StoreIcon name={topic.icon} />{topic.label}</button>)}
+      </div>
+    </div>
+    <div id={`${id}-results`}>
+      <p className="studio-interest-count" role="status">{active ? `${active.label} · показано ${Math.min(visible, active.products.length)} из ${active.products.length}` : ""}</p>
+      {active ? <>
+        <div className="studio-selection-grid studio-interest-products">
+          {active.products.slice(0, visible).map(product => <StoreProductCard key={product.slug} product={product} />)}
+        </div>
+        {visible < active.products.length && <button className="studio-interest-more" type="button"
+          onClick={() => setVisible(count => count + interestPageSize)}>Показать ещё <StoreIcon name="plus" /></button>}
+      </> : selections.length > 0 && <div className="studio-selection-grid">
+        {selections.map(item => {
+          const image = categories.find(category => (category.slug || category.id) === item.category)?.image;
+          return <button key={item.topic} type="button" className="studio-collection studio-small-collection"
+            data-tone={item.tone} data-custom={Boolean(image)} onClick={() => {
+              topicButtons.current.get(item.topic)?.focus({ preventScroll: true });
+              chooseTopic(item.topic);
+            }}>
+            <img src={image || `${studioArt}/${item.art}.webp`} alt="" loading="lazy" decoding="async" width={600} height={600} />
+            <span className="studio-collection-copy"><strong>{item.title}</strong><StoreIcon name="arrow" /></span>
+          </button>;
+        })}
+      </div>}
+    </div>
+  </section>;
+}
+
+function StudioCategoryGallery({ categories, products, settings }: { categories: HomeCategory[]; products: HomeProduct[]; settings: BlockSettings }) {
   const find = (slug: string) => categories.find(category => (category.slug || category.id) === slug);
   const highlights = studioHighlights.filter(item => find(item.slug));
-  const selections = studioSelections.filter(item => find(item.slug));
-  const activities = [
-    { slug: "laptops", label: "Для работы", icon: "sparkles" },
-    { slug: "gaming", label: "Для игр", icon: "grid" },
-    { slug: "watches", label: "Для спорта", icon: "check" },
-    { slug: "home", label: "Для дома", icon: "home" },
-  ] as const;
   return <div className="studio-category-gallery">
     {highlights.length > 0 && <section className="studio-highlights" aria-label="Главные направления каталога">
       {highlights.map(item => { const category = find(item.slug)!; return <Link key={item.slug} href={categoryPath(category.slug || category.id)} className="studio-collection" data-tone={item.tone} data-custom={Boolean(category.image)}>
@@ -228,10 +301,7 @@ function StudioCategoryGallery({ categories, settings }: { categories: HomeCateg
         <div className="studio-collection-copy"><h2>{category.name}</h2><StoreIcon name="arrow" /><p>{category.description || item.detail}</p></div>
       </Link>; })}
     </section>}
-    {selections.length > 0 && <section className="studio-selection" aria-labelledby="studio-selection-title">
-      <div className="studio-selection-head"><h2 id="studio-selection-title">Найди своё<span>.</span></h2><nav aria-label="Подборки по интересам">{activities.filter(item => find(item.slug)).map(item => <Link key={item.slug} href={categoryPath(item.slug)}><StoreIcon name={item.icon} /> {item.label}</Link>)}</nav></div>
-      <div className="studio-selection-grid">{selections.map(item => { const category = find(item.slug)!; return <Link key={item.slug} className="studio-collection studio-small-collection" data-tone={item.tone} data-custom={Boolean(category.image)} href={categoryPath(category.slug || category.id)}><img src={category.image || `${studioArt}/${item.art}.webp`} alt="" loading="lazy" decoding="async" width={600} height={600} /><div className="studio-collection-copy"><h3>{item.title}</h3><StoreIcon name="arrow" /></div></Link>; })}</div>
-    </section>}
+    <StudioInterests categories={categories} products={products} />
     <StudioDirectory categories={categories} settings={settings} />
   </div>;
 }

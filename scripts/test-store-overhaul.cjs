@@ -167,7 +167,11 @@ test('Studio homepage renders a real sidebar, theme control and independent cate
     { id:'audio',slug:'headphones',name:'Наушники',description:'',href:'/catalog/headphones' },
     { id:'laptop',slug:'laptops',name:'Ноутбуки',description:'',href:'/catalog/laptops' },
   ];
-  const html = render(React.createElement(Home,{ initialData:{ categories, pageBlocks:[block('hero','hero'),block('categories','category-grid')] } }));
+  const products = [
+    { slug:'iphone-17', name:'iPhone 17', category:'smartphones', price:'100 000 ₽', colors:[] },
+    { slug:'poco-f8-ultra', name:'POCO F8 Ultra', category:'smartphones', price:'75 000 ₽', colors:[] },
+  ];
+  const html = render(React.createElement(Home,{ initialData:{ categories, products, pageBlocks:[block('hero','hero'),block('categories','category-grid')] } }));
   assert(html.includes('studio-sidebar'));
   assert(html.includes('Категории каталога'));
   assert(html.includes('Включить тёмную тему'));
@@ -177,6 +181,11 @@ test('Studio homepage renders a real sidebar, theme control and independent cate
   assert(html.includes('href="/catalog/smartphones"'));
   assert(html.includes('href="/catalog/headphones"'));
   assert(html.includes('Найди своё'));
+  const interests = html.slice(html.indexOf('class="studio-selection"'), html.indexOf('class="studio-directory"'));
+  assert.match(interests, /<button[^>]*aria-pressed="false"[^>]*><svg[^]*?<\/svg>Для игр<\/button>/);
+  assert(interests.includes('Мобильная свобода'));
+  assert(!interests.includes('href="/catalog/'));
+  assert(!interests.includes('Для спорта'));
   for (const image of ['phone-orange','headphones-blue','laptop-blue','phone-silver','headphones-violet','speaker']) assert(fs.existsSync(path.join(root,'public/images/quantumm/studio',image+'.webp')));
 });
 
@@ -469,6 +478,8 @@ test('Adaptive header exposes the primary mobile destinations and a category men
  assert(html.includes('studio-sidebar-toggle'));
  assert(html.includes('aria-label="Развернуть меню"'));
  assert(html.includes('studio-mobile-menu-panel'));
+ assert(!html.includes('studio-delivery-link'));
+ assert(!html.includes('href="/delivery"'));
  const mobile=html.match(/<nav[^>]+class="store-bottom-nav"[\s\S]*?<\/nav>/)?.[0];
  for(const [href,label] of [['/','Главная'],['/catalog','Каталог'],['/favorites','Избранное'],['/cart','Корзина'],['/profile','Профиль']]){
   assert(mobile.includes('href="'+href+'"'));
@@ -476,6 +487,17 @@ test('Adaptive header exposes the primary mobile destinations and a category men
  }
  assert(html.includes('href="/help"'));
  assert(html.includes('href="/catalog/smartphones"'));
+});
+
+test('Buyer help links to delivery, payment, returns and warranty with or without FAQ entries', () => {
+ const {FaqClient}=require('../src/app/faq/faq-client.tsx');
+ const html=render(React.createElement(FaqClient,{initialPage:{},initialFaq:{categories:[],highlights:[]}}));
+ const guides=html.match(/<nav[^>]+class="faq-studio-guides"[\s\S]*?<\/nav>/)?.[0];
+ assert(guides);
+ for(const [href,label] of [['/delivery','Доставка и самовывоз'],['/payment','Оплата'],['/returns','Возврат и гарантия']]){
+  assert(guides.includes('href="'+href+'"'));
+  assert(guides.includes(label));
+ }
 });
 
 test('Adaptive system preserves wide desktop and covers phone, tablet and compact desktop with fixed purchase actions', () => {

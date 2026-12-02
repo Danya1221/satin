@@ -187,7 +187,6 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
           <div className="studio-mobile-menu-panel">
             <nav aria-label="Разделы магазина">
               {storePrimarySections.map(item=><StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={item.href} href={item.href} aria-current={isActive(item.href)?"page":undefined} onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name={item.icon}/><span>{item.label}</span><StoreIcon name="arrow"/></StoreMenuLink>)}
-              <Link href="/delivery" onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name="truck"/><span>Доставка</span><StoreIcon name="arrow"/></Link>
               <StoreMenuLink onCatalogNavigate={onCatalogNavigate} href="/faq" onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name="help"/><span>Помощь покупателям</span><StoreIcon name="arrow"/></StoreMenuLink>
               <Link href={accountHref} onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name="user"/><span>{authUser?.role==="admin"?"Админ-панель":"Личный кабинет"}</span><StoreIcon name="arrow"/></Link>
             </nav>
@@ -235,7 +234,6 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
           </div>}
         </div>
         <div className="store-header-actions">
-          <Link href="/delivery" className="studio-delivery-link" aria-label="Условия доставки"><StoreIcon name="bag" /> Доставка</Link>
           <button type="button" className="store-header-action studio-header-theme" onClick={toggleTheme} aria-label={dark ? "Включить светлую тему" : "Включить тёмную тему"}><StoreIcon name={dark ? "sun" : "moon"} /><span>Тема</span></button>
           <div ref={phoneRoot} className="store-phone" onBlur={event => {
             if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setPhoneOpen(false);

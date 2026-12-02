@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { StoreIcon } from "@/components/store-icon";
+import { StoreIcon, type StoreIconName } from "@/components/store-icon";
 import { usePageContent } from "@/components/page-content";
 import { safeStoreHref } from "@/lib/route-paths";
 import type { HomePayload } from "@/app/home-client";
@@ -14,6 +14,12 @@ type FaqClientProps = {
   initialFaq?: PublicFaqContent;
   initialPage?: HomePayload;
 };
+
+const purchaseGuides: { href: string; label: string; icon: StoreIconName }[] = [
+  { href: "/delivery", label: "Доставка и самовывоз", icon: "truck" },
+  { href: "/payment", label: "Оплата", icon: "card" },
+  { href: "/returns", label: "Возврат и гарантия", icon: "shield" },
+];
 
 export function FaqClient({ initialFaq, initialPage }: FaqClientProps) {
   const content = usePageContent("faq", initialPage);
@@ -87,6 +93,16 @@ export function FaqClient({ initialFaq, initialPage }: FaqClientProps) {
             )}
           </section>
 
+          <nav className="faq-studio-guides" aria-label="Условия покупки">
+            {purchaseGuides.map(guide => (
+              <Link key={guide.href} href={guide.href}>
+                <StoreIcon name={guide.icon} />
+                <span>{guide.label}</span>
+                <StoreIcon name="chevron" />
+              </Link>
+            ))}
+          </nav>
+
           <section hidden={!content.visible("faq-content")} aria-label="Вопросы и ответы">
             <div className="faq-studio-layout" data-topics={topics}>
               <label className="faq-studio-search">
@@ -132,7 +148,7 @@ export function FaqClient({ initialFaq, initialPage }: FaqClientProps) {
                   </section>
                 )) : (
                   <p className="faq-studio-status" role="status">
-                    Подходящих ответов пока нет. <Link href="/help">Задайте вопрос поддержке</Link> или прочитайте разделы <Link href="/delivery">доставки</Link>, <Link href="/payment">оплаты</Link> и <Link href="/returns">возврата</Link>.
+                    Подходящих ответов пока нет. <Link href="/help">Задайте вопрос поддержке</Link>.
                   </p>
                 )}
               </div>

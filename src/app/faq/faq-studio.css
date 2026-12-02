@@ -85,6 +85,63 @@
   flex: none;
 }
 
+.faq-studio-guides {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 1.2vw, 14px);
+}
+
+.faq-studio-guides a {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 57px;
+  padding: 10px clamp(8px, 1.3vw, 16px);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--card);
+  font-size: clamp(12px, 1.15vw, 14px);
+  font-weight: 650;
+  line-height: 1.25;
+}
+
+.faq-studio-guides a:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.faq-studio-guides a:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.faq-studio-guides .store-icon {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  color: var(--accent-link);
+}
+
+.faq-studio-guides .store-icon:last-child {
+  width: 15px;
+  height: 15px;
+  margin-left: auto;
+}
+
+@media (max-width: 520px) {
+  .faq-studio-guides a {
+    flex-direction: column;
+    justify-content: center;
+    min-height: 80px;
+    gap: 6px;
+    text-align: center;
+  }
+
+  .faq-studio-guides .store-icon:last-child {
+    display: none;
+  }
+}
+
 .faq-studio-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

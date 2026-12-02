@@ -81,7 +81,7 @@
   .storefront .store-header-action{min-width:40px;min-height:42px;padding:5px}
   .storefront .store-header-action span:not(.store-count){display:none}
   .storefront .store-header-action.store-header-cart{display:flex}
-  .storefront .store-header-actions .studio-delivery-link,.storefront .store-header-actions .store-phone{display:none}
+  .storefront .store-header-actions .store-phone{display:none}
   .storefront .store-header-action .store-icon{height:22px;width:22px}
   .storefront .store-header-actions .store-header-favorite{display:flex}
   .storefront .store-bottom-nav{display:none}
@@ -166,7 +166,7 @@
   .studio-collection-copy{max-width:90%;padding:13px}
   .studio-selection-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   .studio-small-collection .studio-collection-copy{padding:10px}
-  .studio-small-collection .studio-collection-copy h3{font-size:17px}
+  .studio-small-collection .studio-collection-copy strong{font-size:17px}
   .store-product-studio .studio-product-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
   .store-product-studio .studio-product-gallery{position:static}
   .studio-product-stage{min-height:205px;max-height:440px;aspect-ratio:.96}
@@ -271,11 +271,14 @@
   .studio-highlights .studio-collection-copy p{font-size:10px}
   .studio-selection{margin-top:0;padding-top:14px}
   .studio-selection-head h2{font-size:27px}
-  .studio-selection-head nav{flex-wrap:nowrap;overflow-x:auto;max-width:100%;padding-bottom:3px;scrollbar-width:none}
-  .studio-selection-head nav a{min-height:36px;font-size:11px}
+  .studio-interest-topics button{min-height:38px;font-size:11px}
+  .studio-interest-topics .store-icon{width:14px;height:14px}
   .studio-selection-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
   .studio-small-collection{min-height:105px}
-  .studio-small-collection .studio-collection-copy h3{font-size:15px}
+  .studio-small-collection .studio-collection-copy strong{font-size:15px}
+  .storefront .studio-interest-products .store-product-card{padding:6px;border-radius:12px}
+  .studio-interest-products .store-product-info h3{font-size:14px;line-height:1.24}
+  .studio-interest-products .store-product-open{width:26px;height:26px;flex-basis:26px}
   .storefront .store-section{margin-top:22px;margin-bottom:20px}
   .storefront .store-section-head h2{font-size:clamp(24px,6vw,31px)}
   .storefront .store-new-grid{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-columns:auto;gap:9px;overflow:visible;padding-bottom:0}
