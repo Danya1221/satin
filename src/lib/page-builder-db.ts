@@ -363,10 +363,10 @@ export const moduleLibrary: ModuleDefinition[] = [
 export const defaultPageBlocks: Record<PageKey, Array<Omit<SitePageBlock, "id" | "createdAt" | "updatedAt">>> = {
   home: [
     makeDefaultBlock("home", "hero", 10),
-    makeDefaultBlock("home", "benefits", 20),
-    makeDefaultBlock("home", "category-grid", 30),
-    makeDefaultBlock("home", "popular-products", 40),
-    makeDefaultBlock("home", "new-arrivals", 50),
+    makeDefaultBlock("home", "category-grid", 20),
+    makeDefaultBlock("home", "benefits", 25),
+    makeDefaultBlock("home", "popular-products", 30),
+    makeDefaultBlock("home", "new-arrivals", 40),
     makeDefaultBlock("home", "support", 60),
   ],
   catalog: [

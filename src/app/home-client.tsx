@@ -121,8 +121,8 @@ export type HomePayload = {
 
 const defaultBlocks: HomePageBlock[] = [
   { id: "hero", pageKey: "home", type: "hero", title: "Главная", description: "", enabled: true, sortOrder: 10 },
-  { id: "benefits", pageKey: "home", type: "benefits", title: "Преимущества", description: "", enabled: true, sortOrder: 50 },
   { id: "categories", pageKey: "home", type: "category-grid", title: "Категории", description: "", enabled: true, sortOrder: 20 },
+  { id: "benefits", pageKey: "home", type: "benefits", title: "Преимущества", description: "", enabled: true, sortOrder: 25 },
   { id: "popular-products", pageKey: "home", type: "popular-products", title: "Популярное", description: "", enabled: true, sortOrder: 30 },
   { id: "new-arrivals", pageKey: "home", type: "new-arrivals", title: "Новинки", description: "", enabled: true, sortOrder: 40 },
   { id: "support", pageKey: "home", type: "support", title: "Помощь", description: "", enabled: true, sortOrder: 60 },
