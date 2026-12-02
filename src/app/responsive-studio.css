@@ -16,6 +16,7 @@
 @media(min-width:1024px) and (max-width:1439px){
   .storefront{--studio-sidebar-width:76px}
   .storefront .studio-sidebar{width:var(--studio-sidebar-width);padding:17px 9px 13px;gap:12px;transition:width .18s ease;overflow-x:hidden}
+  .storefront .studio-sidebar:not([data-expanded=true]):not(:has(.studio-catalog-sidebar-filters)){scrollbar-width:none}
   .storefront .studio-sidebar:not([data-expanded=true]):not(:has(.studio-catalog-sidebar-filters)) .studio-sidebar-brand{justify-content:center;margin:0;height:45px;min-height:45px;max-height:45px;flex-basis:45px}
   .storefront .studio-sidebar:not([data-expanded=true]):not(:has(.studio-catalog-sidebar-filters)) .studio-sidebar-brand img{display:none}
   .storefront .studio-sidebar:not([data-expanded=true]):not(:has(.studio-catalog-sidebar-filters)) .studio-sidebar-brand::before{content:"";width:53px;height:53px;flex:none;background:url("/quantumm-icon-512.png") center/contain no-repeat}
