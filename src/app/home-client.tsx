@@ -181,7 +181,7 @@ export function HomeModule({ block, data }: { block: HomePageBlock; data: HomePa
   }
   if (type === "new-arrivals") {
     if (!arrivals.length) return null;
-    return <section className="store-section"><SectionHead eyebrow="Новое и интересное" title={text(settings, "title", "Знакомьтесь. Ваши новые любимые.")} subtitle={text(settings, "subtitle")} action={settings.showButton === false ? undefined : { text: text(settings, "buttonText", "Все новинки"), href: text(settings, "buttonHref", "/new") }} />
+    return <section className={block.pageKey === "home" ? "store-section studio-arrivals" : "store-section"}><SectionHead eyebrow="Новое и интересное" title={text(settings, "title", "Знакомьтесь. Ваши новые любимые.")} subtitle={text(settings, "subtitle")} action={settings.showButton === false ? undefined : { text: text(settings, "buttonText", "Все новинки"), href: text(settings, "buttonHref", "/new") }} />
       <div className="store-new-grid">{arrivals.slice(0, block.pageKey === "new" ? Math.max(1, Number(settings.limit) || 24) : limit(settings, 3)).map(product => <Link className="store-new-card" href={`/product/${product.slug}`} key={product.slug}>
         <div className="store-new-media">{product.promoImage || productImage(product) ? <StoreImage src={product.promoImage || productImage(product)} alt={product.name} width={600} height={450} sizes="(max-width: 639px) 78vw, 33vw" /> : <StoreIcon name="sparkles" />}</div>
         <div className="store-new-content"><span className="store-eyebrow">{product.brand || product.categoryName || "Новое в каталоге"}</span><h3>{product.name}</h3>{product.shortDescription && <p>{product.shortDescription}</p>}<span className="store-text-link">{product.price || "Подробнее"}<StoreIcon name="arrow" /></span></div>
