@@ -12,8 +12,8 @@ type StoreMenuLinkProps = Omit<
   onCatalogNavigate?: (href: string) => boolean;
 };
 
-const prefetchOnView = new Set(["/favorites", "/help"]);
-const prefetchOnIntent = new Set(["/catalog", "/new", "/faq"]);
+const prefetchOnView = new Set(["/new", "/favorites", "/help"]);
+const prefetchOnIntent = new Set(["/catalog", "/faq"]);
 
 function MenuLinkStatus() {
   const { pending } = useLinkStatus();
