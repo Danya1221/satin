@@ -14,9 +14,10 @@ import { useStoreSettings, storeContact, type PublicStoreSettings } from "@/comp
 type AuthMode = "login" | "register";
 type HeaderAuthUser = { role: "customer" | "admin"; profile?: { name?: string; lastName?: string; phone?: string; email?: string } };
 type SearchProduct = { slug: string; name: string; brand: string; image: string; price: string; href?: string; configuration?: string; colorHex?: string };
-const bottomNav: { key: "Home" | "Catalog" | "Favorites" | "Cart" | "Profile"; label: string; href: string; icon: StoreIconName }[] = [
+const bottomNav: { key: "Home" | "Catalog" | "New" | "Favorites" | "Cart" | "Profile"; label: string; href: string; icon: StoreIconName }[] = [
   { key: "Home", label: "Главная", href: "/", icon: "home" },
   { key: "Catalog", label: "Каталог", href: "/catalog", icon: "grid" },
+  { key: "New", label: "Новинки", href: "/new", icon: "sparkles" },
   { key: "Favorites", label: "Избранное", href: "/favorites", icon: "heart" },
   { key: "Cart", label: "Корзина", href: "/cart", icon: "bag" },
   { key: "Profile", label: "Профиль", href: "/profile", icon: "user" },
