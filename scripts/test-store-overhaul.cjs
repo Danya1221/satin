@@ -489,14 +489,15 @@ test('Adaptive header exposes the primary mobile destinations and a category men
  assert(html.includes('href="/catalog/smartphones"'));
 });
 
-test('Buyer help links to delivery, payment, returns and warranty with or without FAQ entries', () => {
+test('Buyer help exposes in-page purchase guides even without FAQ entries', () => {
  const {FaqClient}=require('../src/app/faq/faq-client.tsx');
  const html=render(React.createElement(FaqClient,{initialPage:{},initialFaq:{categories:[],highlights:[]}}));
- const guides=html.match(/<nav[^>]+class="faq-studio-guides"[\s\S]*?<\/nav>/)?.[0];
+ const guides=html.match(/<div class="faq-studio-guides">[\s\S]*?<\/div>/)?.[0];
  assert(guides);
- for(const [href,label] of [['/delivery','Доставка и самовывоз'],['/payment','Оплата'],['/returns','Возврат и гарантия']]){
-  assert(guides.includes('href="'+href+'"'));
-  assert(guides.includes(label));
+ assert(!guides.includes('href='));
+ for(const [kind,label] of [['delivery','Доставка и самовывоз'],['payment','Оплата'],['returns','Возврат и гарантия']]){
+  assert.match(guides,new RegExp('<button[^>]+aria-expanded="false"[^>]+aria-controls="faq-guide-'+kind+'"[^>]*>.*?<span>'+label+'</span>'));
+  assert.match(html,new RegExp('<article id="faq-guide-'+kind+'"[^>]+hidden'));
  }
 });
 

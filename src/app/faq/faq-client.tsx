@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { StoreIcon, type StoreIconName } from "@/components/store-icon";
 import { usePageContent } from "@/components/page-content";
+import { PurchaseGuideContent, type PurchaseGuideKind, type PurchaseGuideSettings } from "@/components/purchase-guide-content";
 import { safeStoreHref } from "@/lib/route-paths";
 import type { HomePayload } from "@/app/home-client";
 import type { PublicFaqContent } from "@/lib/public-faq-db";
@@ -13,15 +14,16 @@ import type { PublicFaqContent } from "@/lib/public-faq-db";
 type FaqClientProps = {
   initialFaq?: PublicFaqContent;
   initialPage?: HomePayload;
+  guideSettings?: PurchaseGuideSettings;
 };
 
-const purchaseGuides: { href: string; label: string; icon: StoreIconName }[] = [
-  { href: "/delivery", label: "Доставка и самовывоз", icon: "truck" },
-  { href: "/payment", label: "Оплата", icon: "card" },
-  { href: "/returns", label: "Возврат и гарантия", icon: "shield" },
+const purchaseGuides: { kind: PurchaseGuideKind; label: string; icon: StoreIconName }[] = [
+  { kind: "delivery", label: "Доставка и самовывоз", icon: "truck" },
+  { kind: "payment", label: "Оплата", icon: "card" },
+  { kind: "returns", label: "Возврат и гарантия", icon: "shield" },
 ];
 
-export function FaqClient({ initialFaq, initialPage }: FaqClientProps) {
+export function FaqClient({ initialFaq, initialPage, guideSettings }: FaqClientProps) {
   const content = usePageContent("faq", initialPage);
   const [categories, setCategories] = useState(initialFaq?.categories ?? []);
   const [highlights, setHighlights] = useState(initialFaq?.highlights ?? []);
@@ -30,6 +32,13 @@ export function FaqClient({ initialFaq, initialPage }: FaqClientProps) {
   const [loading, setLoading] = useState(!initialFaq);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [openGuide, setOpenGuide] = useState<PurchaseGuideKind | null>(null);
+  const returnsButton = useRef<HTMLButtonElement>(null);
+
+  function showReturns() {
+    setOpenGuide("returns");
+    returnsButton.current?.focus();
+  }
 
   useEffect(() => {
     if (initialFaq && attempt === 0) return;
@@ -93,15 +102,30 @@ export function FaqClient({ initialFaq, initialPage }: FaqClientProps) {
             )}
           </section>
 
-          <nav className="faq-studio-guides" aria-label="Условия покупки">
+          <section className="faq-studio-purchase" aria-label="Условия покупки">
+            <div className="faq-studio-guides">
+              {purchaseGuides.map(guide => (
+                <button key={guide.kind} type="button" ref={guide.kind === "returns" ? returnsButton : undefined}
+                  aria-expanded={openGuide === guide.kind} aria-controls={`faq-guide-${guide.kind}`}
+                  onClick={() => setOpenGuide(current => current === guide.kind ? null : guide.kind)}>
+                  <StoreIcon name={guide.icon} />
+                  <span>{guide.label}</span>
+                  <StoreIcon name="chevron" />
+                </button>
+              ))}
+            </div>
             {purchaseGuides.map(guide => (
-              <Link key={guide.href} href={guide.href}>
-                <StoreIcon name={guide.icon} />
-                <span>{guide.label}</span>
-                <StoreIcon name="chevron" />
-              </Link>
+              <article key={guide.kind} id={`faq-guide-${guide.kind}`} className="faq-studio-guide-panel"
+                hidden={openGuide !== guide.kind} aria-labelledby={`faq-guide-${guide.kind}-title`}>
+                <div className="store-document">
+                  <h2 id={`faq-guide-${guide.kind}-title`}>{guide.label}</h2>
+                  {openGuide === guide.kind && (guideSettings ? <PurchaseGuideContent kind={guide.kind} legal={guideSettings}
+                    renderReturnsLink={label => <button className="faq-studio-guide-link" type="button" onClick={showReturns}>{label}</button>} />
+                    : <p>Не удалось загрузить условия. Уточните их в <Link href="/help">поддержке</Link>.</p>)}
+                </div>
+              </article>
             ))}
-          </nav>
+          </section>
 
           <section hidden={!content.visible("faq-content")} aria-label="Вопросы и ответы">
             <div className="faq-studio-layout" data-topics={topics}>

@@ -91,7 +91,7 @@
   gap: clamp(6px, 1.2vw, 14px);
 }
 
-.faq-studio-guides a {
+.faq-studio-guides button {
   display: flex;
   align-items: center;
   gap: 9px;
@@ -103,14 +103,17 @@
   font-size: clamp(12px, 1.15vw, 14px);
   font-weight: 650;
   line-height: 1.25;
+  text-align: left;
 }
 
-.faq-studio-guides a:hover {
+.faq-studio-guides button:hover,
+.faq-studio-guides button[aria-expanded="true"] {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
 
-.faq-studio-guides a:focus-visible {
+.faq-studio-guides button:focus-visible,
+.faq-studio-guide-link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
@@ -128,8 +131,44 @@
   margin-left: auto;
 }
 
+.faq-studio-guides button[aria-expanded="true"] .store-icon:last-child {
+  transform: rotate(90deg);
+}
+
+.faq-studio-guide-panel {
+  margin-top: clamp(8px, 1.2vw, 14px);
+  padding: clamp(15px, 3vw, 32px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--card);
+}
+
+.faq-studio-guide-panel .store-document h2 {
+  margin: 0 0 12px;
+  font-size: clamp(21px, 3vw, 30px);
+  font-weight: 720;
+  letter-spacing: -.025em;
+}
+
+.faq-studio-guide-panel h3 {
+  margin: 20px 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.faq-studio-guide-panel h3:first-of-type {
+  margin-top: 12px;
+}
+
+.faq-studio-guide-link {
+  display: inline;
+  color: var(--accent-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 @media (max-width: 520px) {
-  .faq-studio-guides a {
+  .faq-studio-guides button {
     flex-direction: column;
     justify-content: center;
     min-height: 80px;
