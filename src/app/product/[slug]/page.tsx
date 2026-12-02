@@ -1,10 +1,11 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import {
   getPublicProductBySlug,
   getPublicProductSlugs,
 } from "@/lib/public-catalog-db";
 import { ProductDetailView } from "@/components/product-detail-view";
 import { getSiteBenefits } from "@/lib/site-content-library-db";
+import { appleCatalogAlias } from "@/lib/apple-catalog-aliases";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,8 @@ export default async function ProductPage({
   const data = await getPublicProductBySlug(slug);
 
   if (!data) {
+    const alias = appleCatalogAlias(slug);
+    if (alias && (await getPublicProductBySlug(alias))) redirect(`/product/${alias}`);
     notFound();
   }
 

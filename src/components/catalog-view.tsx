@@ -170,8 +170,8 @@ function getMemoryLabel(categoryId?: string) {
  return "Память / SSD";
  }
 
- if (categoryId === "tablets") {
- return "Память";
+ if (categoryId === "tv" || categoryId === "monitors") {
+ return "Диагональ";
  }
 
  return "Память";

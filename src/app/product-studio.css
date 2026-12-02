@@ -12,6 +12,8 @@
 .studio-photo-tag{padding:7px 12px;border-radius:30px;background:#fffdf9e8;font-size:12px;line-height:1;font-weight:650;letter-spacing:.025em;text-transform:uppercase;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .studio-photo-count{font-size:12px;font-variant-numeric:tabular-nums;font-weight:500;letter-spacing:.04em}
 .studio-product-stage .studio-product-main-photo{width:88%;height:88%;max-height:calc(100% - 46px);object-fit:contain;mix-blend-mode:multiply;user-select:none;pointer-events:none}
+.store-product-studio .studio-product-stage[data-wide-media="true"]{width:100%;height:auto;min-height:0;aspect-ratio:1.55}
+.studio-product-stage[data-wide-media="true"] .studio-product-main-photo{width:96%;height:94%}
 .studio-gallery-zoom,.studio-gallery-arrow{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;border:1px solid #fff9;border-radius:50px;color:#242429;background:#fffdf9ea;box-shadow:0 2px 8px #0000000a;transition:opacity .2s,transform .2s}
 .studio-gallery-zoom{bottom:14px;right:14px;gap:5px;padding:8px 11px;font-size:11px;font-weight:600}
 .studio-gallery-zoom .store-icon{width:15px;height:15px}
@@ -133,11 +135,11 @@
   .store-product-studio .studio-product-breadcrumb{margin:8px 0 12px;line-height:18px}
   .store-product-studio .studio-product-hero{gap:clamp(20px,2.1vw,36px);margin-bottom:16px}
   .store-product-studio .studio-product-gallery{position:static;gap:6px;min-width:0}
-  .store-product-studio .studio-product-stage{
+  .store-product-studio .studio-product-stage:not([data-wide-media]){
     width:100%;height:min(680px,calc(100vh - 158px));height:min(680px,calc(100svh - 158px));
     min-height:240px;max-height:none;aspect-ratio:auto;
   }
-  .store-product-studio .studio-product-gallery:has(.studio-photo-thumbs) .studio-product-stage{
+  .store-product-studio .studio-product-gallery:has(.studio-photo-thumbs) .studio-product-stage:not([data-wide-media]){
     height:min(610px,calc(100vh - 216px));height:min(610px,calc(100svh - 216px));
   }
   .store-product-studio .studio-photo-thumbs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:thin;padding:2px}

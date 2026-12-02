@@ -191,6 +191,8 @@ export function ProductDetailView({
 
 
  const categoryName = product.categoryName || product.category;
+ const isDisplay = product.category === "tv" || product.category === "monitors";
+ const memoryLabel = isDisplay ? "Диагональ" : "Память";
 
  const groupedApple = product.brand === "Apple" && ["MacBook Air", "MacBook Pro", "MacBook Pro Touch", "MacBook Neo", "iPad", "iPad Air", "iPad Pro", "iPad mini"].includes(product.name);
  const versionLabel = groupedApple ? (product.category === "tablets" ? "Версия и подключение" : "Диагональ и чип") : "SIM";
@@ -233,6 +235,9 @@ export function ProductDetailView({
  selectedMemory,
  selectedSim,
  ]);
+ const unitPrice = activePosition ? getPriceNumber(activePosition.price) : 0;
+ const canPurchase = Boolean(activePosition && activePosition.status === "active" && activePosition.stock > 0 && unitPrice > 0);
+ const quoteSku = canPurchase ? activePosition?.sku : undefined;
 
 
  useEffect(() => { configurationUrlReadyRef.current = true; }, []);
@@ -269,14 +274,14 @@ export function ProductDetailView({
  isConfigurationComplete && !activePosition;
 
  // Show a photo of the selected color even while the buyer is still choosing SIM or memory.
- const previewPosition = activePosition ?? (selectedColor ? versionPositions.find(position => position.color === selectedColor && position.images?.length) : undefined);
- const mediaImages = previewPosition?.images?.length
- ? previewPosition.images
- : selectedColor
- ? versionPositions.find(position => position.color === selectedColor && position.images?.length)?.images ?? []
- : product.images?.length
- ? product.images
- : product.image ? [product.image] : [];
+ const matchingColorPhotos = selectedColor
+ ? versionPositions.find(position => position.color === selectedColor && position.images?.length)?.images
+ : undefined;
+ const modelPhotos = product.images?.length ? product.images : product.image ? [product.image] : [];
+ const onlyModelColor = selectedColor && positions.every(position => position.color === selectedColor);
+ const mediaImages = activePosition?.images?.length
+ ? activePosition.images
+ : matchingColorPhotos ?? (selectedColor && !onlyModelColor ? [] : modelPhotos);
 
  const activeImage = mediaImages[activeImageIndex] ?? mediaImages[0] ?? "";
 
@@ -317,10 +322,10 @@ export function ProductDetailView({
 
  useEffect(() => {
  setActiveImageIndex(0);
- }, [previewPosition?.sku, selectedColor, product.slug]);
+ }, [activePosition?.sku, selectedColor, selectedMemory, selectedSim, product.slug]);
 
  useEffect(() => {
- if (!activePosition?.sku) {
+ if (!quoteSku) {
  setQuoteState(null);
  return;
  }
@@ -329,11 +334,11 @@ export function ProductDetailView({
  fetch("/api/checkout/quote", {
  method: "POST",
  headers: { "Content-Type": "application/json" },
- body: JSON.stringify({ items: [{ sku: activePosition.sku, quantity }] }),
+ body: JSON.stringify({ items: [{ sku: quoteSku, quantity }] }),
  })
  .then((response) => response.json())
  .then((payload: { quote?: PositionDiscountQuote }) => {
- if (active) setQuoteState(payload.quote ? {sku: activePosition.sku, quantity, quote: payload.quote} : null);
+ if (active) setQuoteState(payload.quote ? {sku: quoteSku, quantity, quote: payload.quote} : null);
  })
  .catch(() => {
  if (active) setQuoteState(null);
@@ -342,7 +347,7 @@ export function ProductDetailView({
  return () => {
  active = false;
  };
- }, [activePosition?.sku, quantity]);
+ }, [quoteSku, quantity]);
 
  async function loadCommunity() {
  setCommunityLoading(true);
@@ -611,7 +616,6 @@ export function ProductDetailView({
  // Never display a price or a discount from another SKU or an incomplete selection.
  const positionDiscountQuote = activePosition && quoteState?.sku===activePosition.sku && quoteState.quantity===quantity ? quoteState.quote : null;
 
- const unitPrice = activePosition ? getPriceNumber(activePosition.price) : 0;
  const oldUnitPrice = activePosition ? getPriceNumber(activePosition.oldPrice) : 0;
  const finalTotalPrice =
  activePosition && positionDiscountQuote
@@ -625,7 +629,6 @@ export function ProductDetailView({
  positionDiscountQuote?.statusDiscount && baseTotalPrice > finalTotalPrice
  ? baseTotalPrice
  : oldTotalPrice;
- const canPurchase = Boolean(activePosition && activePosition.status === "active" && activePosition.stock > 0 && unitPrice > 0);
  const selectedColorHex = colorOptions.find(position => position.color === selectedColor)?.colorHex;
  const safeColorHex = /^#[0-9a-f]{6}$/i.test(selectedColorHex || "") ? selectedColorHex : "#b8bec7";
  const currentPrice = activePosition ? (finalTotalPrice > 0 ? formatPrice(finalTotalPrice) : activePosition.price) : "Цена после выбора";
@@ -672,7 +675,7 @@ export function ProductDetailView({
  image:
  activePosition.images?.[0] ||
  positions.find(position => position.color===activePosition.color && position.images?.length)?.images[0] ||
- (!activePosition.color ? product.images?.[0] || product.image : "") || "",
+ (!activePosition.color || onlyModelColor ? modelPhotos[0] : "") || "",
  };
 
  try {
@@ -829,7 +832,7 @@ export function ProductDetailView({
 
  <section className="studio-product-hero">
  <div className="studio-product-gallery" hidden={!content.visible("product-gallery")}>
-  <div className="studio-product-stage" style={{"--photo-tone":safeColorHex} as CSSProperties}
+  <div className="studio-product-stage" data-wide-media={isDisplay || undefined} style={{"--photo-tone":safeColorHex} as CSSProperties}
    role="region" aria-label="Галерея товара" tabIndex={0}
    onPointerDown={handleGalleryPointerDown} onPointerUp={handleGalleryPointerUp} onPointerCancel={handleGalleryPointerCancel} onKeyDown={handleGalleryKeyDown}>
    <div className="studio-product-stage-top">
@@ -840,7 +843,7 @@ export function ProductDetailView({
    {mediaImages.length > 1 && <><button type="button" className="studio-gallery-arrow prev" aria-label="Предыдущее фото" onClick={showPreviousImage}><StoreIcon name="back"/></button><button type="button" className="studio-gallery-arrow next" aria-label="Следующее фото" onClick={showNextImage}><StoreIcon name="arrow"/></button></>}
    {activeImage && <button className="studio-gallery-zoom" type="button" onClick={()=>setPhotoZoom(true)} aria-label="Увеличить фото"><StoreIcon name="search"/><span>Увеличить</span></button>}
   </div>
-  {mediaImages.length > 1 ? <div className="studio-photo-thumbs" aria-label="Фотографии товара">{mediaImages.slice(0,8).map((src,index)=><button type="button" key={src+index} className="studio-photo-thumb" aria-current={index===activeImageIndex ? "true":undefined} aria-label={`Показать фото ${index+1}`} onClick={()=>setActiveImageIndex(index)}><StudioProductPhoto src={src} alt={`${product.name}, фото ${index+1}`}/></button>)}</div> : <div className="studio-gallery-caption"><span>{selectedColor ? `Цвет: ${selectedColor}` : "Выберите цвет, чтобы увидеть его фото"}</span><span>{mediaImages.length ? "Фото товара" : "Фото уточняется"}</span></div>}
+  {mediaImages.length > 1 ? <div className="studio-photo-thumbs" aria-label="Фотографии товара">{mediaImages.slice(0,8).map((src,index)=><button type="button" key={src+index} className="studio-photo-thumb" aria-current={index===activeImageIndex ? "true":undefined} aria-label={`Показать фото ${index+1}`} onClick={()=>setActiveImageIndex(index)}><StudioProductPhoto src={src} alt={`${product.name}, фото ${index+1}`}/></button>)}</div> : <div className="studio-gallery-caption"><span>{selectedColor ? `Цвет: ${selectedColor}` : colorOptions.length > 0 ? "Выберите цвет, чтобы увидеть его фото" : ""}</span><span>{mediaImages.length ? "Фото товара" : "Фото уточняется"}</span></div>}
  </div>
  <div id="product-purchase" className="studio-product-config" hidden={!content.visible("product-info")}>
   <div className="studio-config-head">
@@ -876,7 +879,7 @@ export function ProductDetailView({
    {splitMacMemory ? <>
     {ramOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Оперативная память <span>{selectedRam}</span></legend><div className="studio-choice-options">{ramOptions.map(ram=><button type="button" key={ram} aria-pressed={selectedRam===ram} onClick={()=>selectRam(ram)}>{ram}</button>)}</div></fieldset>}
     {storageOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Накопитель SSD <span>{selectedStorage}</span></legend><div className="studio-choice-options">{storageOptions.map(storage=><button type="button" key={storage} aria-pressed={selectedStorage===storage} disabled={!selectedRam} onClick={()=>selectStorage(storage)}>{storage}</button>)}</div></fieldset>}
-   </> : memoryOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Память <span>{selectedMemory}</span></legend><div className="studio-choice-options">{memoryOptions.map(position=><button type="button" key={position.memory} aria-pressed={selectedMemory===position.memory} disabled={!canSelectConfiguration({memory:position.memory})} onClick={()=>selectMemory(position.memory)}>{position.memory}</button>)}</div></fieldset>}
+   </> : memoryOptions.length > 0 && <fieldset className="studio-choice-group"><legend>{memoryLabel} <span>{selectedMemory}</span></legend><div className="studio-choice-options">{memoryOptions.map(position=><button type="button" key={position.memory} aria-pressed={selectedMemory===position.memory} disabled={!canSelectConfiguration({memory:position.memory})} onClick={()=>selectMemory(position.memory)}>{position.memory}</button>)}</div></fieldset>}
 
   </div>
   <div className="studio-purchase-panel">
@@ -886,11 +889,11 @@ export function ProductDetailView({
      <strong className="studio-product-price">{currentPrice}</strong>
      <span className="studio-price-caption studio-unit-price" aria-hidden={!(quantity>1 && finalUnitPrice>0)}>{quantity>1 && finalUnitPrice>0 ? `${formatPrice(finalUnitPrice)} за 1 шт.` : ""}</span>
     </div>
-    {activePosition && <span className="studio-stock-pill" data-available={canPurchase}>{getStatusName(activePosition.status)}{canPurchase ? ` · ${activePosition.stock} шт.` : ""}</span>}
+    {activePosition && <span className="studio-stock-pill" data-available={canPurchase}>{unitPrice > 0 ? getStatusName(activePosition.status) : "Наличие уточняется"}{canPurchase ? ` · ${activePosition.stock} шт.` : ""}</span>}
    </div>
    <div className="studio-discount-slot" aria-hidden={!positionDiscountQuote?.statusDiscount}>{positionDiscountQuote?.statusDiscount ? `Ваша цена · ${positionDiscountQuote.statusLabel} · скидка ${formatPrice(positionDiscountQuote.statusDiscount)}` : ""}</div>
    <div className="studio-purchase-state">
-    {!activePosition ? <div className="store-config-hint" role="status"><strong>Выберите конфигурацию</strong><span>{hasInvalidCompleteConfiguration ? "Такой комбинации нет. Измените один из параметров." : `Осталось выбрать: ${[colorOptions.length&&!selectedColor?"цвет":"",memoryOptions.length&&!selectedMemory?(splitMacMemory?(selectedRam?"накопитель SSD":"оперативную память"):"память"):"",simOptions.length&&!selectedSim?(separateMacVersion?(!selectedDiagonal&&diagonalOptions.length?"диагональ":"процессор"):versionLabel):""].filter(Boolean).join(", ") || "доступный вариант"}.`}</span></div> : !canPurchase ? <p className="studio-price-caption">Уточним наличие выбранной комплектации</p> :
+    {!activePosition ? <div className="store-config-hint" role="status"><strong>Выберите конфигурацию</strong><span>{hasInvalidCompleteConfiguration ? "Такой комбинации нет. Измените один из параметров." : `Осталось выбрать: ${[colorOptions.length&&!selectedColor?"цвет":"",memoryOptions.length&&!selectedMemory?(splitMacMemory?(selectedRam?"накопитель SSD":"оперативную память"):isDisplay?"диагональ":"память"):"",simOptions.length&&!selectedSim?(separateMacVersion?(!selectedDiagonal&&diagonalOptions.length?"диагональ":"процессор"):versionLabel):""].filter(Boolean).join(", ") || "доступный вариант"}.`}</span></div> : !canPurchase ? <p className="studio-price-caption">Уточним наличие выбранной комплектации</p> :
     <div className="studio-purchase-quantity"><span>Количество</span><div><button type="button" onClick={decreaseQuantity} disabled={quantity<=1} aria-label="Уменьшить количество">−</button><strong>{quantity}</strong><button type="button" onClick={increaseQuantity} disabled={quantity>=(activePosition?.stock??0)} aria-label="Увеличить количество">+</button></div></div>}
    </div>
    <div className="studio-purchase-actions">
