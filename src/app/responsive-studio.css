@@ -35,6 +35,8 @@
   .storefront .studio-sidebar:not([data-expanded=true]):not(:has(.studio-catalog-sidebar-filters)) :is(.studio-sidebar-primary,.studio-sidebar-categories) a,
   .storefront .studio-sidebar:not([data-expanded=true]):not(:has(.studio-catalog-sidebar-filters)) .studio-sidebar-support{justify-content:center;padding:8px;min-height:40px;border-radius:10px}
   .storefront .studio-sidebar:not([data-expanded=true]):not(:has(.studio-catalog-sidebar-filters)) .studio-sidebar-categories{padding-top:10px}
+  .storefront .studio-sidebar:not([data-expanded=true]):not(:has(.studio-catalog-sidebar-filters)) .studio-sidebar-highlight{border-radius:10px}
+  .storefront .studio-sidebar:not([data-expanded=true]):not(:has(.studio-catalog-sidebar-filters)) .studio-sidebar-categories .category-glyph{width:24px;height:24px}
   .storefront .studio-sidebar[data-expanded=true],.storefront .studio-sidebar:has(.studio-catalog-sidebar-filters){width:258px;padding:20px 15px 15px;box-shadow:10px 0 30px #00000018;overflow-x:hidden}
   .storefront .studio-sidebar[data-expanded=true] .studio-sidebar-toggle{justify-content:flex-start;padding:0 10px;font-size:12px}
   .storefront .studio-sidebar:not([data-expanded=true]):has(.studio-catalog-sidebar-filters) .studio-sidebar-toggle{display:none}

@@ -15,7 +15,32 @@ const glyphs: Record<string, ReactNode> = {
   tv: <><rect x="10" y="13" width="76" height="51" rx="5" fill="var(--category-fill)" /><rect x="17" y="20" width="62" height="37" rx="2" /><path d="m28 64-5 7M68 64l5 7M42 30l15 9-15 9z" /></>,
 };
 
-export function CategoryGlyph({ slug, className = "" }: { slug: string; className?: string }) {
+const navigationGlyphs: Record<string, ReactNode> = {
+  smartphones: <><rect x="6.5" y="2.5" width="11" height="19" rx="2.4" /><path d="M10 5h4m-3 13.8h2" /></>,
+  laptops: <><rect x="5" y="4.5" width="14" height="11" rx="1.5" /><path d="m5 15.5-2.5 4h19l-2.5-4m-9 2h4" /></>,
+  tablets: <><rect x="2.5" y="5" width="19" height="14" rx="2.2" /><path d="M18.5 11v2" /></>,
+  headphones: <><path d="M4.5 14v-2a7.5 7.5 0 0 1 15 0v2" /><rect x="3.5" y="12" width="4.5" height="8" rx="1.7" /><rect x="16" y="12" width="4.5" height="8" rx="1.7" /></>,
+  watches: <><path d="m9 6 .8-3.5h4.4L15 6m-6 12 .8 3.5h4.4L15 18m3-7h1.5" /><rect x="6.5" y="6" width="11" height="12" rx="3" /><path d="M12 9v3l2 1" /></>,
+  accessories: <><path d="M9 3v4m6-4v4M7 7h10v2.5a5 5 0 0 1-10 0V7zm5 7.5v3a3 3 0 0 0 3 3h4" /></>,
+  home: <><path d="m3 11 9-7.5 9 7.5M5 10v10h5v-6h4v6h5V10" /></>,
+  vacuums: <><circle cx="12" cy="12" r="8.5" /><path d="M4 15h16M9.5 8.5h5m-2.5 2.8h.01" /></>,
+  beauty: <><path d="M4 7h9l5.5 1.5v4L13 14H4a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2zm7 7-1.6 6H5.5l1-6m6.5-7v7m7.5-5h1.5m-1.5 3.5H22" /></>,
+  monitors: <><rect x="2.5" y="3.5" width="19" height="13" rx="1.8" /><path d="M12 16.5v4m-4.5 0h9" /></>,
+  gaming: <><path d="M8 7h8a4.5 4.5 0 0 1 4.3 3.3l1.3 4.4a2 2 0 0 1-3.3 2.1l-2.7-2.4H8.4l-2.7 2.4a2 2 0 0 1-3.3-2.1l1.3-4.4A4.5 4.5 0 0 1 8 7zM7 9.5v4m-2-2h4m5.5 0h.01m3-.9h.01" /></>,
+  tv: <><rect x="2.5" y="5" width="19" height="13" rx="2" /><path d="m7 18-1.5 2.5M17 18l1.5 2.5M10 9l5 2.5-5 2.5z" /></>,
+};
+
+export function CategoryGlyph({ slug, className = "", variant = "illustration" }: {
+  slug: string;
+  className?: string;
+  variant?: "illustration" | "navigation";
+}) {
+  if (variant === "navigation") {
+    return <svg className={`category-glyph ${className}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {navigationGlyphs[slug] ?? <path d="M3.5 3.5h6v6h-6zm11 0h6v6h-6zm-11 11h6v6h-6zm11 0h6v6h-6z" />}
+    </svg>;
+  }
+
   return <svg className={`category-glyph ${className}`} viewBox="0 0 96 82" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
     {glyphs[slug] ?? <><rect x="19" y="15" width="24" height="23" rx="5" fill="var(--category-fill)" /><rect x="53" y="15" width="24" height="23" rx="5" /><rect x="19" y="45" width="24" height="23" rx="5" /><rect x="53" y="45" width="24" height="23" rx="5" fill="var(--category-fill)" /></>}
   </svg>;

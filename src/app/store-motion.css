@@ -1,4 +1,8 @@
 @media (prefers-reduced-motion: no-preference) {
+  html[data-sidebar-motion] {
+    transition: --studio-sidebar-row 320ms cubic-bezier(.22, .76, .25, 1);
+  }
+
   .storefront {
     --store-motion-ease: cubic-bezier(.2, .7, .3, 1);
     --store-motion-select: 160ms var(--store-motion-ease);
@@ -42,7 +46,8 @@
     .faq-studio-topics button,
     .studio-mobile-menu a,
     .store-bottom-nav a,
-    .studio-rail-label
+    .studio-rail-label,
+    .studio-sidebar-primary a
   ) {
     transition:
       background-color var(--store-motion-select),

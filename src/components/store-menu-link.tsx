@@ -9,6 +9,7 @@ type StoreMenuLinkProps = Omit<
   "href" | "prefetch" | "onNavigate" | "onMouseEnter" | "onMouseLeave" | "onFocus" | "onBlur"
 > & {
   href: string;
+  showPendingIndicator?: boolean;
   onCatalogNavigate?: (href: string) => boolean;
 };
 
@@ -20,7 +21,7 @@ function MenuLinkStatus() {
   return pending ? <i className="store-menu-link-pending" aria-hidden="true" /> : null;
 }
 
-export function StoreMenuLink({ href, onCatalogNavigate, children, ...props }: StoreMenuLinkProps) {
+export function StoreMenuLink({ href, onCatalogNavigate, showPendingIndicator = true, children, ...props }: StoreMenuLinkProps) {
   const router = useRouter();
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const localCatalog = Boolean(onCatalogNavigate && (href === "/catalog" || href.startsWith("/catalog/")));
@@ -60,7 +61,7 @@ export function StoreMenuLink({ href, onCatalogNavigate, children, ...props }: S
       }}
     >
       {children}
-      <MenuLinkStatus />
+      {showPendingIndicator && <MenuLinkStatus />}
     </Link>
   );
 }
