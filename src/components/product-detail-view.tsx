@@ -3,6 +3,7 @@ import { toggleConfiguration } from "@/lib/product-configuration";
 import { useDockHeight } from "@/components/use-dock-height";
 
 import Link from "next/link";
+import { useCollectionFavorites } from "@/components/use-collection-favorites";
 import { usePageContent, PageExtras } from "@/components/page-content";
 import { useStoreSettings } from "@/components/store-settings";
 import Image from "@/components/store-image";
@@ -123,33 +124,6 @@ function hasProductStory(product: ProductCard) {
  );
 }
 
-function getFavoriteSlugs() {
- try {
- const saved = localStorage.getItem("netizen-favorite-slugs");
- const parsed = saved ? JSON.parse(saved) : [];
-
- return Array.isArray(parsed)
- ? parsed.filter((slug): slug is string => typeof slug === "string")
- : [];
- } catch {
- return [] as string[];
- }
-}
-
-function saveFavoriteSlugs(slugs: string[]) {
- const normalizedSlugs = Array.from(new Set(slugs));
-
- localStorage.setItem(
- "netizen-favorite-slugs",
- JSON.stringify(normalizedSlugs),
- );
- localStorage.setItem(
- "netizen-favorites-count",
- String(normalizedSlugs.length),
- );
- window.dispatchEvent(new Event("netizen-favorites-updated"));
-}
-
 function StudioProductPhoto({ src, alt, color, className = "" }: { src?: string; alt: string; color?: string; className?: string }) {
  const [failedSrc, setFailedSrc] = useState("");
  return src && failedSrc !== src ? <Image src={src} alt={alt} quality={85} width={900} height={900} priority={className==="studio-product-main-photo"} sizes={className==="studio-product-main-photo"?"(max-width: 799px) 90vw, 45vw":"110px"} draggable={false} className={className} onError={() => setFailedSrc(src)} /> :
@@ -181,7 +155,8 @@ export function ProductDetailView({
  const [studioTab, setStudioTab] = useState<"description" | "specs" | "community">("description");
  const [photoZoom, setPhotoZoom] = useState(false);
  const [addedToCart, setAddedToCart] = useState(false);
- const [isFavorite, setIsFavorite] = useState(false);
+ const { slugs: favoriteSlugs, toggle: toggleFavorite } = useCollectionFavorites();
+ const isFavorite = favoriteSlugs.includes(product.slug);
  const [activeImageIndex, setActiveImageIndex] = useState(0);
  const [quoteState, setQuoteState] = useState<{ sku: string; quantity: number; quote: PositionDiscountQuote } | null>(null);
  const [community, setCommunity] = useState<ProductCommunity | null>(null);
@@ -661,20 +636,6 @@ export function ProductDetailView({
  const visibleCommunity = site?.productPage?.showProductFaq !== false;
 
 
- useEffect(() => {
- setIsFavorite(getFavoriteSlugs().includes(product.slug));
- }, [product.slug]);
-
- function toggleFavorite() {
- const favoriteSlugs = getFavoriteSlugs();
- const nextSlugs = favoriteSlugs.includes(product.slug)
- ? favoriteSlugs.filter((slug) => slug !== product.slug)
- : [...favoriteSlugs, product.slug];
-
- saveFavoriteSlugs(nextSlugs);
- setIsFavorite(nextSlugs.includes(product.slug));
- }
-
  function canSelectConfiguration(nextSelection: {
  color?: string;
  memory?: string;
@@ -878,7 +839,7 @@ export function ProductDetailView({
   <div className="studio-config-head">
    <div hidden={content.settings("product-info").showBrand === false} className="studio-product-eyebrow">{product.brand} / {categoryName}</div>
    <div className="studio-config-actions">
-    <button type="button" aria-label={isFavorite ? "Убрать из избранного" : "В избранное"} aria-pressed={isFavorite} title="Избранное" onClick={toggleFavorite}><StoreIcon name="heart"/></button>
+    <button type="button" aria-label={isFavorite ? "Убрать из избранного" : "В избранное"} aria-pressed={isFavorite} title="Избранное" onClick={()=>toggleFavorite(product.slug,product)}><StoreIcon name="heart"/></button>
     <button type="button" aria-label="Скопировать ссылку" title="Поделиться" onClick={()=>void copyConfigurationLink()}><ShareIcon/></button>
    </div>
   </div>

@@ -10,6 +10,7 @@ import { SiteHeader } from "@/components/site-header";
 import { CategoryGlyph } from "@/components/category-glyph";
 import { categoryArtwork } from "@/lib/category-artwork";
 import { SiteFooter } from "@/components/site-footer";
+import { useCollectionFavorites } from "@/components/use-collection-favorites";
 import { ProductCarousel } from "@/components/product-carousel";
 import { usePageContent, PageExtras } from "@/components/page-content";
 import { useStoreSettings } from "@/components/store-settings";
@@ -1125,20 +1126,8 @@ export function CatalogView({
  if(priceFrom||priceTo) desktopChips.push({key:"price",label:[priceFrom&&"от "+priceFrom+" ₽",priceTo&&"до "+priceTo+" ₽"].filter(Boolean).join(" "),clear:()=>{setPriceFrom("");setPriceTo("")}});
  if(onlyPopular) desktopChips.push({key:"popular",label:"Популярные",clear:()=>setOnlyPopular(false)});
  if(searchQuery.trim()) desktopChips.push({key:"search",label:searchQuery.trim(),clear:()=>setSearchQuery("")});
- const [favoriteSlugs,setFavoriteSlugs] = useState<string[]>([]);
- useEffect(()=>{
-  const sync=()=>{try{const value=JSON.parse(localStorage.getItem("netizen-favorite-slugs")||"[]");setFavoriteSlugs(Array.isArray(value)?value.filter((item):item is string=>typeof item==="string"):[])}catch{}};
-  sync();window.addEventListener("netizen-favorites-updated",sync);window.addEventListener("storage",sync);
-  return()=>{window.removeEventListener("netizen-favorites-updated",sync);window.removeEventListener("storage",sync)};
- },[]);
- function toggleCatalogFavorite(slug:string){
-  let current=favoriteSlugs;
-  try{const saved=JSON.parse(localStorage.getItem("netizen-favorite-slugs")||"[]");if(Array.isArray(saved))current=saved.filter((item):item is string=>typeof item==="string")}catch{}
-  const next=Array.from(new Set(current.includes(slug)?current.filter(item=>item!==slug):[...current,slug]));
-  setFavoriteSlugs(next);
-  try{localStorage.setItem("netizen-favorite-slugs",JSON.stringify(next));localStorage.setItem("netizen-favorites-count",String(next.length));window.dispatchEvent(new Event("netizen-favorites-updated"))}catch{}
- }
- const studioCard = (product:ProductModel,href?:string) => <StudioCatalogCard key={product.slug} product={product} href={href} favorite={favoriteSlugs.includes(product.slug)} onToggleFavorite={()=>toggleCatalogFavorite(product.slug)}/>;
+ const { slugs: favoriteSlugs, toggle: toggleCatalogFavorite } = useCollectionFavorites();
+ const studioCard = (product:ProductModel,href?:string) => <StudioCatalogCard key={product.slug} product={product} href={href} favorite={favoriteSlugs.includes(product.slug)} onToggleFavorite={()=>toggleCatalogFavorite(product.slug,product)}/>;
  return (
  <main className="storefront storefront-page store-catalog-studio min-h-screen">
  <div className="w-full">

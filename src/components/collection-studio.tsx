@@ -45,11 +45,11 @@ export function FeaturedArrival({product,favorite,onToggleFavorite}:{product:Col
   </article>;
 }
 
-export function ArrivalShowcase({arrivals,favoriteSlugs,onToggleFavorite}:{arrivals:CollectionArrival[];favoriteSlugs:string[];onToggleFavorite:(slug:string)=>void}) {
+export function ArrivalShowcase({arrivals,favoriteSlugs,onToggleFavorite}:{arrivals:CollectionArrival[];favoriteSlugs:string[];onToggleFavorite:(slug:string,product:CollectionArrival)=>void}) {
   const [featured,...rest]=arrivals;
   if(!featured)return <CollectionEmpty kind="new"/>;
   return <section className="studio-new-showcase" aria-label="Новые поступления">
-    <FeaturedArrival product={featured} favorite={favoriteSlugs.includes(featured.slug)} onToggleFavorite={()=>onToggleFavorite(featured.slug)}/>
-    {rest.length>0&&<><div className="studio-new-grid-heading"><h2>Ещё новинки</h2><span>{catalogResultLabel(rest.length)}</span></div><div className="store-catalog-grid studio-collection-grid">{rest.map(product=><StudioCatalogCard key={product.slug} product={product} favorite={favoriteSlugs.includes(product.slug)} onToggleFavorite={()=>onToggleFavorite(product.slug)}/>)}</div></>}
+    <FeaturedArrival product={featured} favorite={favoriteSlugs.includes(featured.slug)} onToggleFavorite={()=>onToggleFavorite(featured.slug,featured)}/>
+    {rest.length>0&&<><div className="studio-new-grid-heading"><h2>Ещё новинки</h2><span>{catalogResultLabel(rest.length)}</span></div><div className="store-catalog-grid studio-collection-grid">{rest.map(product=><StudioCatalogCard key={product.slug} product={product} favorite={favoriteSlugs.includes(product.slug)} onToggleFavorite={()=>onToggleFavorite(product.slug,product)}/>)}</div></>}
   </section>;
 }

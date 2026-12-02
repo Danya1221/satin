@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { StoreProduct } from "@/components/store-product-card";
+import { forgetFavoriteCard, saveFavoriteCard } from "@/lib/favorite-card-cache";
 
 function readSlugs(): string[] | null {
   try {
@@ -19,10 +21,12 @@ export function useCollectionFavorites() {
     window.addEventListener("storage",sync);
     return()=>{window.removeEventListener("netizen-favorites-updated",sync);window.removeEventListener("storage",sync)};
   },[]);
-  function toggle(slug:string) {
+  function toggle(slug:string, product?:StoreProduct) {
     const current=readSlugs()??slugs;
     const next=current.includes(slug)?current.filter(value=>value!==slug):[...current,slug];
     setSlugs(next);
+    if (current.includes(slug)) forgetFavoriteCard(slug);
+    else if (product) saveFavoriteCard(product);
     try {
       localStorage.setItem("netizen-favorite-slugs",JSON.stringify(next));
       localStorage.setItem("netizen-favorites-count",String(next.length));

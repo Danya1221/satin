@@ -7,6 +7,7 @@ import type { StoreProduct } from "@/components/store-product-card";
 import { StudioCatalogCard } from "@/components/catalog-studio";
 import { CollectionHeader, CollectionEmpty } from "@/components/collection-studio";
 import { useCollectionFavorites } from "@/components/use-collection-favorites";
+import { FAVORITE_CARD_MAX_AGE, forgetFavoriteCard, readFavoriteCard, saveFavoriteCard } from "@/lib/favorite-card-cache";
 
 async function loadFavorites(slugs: string[], signal: AbortSignal) {
   const requests = [];
@@ -26,7 +27,11 @@ export default function FavoritesPage() {
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const { slugs, toggle, ready } = useCollectionFavorites();
-  const pending = useMemo(() => slugs.filter(slug => !loaded.has(slug)), [slugs, loaded]);
+  const cached = useMemo(() => new Map(slugs.map(slug => [slug, readFavoriteCard(slug)])), [slugs]);
+  const pending = useMemo(() => slugs.filter(slug => {
+    const preview = cached.get(slug);
+    return !loaded.has(slug) && (!preview || Date.now() - preview.savedAt > FAVORITE_CARD_MAX_AGE);
+  }), [slugs, loaded, cached]);
 
   useEffect(() => {
     if (!pending.length) return;
@@ -35,21 +40,24 @@ export default function FavoritesPage() {
     loadFavorites(pending, controller.signal)
       .then(products => {
         if (controller.signal.aborted) return;
-        setLoaded(previous => {
-          const next = new Map(previous);
-          for (const product of products) next.set(product.slug, product);
-          for (const slug of pending) if (!next.has(slug)) next.set(slug, null);
-          return next;
+        const received = new Map(products.map(product => [product.slug, product]));
+        const freshCards = pending.map(slug => {
+          const product = received.get(slug) ?? null;
+          if (product) saveFavoriteCard(product);
+          else forgetFavoriteCard(slug);
+          return [slug, product] as const;
         });
+        setLoaded(previous => new Map([...previous, ...freshCards]));
       })
       .catch(() => { if (!controller.signal.aborted) setError(true); });
     return () => controller.abort();
   }, [pending, attempt]);
 
-  const loading = !ready || pending.length > 0;
-  const favorites = [...loaded.values()].filter((product): product is StoreProduct =>
-    product !== null && slugs.includes(product.slug)
-  );
+  const loading = !ready || pending.some(slug => !cached.get(slug));
+  const favorites = slugs.flatMap(slug => {
+    const product = loaded.has(slug) ? loaded.get(slug) : cached.get(slug)?.product;
+    return product ? [product] : [];
+  });
 
   return (
     <main className="storefront storefront-page store-catalog-studio store-collection-studio store-favorites-studio">
@@ -66,7 +74,7 @@ export default function FavoritesPage() {
               ))}
             </div>
           )}
-          {loading && error ? (
+          {pending.length > 0 && error ? (
             <div className="studio-collection-state" role="alert">
               Не удалось загрузить сохранённые товары. <button className="store-text-link" type="button" onClick={() => setAttempt(value => value + 1)}>Повторить</button>
             </div>
