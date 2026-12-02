@@ -9,7 +9,12 @@ export async function GET(request: NextRequest) {
   if (!isPageKey(page)) return NextResponse.json({ error: "Страница не найдена." }, { status: 404 });
   try {
     const blocks = await getPageBlocks(page);
-    const needsCatalog = page === "new" || blocks.some(block => block.enabled && ["category-grid", "product-carousel", "popular-products", "new-arrivals"].includes(block.type));
+    const needsCatalog = page === "new" || blocks.some(block =>
+      block.enabled && (
+        ["product-carousel", "popular-products", "new-arrivals"].includes(block.type) ||
+        (block.type === "category-grid" && page !== "catalog")
+      )
+    );
     const [catalog, banners, benefits] = await Promise.all([
       needsCatalog ? getPublicCatalogData() : null,
       getSiteBanners({ activeOnly: true }), getSiteBenefits({ activeOnly: true, placement: "store" }),

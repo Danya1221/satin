@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { CategoryGlyph } from "@/components/category-glyph";
 import { categoryArtwork } from "@/lib/category-artwork";
 import { StoreIcon } from "@/components/store-icon";
@@ -20,18 +20,69 @@ function CategoryRailArt({category}: {category: RailCategory}) {
 
 export function CatalogCategoryRail({categories,selectedId,onSelect}:{categories:RailCategory[];selectedId:string|null;onSelect:(id:string|null)=>void}) {
   const railRef = useRef<HTMLDivElement>(null);
-  const [scrollState,setScrollState] = useState({before:false,after:false});
-  function updateScroll(){
-    const rail=railRef.current;
-    if(rail) setScrollState({before:rail.scrollLeft>2,after:rail.scrollLeft+rail.clientWidth<rail.scrollWidth-2});
+  const drag = useRef<{ pointerId: number; x: number; scrollLeft: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  const [scrollState, setScrollState] = useState({ before: false, after: false });
+
+  function updateScroll() {
+    const rail = railRef.current;
+    if (!rail) return;
+    const before = rail.scrollLeft > 2;
+    const after = rail.scrollLeft + rail.clientWidth < rail.scrollWidth - 2;
+    setScrollState(previous => previous.before === before && previous.after === after ? previous : { before, after });
   }
-  useEffect(()=>{
-    const rail=railRef.current;
-    if(!rail)return;
-    const observer=new ResizeObserver(updateScroll);
-    observer.observe(rail);updateScroll();
-    return()=>observer.disconnect();
-  },[categories.length]);
+
+  useEffect(() => {
+    const rail = railRef.current;
+    if (!rail) return;
+
+    function wheel(event: WheelEvent) {
+      if (event.ctrlKey || event.shiftKey || Math.abs(event.deltaX) >= Math.abs(event.deltaY)) return;
+      const element = railRef.current;
+      if (!element) return;
+      const scale = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientWidth : 1;
+      const max = element.scrollWidth - element.clientWidth;
+      const next = Math.max(0, Math.min(max, element.scrollLeft + event.deltaY * scale));
+      if (Math.abs(next - element.scrollLeft) < 1) return;
+      event.preventDefault();
+      element.scrollLeft = next;
+    }
+
+    const observer = new ResizeObserver(updateScroll);
+    observer.observe(rail);
+    rail.addEventListener("wheel", wheel, { passive: false });
+    updateScroll();
+    return () => {
+      observer.disconnect();
+      rail.removeEventListener("wheel", wheel);
+    };
+  }, [categories.length]);
+
+  function startDrag(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "mouse" || event.button !== 0) return;
+    const rail = event.currentTarget;
+    if (rail.scrollWidth <= rail.clientWidth) return;
+    drag.current = { pointerId: event.pointerId, x: event.clientX, scrollLeft: rail.scrollLeft };
+  }
+
+  function moveDrag(event: PointerEvent<HTMLDivElement>) {
+    const start = drag.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    const rail = event.currentTarget;
+    const distance = event.clientX - start.x;
+    if (!rail.hasPointerCapture(event.pointerId)) {
+      if (Math.abs(distance) < 6) return;
+      rail.setPointerCapture(event.pointerId);
+      setDragging(true);
+    }
+    rail.scrollLeft = start.scrollLeft - distance;
+  }
+
+  function endDrag() {
+    drag.current = null;
+    setDragging(false);
+  }
+
   useEffect(()=>{
     const rail=railRef.current;
     const selected=rail?.querySelector<HTMLElement>('[aria-pressed="true"]');
@@ -52,9 +103,22 @@ export function CatalogCategoryRail({categories,selectedId,onSelect}:{categories
       <button type="button" aria-label="Предыдущие категории" disabled={!scrollState.before} onClick={()=>scrollRail(-1)}><StoreIcon name="back"/></button>
       <button type="button" aria-label="Следующие категории" disabled={!scrollState.after} onClick={()=>scrollRail(1)}><StoreIcon name="arrow"/></button>
     </div></div>
-    <div className="studio-catalog-rail" ref={railRef} onScroll={updateScroll}>
+    <div
+      className="studio-catalog-rail"
+      data-dragging={dragging}
+      ref={railRef}
+      onScroll={updateScroll}
+      onPointerDown={startDrag}
+      onPointerMove={moveDrag}
+      onPointerUp={endDrag}
+      onPointerCancel={endDrag}
+      onLostPointerCapture={endDrag}
+      onPointerLeave={event => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) endDrag();
+      }}
+    >
       {categories.map(category=><button type="button" key={category.id} aria-pressed={category.id===selectedId} className="studio-catalog-rail-card" onClick={()=>onSelect(category.id)}>
-        <CategoryRailArt category={category}/><span className="studio-rail-mobile-glyph"><CategoryGlyph slug={category.slug||category.id}/></span><span className="studio-rail-label">{category.name}</span>
+        <span className="studio-rail-media"><CategoryRailArt category={category}/></span><span className="studio-rail-mobile-glyph"><CategoryGlyph slug={category.slug||category.id}/></span><span className="studio-rail-label">{category.name}</span>
       </button>)}
     </div>
   </section>;

@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { HomeModule, type HomePayload } from "@/app/home-client";
 import type { PageKey, PageBlockType } from "@/lib/page-builder-db";
 const requests = new Map<string, { time: number; promise: Promise<HomePayload | null> }>();
-export function usePageContent(page: PageKey) {
-  const [data, setData] = useState<HomePayload | null>(null);
+export function usePageContent(page: PageKey, initialData?: HomePayload) {
+  const [data, setData] = useState<HomePayload | null>(initialData ?? null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -15,9 +15,10 @@ export function usePageContent(page: PageKey) {
     }
     const refresh = () => reload(true);
     const onStorage = (event: StorageEvent) => { if (event.key === "store-settings-updated") refresh(); };
-    reload(); window.addEventListener("store-settings-updated", refresh); window.addEventListener("storage", onStorage);
+    if (!initialData || attempt > 0) reload();
+    window.addEventListener("store-settings-updated", refresh); window.addEventListener("storage", onStorage);
     return () => { active = false; window.removeEventListener("store-settings-updated", refresh); window.removeEventListener("storage", onStorage); };
-  }, [page, attempt]);
+  }, [page, attempt, initialData]);
   const block = (type: PageBlockType) => data?.pageBlocks?.find(item => item.type === type);
   return {
     data, failed, retry: () => { requests.delete(page); setFailed(false); setAttempt(value => value + 1); },

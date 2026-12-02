@@ -33,7 +33,7 @@ type CatalogViewProps = {
  categoryId?: string;
  initialBrand?: string;
  productsData?: CatalogProductBase[];
- positionsData?: CatalogPositionBase[];
+ positionsData?: ProductPosition[];
  categoriesData?: CategoryItem[];
 };
 
@@ -54,7 +54,7 @@ type ProductModel = CatalogProductBase & {
  maxPrice: number;
 };
 
-type ProductPosition = CatalogPositionBase;
+type ProductPosition = Omit<CatalogPositionBase, "seoTitle" | "seoDescription">;
 
 type CatalogPosition = ProductPosition & {
  product: ProductModel;

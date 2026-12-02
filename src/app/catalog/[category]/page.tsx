@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { CatalogView } from "@/components/catalog-view";
-import { getPublicCatalogData } from "@/lib/public-catalog-db";
+import { catalogViewData, getPublicCatalogData } from "@/lib/public-catalog-db";
 import {
   getPublicCategoryBySlug,
   getPublicCategorySlugs,
@@ -63,9 +63,7 @@ export default async function CatalogCategoryPage({
       key={initialBrand ?? ""}
       initialBrand={initialBrand}
       categoryId={activeCategory.slug}
-      productsData={catalog.products}
-      positionsData={catalog.positions}
-      categoriesData={catalog.categories}
+      {...catalogViewData(catalog)}
     />
   );
 }

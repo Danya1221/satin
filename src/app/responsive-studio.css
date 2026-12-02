@@ -115,7 +115,7 @@
   .store-catalog-studio .studio-catalog-model .store-product-photo{aspect-ratio:1.22}
   .studio-catalog-favorite{width:38px;height:38px;top:7px;right:7px}
   .studio-catalog-favorite svg{width:21px;height:21px}
-  .studio-catalog-rail-card{flex-basis:132px;height:87px}
+  .studio-catalog-rail-card{flex-basis:132px;height:102px}
   .studio-catalog-rail-controls>button{width:34px;height:34px}
   .studio-catalog-chips button{min-height:34px}
   .storefront .studio-collection-header{padding:14px 0 19px}
@@ -304,7 +304,7 @@
   .studio-catalog-rail-controls>button{width:33px;height:33px}
   .studio-catalog-rail{gap:7px;padding-bottom:5px}
   .studio-catalog-rail-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;flex:0 0 calc((100% - 17px) / 3.25);height:72px;border:1px solid var(--border);background:var(--card);text-align:center;border-radius:9px;padding:7px 3px}
-  .studio-catalog-rail-card img,.studio-catalog-rail-card::after,.studio-catalog-rail-card .studio-rail-glyph{display:none}
+  .studio-catalog-rail-card .studio-rail-media{display:none}
   .studio-rail-mobile-glyph{display:grid;place-items:center;width:27px;height:27px;color:var(--main)}
   .studio-rail-mobile-glyph .category-glyph{width:26px;height:26px;max-width:none;padding:0;color:currentColor;--category-fill:transparent}
   .studio-rail-label{position:static;color:var(--main);font-size:10.5px;text-shadow:none;line-height:1.15;max-width:100%}

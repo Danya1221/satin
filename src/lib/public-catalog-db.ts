@@ -281,6 +281,14 @@ export async function getPublicCatalogData(): Promise<PublicCatalogData> {
   };
 }
 
+export function catalogViewData(catalog: PublicCatalogData) {
+  return {
+    productsData: catalog.products.map(({ descriptionBlocks, characteristics, promoImage, ...product }) => product),
+    positionsData: catalog.positions.map(({ seoTitle, seoDescription, relatedProductIds, ...position }) => position),
+    categoriesData: catalog.categories,
+  };
+}
+
 export async function getPublicProductBySlug(slug: string) {
   slug = decodeRouteSegment(slug);
   let resolvedSku = "";
