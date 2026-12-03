@@ -168,11 +168,34 @@
 }
 
 @media (max-width: 520px) {
+  .faq-studio {
+    gap: 14px;
+    margin-top: 0;
+  }
+
+  .faq-studio-intro {
+    gap: 12px;
+    padding: 18px;
+    border: 0;
+    border-radius: 20px;
+  }
+
+  .faq-studio-intro p {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+
+  .faq-studio-actions {
+    gap: 4px 12px;
+  }
+
   .faq-studio-guides button {
     flex-direction: column;
     justify-content: center;
     min-height: 80px;
     gap: 6px;
+    border-color: transparent;
+    border-radius: 14px;
     text-align: center;
   }
 

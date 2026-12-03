@@ -499,10 +499,11 @@ test('Adaptive header exposes the primary mobile destinations and a category men
  assert(!html.includes('studio-delivery-link'));
  assert(!html.includes('href="/delivery"'));
  const mobile=html.match(/<nav[^>]+class="store-bottom-nav"[\s\S]*?<\/nav>/)?.[0];
- for(const [href,label] of [['/','Главная'],['/catalog','Каталог'],['/favorites','Избранное'],['/cart','Корзина'],['/profile','Профиль']]){
+ for(const [href,label] of [['/','Главная'],['/catalog','Каталог'],['/new','Новинки'],['/favorites','Избранное'],['/cart','Корзина']]){
   assert(mobile.includes('href="'+href+'"'));
   assert(mobile.includes(label));
  }
+ assert.match(html,/studio-mobile-menu-panel[\s\S]*?href="\/profile"/);
  assert(html.includes('href="/help"'));
  assert(html.includes('href="/catalog/smartphones"'));
 });

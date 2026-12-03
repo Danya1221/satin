@@ -16,13 +16,12 @@ import { useStoreSettings, storeContact, type PublicStoreSettings } from "@/comp
 type AuthMode = "login" | "register";
 type HeaderAuthUser = { role: "customer" | "admin"; profile?: { name?: string; lastName?: string; phone?: string; email?: string } };
 type SearchProduct = { slug: string; name: string; brand: string; image: string; price: string; href?: string; configuration?: string; colorHex?: string };
-const bottomNav: { key: "Home" | "Catalog" | "New" | "Favorites" | "Cart" | "Profile"; label: string; href: string; icon: StoreIconName }[] = [
+const bottomNav: { key: "Home" | "Catalog" | "New" | "Favorites" | "Cart"; label: string; href: string; icon: StoreIconName }[] = [
   { key: "Home", label: "Главная", href: "/", icon: "home" },
   { key: "Catalog", label: "Каталог", href: "/catalog", icon: "grid" },
   { key: "New", label: "Новинки", href: "/new", icon: "sparkles" },
   { key: "Favorites", label: "Избранное", href: "/favorites", icon: "heart" },
   { key: "Cart", label: "Корзина", href: "/cart", icon: "bag" },
-  { key: "Profile", label: "Профиль", href: "/profile", icon: "user" },
 ];
 
 export function SiteHeader({ initialCategories, initialSettings, catalogSidebar, onCatalogNavigate }: { initialCategories?: HeaderCategory[]; initialSettings?: PublicStoreSettings; catalogSidebar?: ReactNode; onCatalogNavigate?: (href: string) => boolean } = {}) {
@@ -256,11 +255,15 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
     </header>
     <nav ref={bottomDock} className="store-bottom-nav" aria-label="Мобильное меню">
       {bottomNav.map(item => {
-        const custom = item.key === "Favorites" || item.key === "Profile" ? undefined : site?.branding?.[`navIcon${item.key}`];
-        const href = item.key === "Profile" ? accountHref : item.href;
-        return <StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={item.key} href={href} aria-current={isActive(href) ? "page" : undefined}>
-          {custom && /^(\/|https?:\/\/|data:image\/)/i.test(custom) ? <img className="store-bottom-custom-icon" src={custom} alt="" width={22} height={22} /> : <StoreIcon name={item.icon} />}
-          <span>{item.label}</span>{item.key === "Cart" && cartCount > 0 && <span className="store-count">{cartCount > 99 ? "99+" : cartCount}</span>}
+        const custom = item.key === "Favorites" ? undefined : site?.branding?.[`navIcon${item.key}`];
+        const isCart = item.key === "Cart";
+        const current = isActive(item.href) || (item.key === "Catalog" && pathname.startsWith("/product/"));
+        return <StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={item.key} href={item.href} aria-current={current ? "page" : undefined} aria-label={isCart && cartCount > 0 ? `Корзина, товаров: ${cartCount}` : undefined}>
+          <span className="store-bottom-icon" aria-hidden="true">
+            {custom && /^(\/|https?:\/\/|data:image\/)/i.test(custom) ? <img className="store-bottom-custom-icon" src={custom} alt="" width={22} height={22} /> : <StoreIcon name={item.icon} />}
+            {isCart && cartCount > 0 && <span className="store-count">{cartCount > 99 ? "99+" : cartCount}</span>}
+          </span>
+          <span>{item.label}</span>
         </StoreMenuLink>;
       })}
     </nav>

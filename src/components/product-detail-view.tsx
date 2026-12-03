@@ -932,10 +932,10 @@ export function ProductDetailView({
   {!selectionSummary && product.shortDescription && <p className="studio-product-subtitle">{product.shortDescription}</p>}
   {visibleCommunity && <div className="studio-product-review-line"><button type="button" onClick={scrollToCommunity}>{(community?.summary.reviewsCount ?? 0)>0 ? `★ ${community?.summary.rating.toFixed(1)} · ${community?.summary.reviewsCount} отзывов` : "Отзывы"}</button><span>·</span><button type="button" onClick={()=>setShowQuestionForm(v=>!v)}>{community?.summary.questionsCount ?? 0} вопросов</button></div>}
   {communityMessage && <p className="studio-product-notice" role="status">{communityMessage}</p>}
-  <div id="product-options" className="studio-config-options">
+  <div id="product-options" className="studio-config-options" tabIndex={-1} role="group" aria-label="Параметры товара">
 
    {colorOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Цвет <span>{selectedColor || "Выберите цвет"}</span></legend>
-    <div className="studio-color-options">{colorOptions.map(position => {
+    <div className="studio-color-options" data-scrollable={colorOptions.length > 4 || undefined}>{colorOptions.map(position => {
      const isActive = selectedColor === position.color;
      const photo = versionPositions.find(variant => variant.color===position.color && variant.images?.length)?.images[0]
       ?? (position.color === onlyModelColor ? modelPhotos[0] : undefined);
@@ -1438,7 +1438,16 @@ export function ProductDetailView({
  ) : null}
  <PageExtras content={content} />
  <SiteFooter />
- <div ref={purchaseDock} hidden={!content.visible("product-info")} className="store-mobile-purchase" aria-label="Покупка товара"><div><small>{selectionSummary || "Выберите параметры"}</small><strong>{currentPrice}</strong></div>{canPurchase ? <button type="button" className="store-button" onClick={handleAddToCart}>{addedToCart ? "Добавлено ✓" : "В корзину"}</button> : activePosition ? <Link className="store-button" href={supportHref}>Уточнить</Link> : <button type="button" className="store-button" onClick={()=>document.getElementById("product-options")?.scrollIntoView({behavior:"smooth",block:"start"})}>Выбрать</button>}</div>
+ <div ref={purchaseDock} hidden={!content.visible("product-info")} className="store-mobile-purchase" aria-label="Покупка товара" data-configured={Boolean(activePosition)}>
+   <div>{selectionSummary && <small>{selectionSummary}</small>}<strong>{currentPrice}</strong></div>
+   {canPurchase ? <button type="button" className="store-button" onClick={handleAddToCart}>{addedToCart ? "Добавлено ✓" : "В корзину"}</button>
+    : activePosition ? <Link className="store-button" href={supportHref}>Уточнить наличие</Link>
+    : <button type="button" className="store-button" aria-controls="product-options" onClick={() => {
+        const options = document.getElementById("product-options");
+        options?.focus({ preventScroll: true });
+        options?.scrollIntoView({ block: "start" });
+      }}>Выбрать вариант</button>}
+ </div>
  </div>
  </main>
  );
