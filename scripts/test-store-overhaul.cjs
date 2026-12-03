@@ -146,8 +146,9 @@ test('Home categories use editorial artwork, preserve uploaded images, and fall 
   assert(html.includes('studio-directory-grid'));
   assert(!html.includes('Следующие категории'));
   assert(html.includes('showroom-nav-dropdown'));
-  assert(html.includes('/studio/categories/smartphones.webp') || html.includes('%2Fstudio%2Fcategories%2Fsmartphones.webp'));
-  assert(html.includes('/studio/categories/laptops.webp') || html.includes('%2Fstudio%2Fcategories%2Flaptops.webp'));
+  assert(html.includes('/studio/phone-silver.webp') || html.includes('%2Fstudio%2Fphone-silver.webp'));
+  assert(html.includes('/studio/laptop-blue.webp') || html.includes('%2Fstudio%2Flaptop-blue.webp'));
+  assert(html.includes('studio-directory-featured')); assert(html.includes('studio-directory-index'));
   assert(html.includes('category-glyph'));
   assert(html.includes('data-has-image="true"'));
   assert(html.includes('technology-hero.webp'));
@@ -208,6 +209,23 @@ test('Studio lower homepage preserves editable benefits, links, thumbnails and f
  assert(html.includes('studio-trust-grid')); assert(html.includes('Наши преимущества')); assert(html.includes('Своя гарантия')); assert(html.includes('custom-benefit.webp'));
  assert(html.includes('studio-service-cta')); assert(html.includes('studio-service-faq')); assert(!html.includes('studio-service-card-blue')); assert(!html.includes('data-featured="true"')); assert(html.includes('Помощь покупателям'));
  assert(html.includes('studio-theme-switch')); assert(html.includes('aria-label="Светлая тема"')); assert(html.includes('aria-label="Тёмная тема"'));
+});
+
+test('Compound iPad choices resolve the original variants and clear only conflicting options', () => {
+ const { parseTabletVersion, toggleConfiguration } = require('../src/lib/product-configuration.ts');
+ const old = '11″ · M4 · Wi-Fi';
+ const next = '13″ · M5 · Wi-Fi + Cellular';
+ const previousVersion = parseTabletVersion(old);
+ const nextVersion = parseTabletVersion(next);
+ assert.deepEqual(previousVersion, {diagonal:'11″',chip:'M4',connection:'Wi-Fi'});
+ assert.deepEqual(nextVersion, {diagonal:'13″',chip:'M5',connection:'Wi-Fi + Cellular'});
+ assert.deepEqual(parseTabletVersion('A17 Pro · Wi-Fi + Cellular'),{diagonal:'',chip:'A17 Pro',connection:'Wi-Fi + Cellular'});
+ assert.equal(parseTabletVersion('Custom edition'),null);
+ const input = {color:'Silver',memory:'256GB',...previousVersion};
+ const options = [input,{color:'Silver',memory:'256GB',...nextVersion}];
+ assert.deepEqual(toggleConfiguration(input,'chip','M5',options),{
+  color:'Silver',memory:'256GB',diagonal:'',chip:'M5',connection:'',
+ });
 });
 
 test('Navigation payload contains only active categories and omits image data', async () => {

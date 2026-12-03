@@ -1,5 +1,5 @@
 "use client";
-import { toggleConfiguration } from "@/lib/product-configuration";
+import { emptyTabletVersion, parseTabletVersion, storageSizeInGb, toggleConfiguration, type TabletVersion } from "@/lib/product-configuration";
 import { useDockHeight } from "@/components/use-dock-height";
 
 import Link from "next/link";
@@ -22,6 +22,19 @@ import { formatPrice, getPriceNumber } from "@/lib/product-pricing";
 
 type ProductCard = PublicProductModel;
 type ProductPosition = PublicProductPosition;
+type TabletConfiguration = TabletVersion & Pick<ProductPosition, "color" | "memory">;
+const tabletAxes: { field: keyof TabletVersion; label: string; hint: string }[] = [
+ { field: "diagonal", label: "Диагональ", hint: "диагональ" },
+ { field: "chip", label: "Процессор", hint: "процессор" },
+ { field: "connection", label: "Подключение", hint: "подключение" },
+];
+
+function formatCapacity(value: string) {
+ const match = /^(\d+(?:[.,]\d+)?)\s*(GB|ГБ|TB|ТБ|MB|МБ)?$/i.exec(value);
+ if (!match) return value;
+ const unit = { TB: "ТБ", GB: "ГБ", MB: "МБ" }[match[2]?.toUpperCase() ?? "GB"];
+ return `${match[1]} ${unit ?? match[2].toUpperCase()}`;
+}
 
 type ProductBenefit = {
  id: string;
@@ -124,6 +137,11 @@ function hasProductStory(product: ProductCard) {
  );
 }
 
+function isPaddedTabletPhoto(src: string | undefined) {
+ return Boolean(src?.startsWith("/api/public-image/variant/SATIN-IPAD-MINI-") ||
+  /^https:\/\/store\.storeimages\.cdn-apple\.com\/1\/as-images\.apple\.com\/is\/ipad-(?:pro|air)-finish-select-/.test(src ?? ""));
+}
+
 function StudioProductPhoto({ src, alt, color, className = "" }: {
  src?: string;
  alt: string;
@@ -133,7 +151,7 @@ function StudioProductPhoto({ src, alt, color, className = "" }: {
  const [failedSrc, setFailedSrc] = useState("");
  const isMainPhoto = className === "studio-product-main-photo";
  const sizes = isMainPhoto ? "(max-width: 799px) 90vw, 45vw" : className === "studio-color-photo-tight" ? "220px" : "110px";
- return src && failedSrc !== src ? <Image src={src} alt={alt} quality={85} width={900} height={900} priority={isMainPhoto} sizes={sizes} draggable={false} className={className} onError={() => setFailedSrc(src)} /> :
+ return src && failedSrc !== src ? <Image src={src} alt={alt} quality={85} width={900} height={900} priority={isMainPhoto} sizes={sizes} draggable={false} className={className} data-padded-tablet={isMainPhoto && isPaddedTabletPhoto(src) || undefined} onError={() => setFailedSrc(src)} /> :
  <span className={`studio-photo-fallback ${className}`} role="img" aria-label={alt}><span style={color ? {backgroundColor:color} : undefined} /> <small>Фото уточняется</small></span>;
 }
 
@@ -153,7 +171,8 @@ export function ProductDetailView({
  const [selectedColor, setSelectedColor] = useState(selectedPosition?.color ?? initialSelection?.color ?? "");
  const [selectedMemory, setSelectedMemory] = useState(selectedPosition?.memory ?? initialSelection?.memory ?? "");
  const [selectedRam, setSelectedRam] = useState(() => (selectedPosition?.memory ?? initialSelection?.memory ?? "").split("/")[1] ? (selectedPosition?.memory ?? initialSelection?.memory ?? "").split("/")[0] : "");
- const [selectedSim, setSelectedSim] = useState(selectedPosition?.sim ?? initialSelection?.sim ?? "");
+ const [storedSim, setSelectedSim] = useState(selectedPosition?.sim ?? initialSelection?.sim ?? "");
+ const [tabletVersion, setTabletVersion] = useState(() => parseTabletVersion(selectedPosition?.sim ?? initialSelection?.sim ?? "") ?? emptyTabletVersion);
  const [selectedDiagonal, setSelectedDiagonal] = useState(() => { const parts = (selectedPosition?.sim ?? initialSelection?.sim ?? "").split(" · "); return parts.length === 2 ? parts[0] : ""; });
  const [selectedChip, setSelectedChip] = useState(() => { const parts = (selectedPosition?.sim ?? initialSelection?.sim ?? "").split(" · "); return parts.length === 2 ? parts[1] : parts[0]; });
  const purchaseDock = useDockHeight<HTMLDivElement>("--store-purchase-height");
@@ -192,26 +211,49 @@ export function ProductDetailView({
 
  const categoryName = product.categoryName || product.category;
  const isDisplay = product.category === "tv" || product.category === "monitors";
- const memoryLabel = isDisplay ? "Диагональ" : "Память";
+ const isWatch = product.category === "watches";
+ const memoryLabel = isDisplay ? "Диагональ" : isWatch ? "Размер корпуса" : "Память";
+ const tabletRows = useMemo(() => product.category === "tablets"
+  ? positions.flatMap(position => {
+    const version = parseTabletVersion(position.sim);
+    return version ? [{ position, version, color: position.color, memory: position.memory, ...version }] : [];
+  }) : [], [positions, product.category]);
+ const separateTabletVersion = tabletRows.length > 0 && tabletRows.length === positions.length &&
+  tabletRows.every(row => tabletAxes.every(({ field }) => Boolean(row[field]) === Boolean(tabletRows[0][field])));
+ const tabletGroups = separateTabletVersion ? tabletAxes.map(axis => ({
+  ...axis,
+  values: [...new Set(tabletRows.map(row => row[axis.field]).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, "en", { numeric: true })),
+ })).filter(axis => axis.values.length) : [];
+ const tabletVersionRows = separateTabletVersion ? tabletRows.filter(row =>
+  tabletGroups.every(({ field }) => !tabletVersion[field] || row[field] === tabletVersion[field])
+ ) : [];
+ const tabletVersionComplete = separateTabletVersion && tabletGroups.every(({ field }) => tabletVersion[field]);
+ const selectedSim = separateTabletVersion
+  ? (tabletVersionComplete ? tabletVersionRows.find(row =>
+    (!selectedColor || row.color === selectedColor) && (!selectedMemory || row.memory === selectedMemory)
+  )?.position.sim ?? "" : "")
+  : storedSim;
 
  const groupedApple = product.brand === "Apple" && ["MacBook Air", "MacBook Pro", "MacBook Pro Touch", "MacBook Neo", "iPad", "iPad Air", "iPad Pro", "iPad mini"].includes(product.name);
- const versionLabel = groupedApple ? (product.category === "tablets" ? "Версия и подключение" : "Диагональ и чип") : "SIM";
- const splitMacMemory = product.brand === "Apple" && product.category === "laptops" && positions.some(p => /^\d+GB\/(?:\d+GB|\d+TB)$/i.test(p.memory));
- const separateMacVersion = groupedApple && splitMacMemory && positions.some(p => !!p.sim);
+ const versionLabel = product.category === "tablets" || isWatch ? "Подключение" : groupedApple ? "Диагональ и чип" : "SIM";
+ const splitStorage = positions.length > 0 && positions.every(p => /^\d+(?:GB|ГБ)?\/\d+(?:GB|ГБ|TB|ТБ)$/i.test(p.memory));
+ const separateMacVersion = groupedApple && product.category === "laptops" && splitStorage && positions.some(p => !!p.sim);
  function macDiagonal(p: ProductPosition) { const parts = p.sim.split(" · "); return parts.length === 2 ? parts[0] : ""; }
  function macChip(p: ProductPosition) { const parts = p.sim.split(" · "); return parts.length === 2 ? parts[1] : parts[0]; }
  const macColorPositions = positions.filter(p => !selectedColor || p.color === selectedColor);
  const diagonalOptions = Array.from(new Set(macColorPositions.map(macDiagonal).filter(Boolean))).sort((a,b)=>parseInt(a)-parseInt(b));
  const chipOptions = Array.from(new Set(macColorPositions.filter(p=>!selectedDiagonal||macDiagonal(p)===selectedDiagonal).map(macChip).filter(Boolean))).sort((a,b)=>a.localeCompare(b,"en",{numeric:true}));
- const versionPositions = separateMacVersion
+ const versionPositions = separateTabletVersion ? tabletVersionRows.map(row => row.position) : separateMacVersion
   ? positions.filter(p=>(!selectedDiagonal||macDiagonal(p)===selectedDiagonal)&&(!selectedChip||macChip(p)===selectedChip))
-  : groupedApple && selectedSim ? positions.filter(position => position.sim === selectedSim) : positions;
- const memoryOptions = uniqueBy(versionPositions, (position) => position.memory).filter(p => p.memory);
- const colorOptions = uniqueBy(splitMacMemory ? positions : versionPositions, (position) => position.color).filter(p => p.color);
+  : (groupedApple || splitStorage) && selectedSim ? positions.filter(position => position.sim === selectedSim) : positions;
+ const memoryOptions = uniqueBy(versionPositions, (position) => position.memory).filter(p => p.memory)
+  .sort((a, b) => storageSizeInGb(a.memory) - storageSizeInGb(b.memory) || a.memory.localeCompare(b.memory, "ru", { numeric: true }));
+ const colorOptions = uniqueBy(splitStorage ? positions : versionPositions, (position) => position.color).filter(p => p.color);
  const simOptions = uniqueBy(positions, (position) => position.sim).filter(p => p.sim).sort((a,b) => a.sim.localeCompare(b.sim, "en", {numeric:true}));
- const macMemoryPositions = versionPositions.filter(p => !selectedColor || p.color === selectedColor);
- const ramOptions = Array.from(new Set(macMemoryPositions.map(p => p.memory.split("/")[0]).filter(Boolean))).sort((a,b)=>parseInt(a)-parseInt(b));
- const storageOptions = Array.from(new Set(macMemoryPositions.filter(p => !selectedRam || p.memory.split("/")[0] === selectedRam).map(p=>p.memory.split("/")[1]).filter(Boolean))).sort((a,b)=>(parseInt(a)*(a.endsWith("TB")?1024:1))-(parseInt(b)*(b.endsWith("TB")?1024:1)));
+ const storagePositions = versionPositions.filter(p => !selectedColor || p.color === selectedColor);
+ const ramOptions = Array.from(new Set(storagePositions.map(p => p.memory.split("/")[0]).filter(Boolean))).sort((a,b)=>parseInt(a)-parseInt(b));
+ const storageOptions = Array.from(new Set(storagePositions.filter(p => !selectedRam || p.memory.split("/")[0] === selectedRam).map(p=>p.memory.split("/")[1]).filter(Boolean))).sort((a,b)=>storageSizeInGb(a)-storageSizeInGb(b));
  const selectedStorage = selectedMemory.split("/")[1] || "";
 
  const isConfigurationComplete =
@@ -278,10 +320,13 @@ export function ProductDetailView({
  ? versionPositions.find(position => position.color === selectedColor && position.images?.length)?.images
  : undefined;
  const modelPhotos = product.images?.length ? product.images : product.image ? [product.image] : [];
- const onlyModelColor = selectedColor && positions.every(position => position.color === selectedColor);
- const mediaImages = activePosition?.images?.length
+ const onlyModelColor = positions[0]?.color && positions.every(position => position.color === positions[0].color) ? positions[0].color : "";
+ const variantPhotos = activePosition?.images?.length
  ? activePosition.images
- : matchingColorPhotos ?? (selectedColor && !onlyModelColor ? [] : modelPhotos);
+ : matchingColorPhotos;
+ const mediaImages = variantPhotos ?? modelPhotos;
+ const showsModelOverview = Boolean(selectedColor && selectedColor !== onlyModelColor && !variantPhotos && modelPhotos.length);
+ const galleryAlt = selectedColor && !showsModelOverview ? `${product.name} — ${selectedColor}` : product.name;
 
  const activeImage = mediaImages[activeImageIndex] ?? mediaImages[0] ?? "";
 
@@ -632,7 +677,20 @@ export function ProductDetailView({
  const selectedColorHex = colorOptions.find(position => position.color === selectedColor)?.colorHex;
  const safeColorHex = /^#[0-9a-f]{6}$/i.test(selectedColorHex || "") ? selectedColorHex : "#b8bec7";
  const currentPrice = activePosition ? (finalTotalPrice > 0 ? formatPrice(finalTotalPrice) : activePosition.price) : "Цена после выбора";
- const selectionSummary = (splitMacMemory ? [selectedColor, ...(separateMacVersion ? [selectedDiagonal, selectedChip] : [selectedSim]), selectedRam ? `${selectedRam} RAM` : "", selectedStorage ? `${selectedStorage} SSD` : ""] : [selectedMemory, selectedColor, selectedSim]).filter(Boolean).join(" · ");
+ const versionSummary = separateTabletVersion ? tabletGroups.map(({ field }) => tabletVersion[field]) : [selectedSim];
+ const storageLabel = product.category === "laptops" ? "Накопитель SSD" : "Накопитель";
+ const selectionSummary = (splitStorage
+  ? [selectedColor, ...(separateMacVersion ? [selectedDiagonal, selectedChip] : versionSummary),
+    selectedRam ? `${formatCapacity(selectedRam)} ОЗУ` : "", formatCapacity(selectedStorage)]
+  : [formatCapacity(selectedMemory), selectedColor, ...versionSummary]).filter(Boolean).join(" · ");
+ const missingOptions = [
+   colorOptions.length && !selectedColor ? "цвет" : "",
+   memoryOptions.length && !selectedMemory
+    ? (splitStorage ? (selectedRam ? storageLabel.toLowerCase() : "оперативную память") : memoryLabel.toLowerCase()) : "",
+   ...(!separateTabletVersion && simOptions.length && !selectedSim
+    ? [separateMacVersion ? (!selectedDiagonal && diagonalOptions.length ? "диагональ" : "процессор") : versionLabel]
+    : tabletGroups.filter(({ field }) => !tabletVersion[field]).map(({ hint }) => hint)),
+ ].filter(Boolean);
  const variantHeading = activePosition?.title?.trim() || (selectionSummary ? `${product.name} · ${selectionSummary}` : product.name);
  useEffect(() => { document.title = `${variantHeading} — Quantumm`; }, [variantHeading]);
  const supportDraft = `Здравствуйте! Уточните наличие и стоимость ${product.name}${selectionSummary ? " (" + selectionSummary + ")" : ""}.`;
@@ -675,7 +733,7 @@ export function ProductDetailView({
  image:
  activePosition.images?.[0] ||
  positions.find(position => position.color===activePosition.color && position.images?.length)?.images[0] ||
- (!activePosition.color || onlyModelColor ? modelPhotos[0] : "") || "",
+ (!activePosition.color || activePosition.color === onlyModelColor ? modelPhotos[0] : "") || "",
  };
 
  try {
@@ -760,11 +818,27 @@ export function ProductDetailView({
  function selectMacChip(value: string) {
   updateMacSelection(selectedColor, selectedDiagonal, selectedChip===value?"":value, "chip");
  }
+ function selectTabletOption(field: keyof TabletConfiguration, value: string) {
+  const next = toggleConfiguration<keyof TabletConfiguration>(
+    { color: selectedColor, memory: selectedMemory, ...tabletVersion }, field, value, tabletRows,
+  );
+  setTabletVersion({ diagonal: next.diagonal, chip: next.chip, connection: next.connection });
+  setSelectedColor(next.color);
+  setSelectedMemory(next.memory);
+  if (splitStorage && selectedRam && !tabletRows.some(row => row.memory.split("/")[0] === selectedRam &&
+    (!next.color || row.color === next.color) && tabletAxes.every(({ field: axis }) => !next[axis] || row[axis] === next[axis]))) setSelectedRam("");
+  setAddedToCart(false);
+  setQuantity(1);
+ }
  function selectConfiguration(key: "color" | "memory" | "sim", value: string) {
+ if (separateTabletVersion && key !== "sim") {
+  selectTabletOption(key, value);
+  return;
+ }
  if (separateMacVersion && key === "color") {
   updateMacSelection(selectedColor===value?"":value, selectedDiagonal, selectedChip, "color"); return;
  }
- if (splitMacMemory && (key === "color" || key === "sim")) {
+ if (splitStorage && (key === "color" || key === "sim")) {
   const nextColor = key === "color" ? (selectedColor === value ? "" : value) : selectedColor;
   let nextSim = key === "sim" ? (selectedSim === value ? "" : value) : selectedSim;
   const matches = (p: ProductPosition) => (!nextColor || p.color === nextColor) && (!nextSim || p.sim === nextSim);
@@ -783,12 +857,12 @@ export function ProductDetailView({
  function selectRam(value: string) {
  const next = selectedRam === value ? "" : value;
  setSelectedRam(next);
- if (!next || !selectedStorage || !macMemoryPositions.some(p=>p.memory === next+"/"+selectedStorage)) setSelectedMemory("");
+ if (!next || !selectedStorage || !storagePositions.some(p=>p.memory === next+"/"+selectedStorage)) setSelectedMemory("");
  else setSelectedMemory(next+"/"+selectedStorage);
  setAddedToCart(false); setQuantity(1);
  }
  function selectStorage(value: string) {
- if (!selectedRam || !macMemoryPositions.some(p=>p.memory === selectedRam+"/"+value)) return;
+ if (!selectedRam || !storagePositions.some(p=>p.memory === selectedRam+"/"+value)) return;
  setSelectedMemory(selectedStorage === value ? "" : selectedRam+"/"+value);
  setAddedToCart(false); setQuantity(1);
  }
@@ -836,14 +910,15 @@ export function ProductDetailView({
    role="region" aria-label="Галерея товара" tabIndex={0}
    onPointerDown={handleGalleryPointerDown} onPointerUp={handleGalleryPointerUp} onPointerCancel={handleGalleryPointerCancel} onKeyDown={handleGalleryKeyDown}>
    <div className="studio-product-stage-top">
-    <span className="studio-photo-tag">{selectedColor || "ОБЗОР МОДЕЛИ"}</span>
+    <span className="studio-photo-tag">{showsModelOverview ? "ОБЗОР МОДЕЛИ" : selectedColor || "ОБЗОР МОДЕЛИ"}</span>
     {mediaImages.length > 0 && <span className="studio-photo-count">{String(activeImageIndex+1).padStart(2,"0")} / {String(mediaImages.length).padStart(2,"0")}</span>}
    </div>
-   <StudioProductPhoto key={activeImage || selectedColor} src={activeImage} color={selectedColorHex} alt={selectedColor ? `${product.name} — ${selectedColor}` : product.name} className="studio-product-main-photo"/>
+   <StudioProductPhoto key={activeImage || selectedColor} src={activeImage} color={selectedColorHex} alt={galleryAlt} className="studio-product-main-photo"/>
    {mediaImages.length > 1 && <><button type="button" className="studio-gallery-arrow prev" aria-label="Предыдущее фото" onClick={showPreviousImage}><StoreIcon name="back"/></button><button type="button" className="studio-gallery-arrow next" aria-label="Следующее фото" onClick={showNextImage}><StoreIcon name="arrow"/></button></>}
    {activeImage && <button className="studio-gallery-zoom" type="button" onClick={()=>setPhotoZoom(true)} aria-label="Увеличить фото"><StoreIcon name="search"/><span>Увеличить</span></button>}
   </div>
-  {mediaImages.length > 1 ? <div className="studio-photo-thumbs" aria-label="Фотографии товара">{mediaImages.slice(0,8).map((src,index)=><button type="button" key={src+index} className="studio-photo-thumb" aria-current={index===activeImageIndex ? "true":undefined} aria-label={`Показать фото ${index+1}`} onClick={()=>setActiveImageIndex(index)}><StudioProductPhoto src={src} alt={`${product.name}, фото ${index+1}`}/></button>)}</div> : <div className="studio-gallery-caption"><span>{selectedColor ? `Цвет: ${selectedColor}` : colorOptions.length > 0 ? "Выберите цвет, чтобы увидеть его фото" : ""}</span><span>{mediaImages.length ? "Фото товара" : "Фото уточняется"}</span></div>}
+  {mediaImages.length > 1 && <div className="studio-photo-thumbs" aria-label="Фотографии товара">{mediaImages.slice(0,8).map((src,index)=><button type="button" key={src+index} className="studio-photo-thumb" aria-current={index===activeImageIndex ? "true":undefined} aria-label={`Показать фото ${index+1}`} onClick={()=>setActiveImageIndex(index)}><StudioProductPhoto src={src} alt={`${product.name}, фото ${index+1}`}/></button>)}</div>}
+  {(mediaImages.length <= 1 || showsModelOverview) && <div className="studio-gallery-caption"><span>{selectedColor ? `Цвет: ${selectedColor}` : colorOptions.length > 0 ? "Выберите цвет, чтобы увидеть его фото" : ""}</span><span>{showsModelOverview ? "Фото выбранного цвета уточняется" : mediaImages.length ? "Фото товара" : "Фото уточняется"}</span></div>}
  </div>
  <div id="product-purchase" className="studio-product-config" hidden={!content.visible("product-info")}>
   <div className="studio-config-head">
@@ -862,9 +937,9 @@ export function ProductDetailView({
    {colorOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Цвет <span>{selectedColor || "Выберите цвет"}</span></legend>
     <div className="studio-color-options">{colorOptions.map(position => {
      const isActive = selectedColor === position.color;
-     const photo = versionPositions.find(variant => variant.color===position.color && variant.images?.length)?.images[0];
-     // These iPad mini images include large margins around the device.
-     const photoClass = photo?.startsWith("/api/public-image/variant/SATIN-IPAD-MINI-") ? "studio-color-photo-tight" : undefined;
+     const photo = versionPositions.find(variant => variant.color===position.color && variant.images?.length)?.images[0]
+      ?? (position.color === onlyModelColor ? modelPhotos[0] : undefined);
+     const photoClass = isPaddedTabletPhoto(photo) ? "studio-color-photo-tight" : undefined;
      return <button key={position.color} type="button" className="studio-color-option" aria-pressed={isActive} disabled={!isActive&&!canSelectConfiguration({color:position.color})} onClick={()=>selectColor(position.color)}>
       <span className="studio-color-photo" aria-hidden="true"><StudioProductPhoto src={photo} alt={position.color} color={position.colorHex} className={photoClass}/></span>
       <span className="studio-color-name"><span className="studio-color-dot" style={{backgroundColor:position.colorHex}}/>{position.color}</span>
@@ -872,14 +947,21 @@ export function ProductDetailView({
      </button>;
     })}</div>
    </fieldset>}
-   {separateMacVersion ? <>
+   {separateTabletVersion ? tabletGroups.map(({ field, label, values }) => (
+    <fieldset className="studio-choice-group" key={field}>
+     <legend>{label} <span>{tabletVersion[field]}</span></legend>
+     <div className="studio-choice-options">{values.map(value =>
+      <button type="button" key={value} aria-pressed={tabletVersion[field] === value} onClick={() => selectTabletOption(field, value)}>{value}</button>
+     )}</div>
+    </fieldset>
+   )) : separateMacVersion ? <>
     {diagonalOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Диагональ <span>{selectedDiagonal}</span></legend><div className="studio-choice-options">{diagonalOptions.map(diagonal=><button type="button" key={diagonal} aria-pressed={selectedDiagonal===diagonal} onClick={()=>selectMacDiagonal(diagonal)}>{diagonal}</button>)}</div></fieldset>}
     {chipOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Процессор <span>{selectedChip}</span></legend><div className="studio-choice-options">{chipOptions.map(chip=><button type="button" key={chip} aria-pressed={selectedChip===chip} onClick={()=>selectMacChip(chip)}>{chip}</button>)}</div></fieldset>}
-   </> : simOptions.length > 0 && <fieldset className="studio-choice-group"><legend>{versionLabel} <span>{selectedSim}</span></legend><div className="studio-choice-options">{simOptions.map(position=><button type="button" key={position.sim} aria-pressed={selectedSim===position.sim} disabled={splitMacMemory ? !positions.some(p=>p.sim===position.sim&&(!selectedColor||p.color===selectedColor)) : !canSelectConfiguration({sim:position.sim})} onClick={()=>selectSim(position.sim)}>{position.sim}</button>)}</div></fieldset>}
-   {splitMacMemory ? <>
-    {ramOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Оперативная память <span>{selectedRam}</span></legend><div className="studio-choice-options">{ramOptions.map(ram=><button type="button" key={ram} aria-pressed={selectedRam===ram} onClick={()=>selectRam(ram)}>{ram}</button>)}</div></fieldset>}
-    {storageOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Накопитель SSD <span>{selectedStorage}</span></legend><div className="studio-choice-options">{storageOptions.map(storage=><button type="button" key={storage} aria-pressed={selectedStorage===storage} disabled={!selectedRam} onClick={()=>selectStorage(storage)}>{storage}</button>)}</div></fieldset>}
-   </> : memoryOptions.length > 0 && <fieldset className="studio-choice-group"><legend>{memoryLabel} <span>{selectedMemory}</span></legend><div className="studio-choice-options">{memoryOptions.map(position=><button type="button" key={position.memory} aria-pressed={selectedMemory===position.memory} disabled={!canSelectConfiguration({memory:position.memory})} onClick={()=>selectMemory(position.memory)}>{position.memory}</button>)}</div></fieldset>}
+   </> : simOptions.length > 0 && <fieldset className="studio-choice-group"><legend>{versionLabel} <span>{selectedSim}</span></legend><div className="studio-choice-options">{simOptions.map(position=><button type="button" key={position.sim} aria-pressed={selectedSim===position.sim} disabled={splitStorage ? !positions.some(p=>p.sim===position.sim&&(!selectedColor||p.color===selectedColor)) : !canSelectConfiguration({sim:position.sim})} onClick={()=>selectSim(position.sim)}>{position.sim}</button>)}</div></fieldset>}
+   {splitStorage ? <>
+    {ramOptions.length > 0 && <fieldset className="studio-choice-group"><legend>Оперативная память <span>{formatCapacity(selectedRam)}</span></legend><div className="studio-choice-options">{ramOptions.map(ram=><button type="button" key={ram} aria-pressed={selectedRam===ram} onClick={()=>selectRam(ram)}>{formatCapacity(ram)}</button>)}</div></fieldset>}
+    {storageOptions.length > 0 && <fieldset className="studio-choice-group"><legend>{storageLabel} <span>{formatCapacity(selectedStorage)}</span></legend><div className="studio-choice-options">{storageOptions.map(storage=><button type="button" key={storage} aria-pressed={selectedStorage===storage} disabled={!selectedRam} onClick={()=>selectStorage(storage)}>{formatCapacity(storage)}</button>)}</div></fieldset>}
+   </> : memoryOptions.length > 0 && <fieldset className="studio-choice-group"><legend>{memoryLabel} <span>{formatCapacity(selectedMemory)}</span></legend><div className="studio-choice-options">{memoryOptions.map(position=><button type="button" key={position.memory} aria-pressed={selectedMemory===position.memory} disabled={!canSelectConfiguration({memory:position.memory})} onClick={()=>selectMemory(position.memory)}>{formatCapacity(position.memory)}</button>)}</div></fieldset>}
 
   </div>
   <div className="studio-purchase-panel">
@@ -893,7 +975,7 @@ export function ProductDetailView({
    </div>
    <div className="studio-discount-slot" aria-hidden={!positionDiscountQuote?.statusDiscount}>{positionDiscountQuote?.statusDiscount ? `Ваша цена · ${positionDiscountQuote.statusLabel} · скидка ${formatPrice(positionDiscountQuote.statusDiscount)}` : ""}</div>
    <div className="studio-purchase-state">
-    {!activePosition ? <div className="store-config-hint" role="status"><strong>Выберите конфигурацию</strong><span>{hasInvalidCompleteConfiguration ? "Такой комбинации нет. Измените один из параметров." : `Осталось выбрать: ${[colorOptions.length&&!selectedColor?"цвет":"",memoryOptions.length&&!selectedMemory?(splitMacMemory?(selectedRam?"накопитель SSD":"оперативную память"):isDisplay?"диагональ":"память"):"",simOptions.length&&!selectedSim?(separateMacVersion?(!selectedDiagonal&&diagonalOptions.length?"диагональ":"процессор"):versionLabel):""].filter(Boolean).join(", ") || "доступный вариант"}.`}</span></div> : !canPurchase ? <p className="studio-price-caption">Уточним наличие выбранной комплектации</p> :
+    {!activePosition ? <div className="store-config-hint" role="status"><strong>Выберите конфигурацию</strong><span>{hasInvalidCompleteConfiguration ? "Такой комбинации нет. Измените один из параметров." : `Осталось выбрать: ${missingOptions.join(", ") || "доступный вариант"}.`}</span></div> : !canPurchase ? <p className="studio-price-caption">Уточним наличие выбранной комплектации</p> :
     <div className="studio-purchase-quantity"><span>Количество</span><div><button type="button" onClick={decreaseQuantity} disabled={quantity<=1} aria-label="Уменьшить количество">−</button><strong>{quantity}</strong><button type="button" onClick={increaseQuantity} disabled={quantity>=(activePosition?.stock??0)} aria-label="Увеличить количество">+</button></div></div>}
    </div>
    <div className="studio-purchase-actions">

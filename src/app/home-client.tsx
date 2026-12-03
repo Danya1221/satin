@@ -181,10 +181,12 @@ export function HomeModule({ block, data }: { block: HomePageBlock; data: HomePa
   }
   if (type === "new-arrivals") {
     if (!arrivals.length) return null;
-    return <section className={block.pageKey === "home" ? "store-section studio-arrivals" : "store-section"}><SectionHead eyebrow="Новое и интересное" title={text(settings, "title", "Знакомьтесь. Ваши новые любимые.")} subtitle={text(settings, "subtitle")} action={settings.showButton === false ? undefined : { text: text(settings, "buttonText", "Все новинки"), href: text(settings, "buttonHref", "/new") }} />
+    const home = block.pageKey === "home";
+    const subtitle = text(settings, "subtitle");
+    return <section className={home ? "store-section studio-arrivals" : "store-section"}><SectionHead eyebrow={home ? undefined : "Новое и интересное"} title={text(settings, "title", home ? "Новинки" : "Знакомьтесь. Ваши новые любимые.")} subtitle={home && subtitle === "Техника, которая только появилась" ? undefined : subtitle} action={settings.showButton === false ? undefined : { text: text(settings, "buttonText", "Все новинки"), href: text(settings, "buttonHref", "/new") }} />
       <div className="store-new-grid">{arrivals.slice(0, block.pageKey === "new" ? Math.max(1, Number(settings.limit) || 24) : limit(settings, 3)).map(product => <Link className="store-new-card" href={`/product/${product.slug}`} key={product.slug}>
-        <div className="store-new-media">{product.promoImage || productImage(product) ? <StoreImage src={product.promoImage || productImage(product)} alt={product.name} width={600} height={450} sizes="(max-width: 639px) 78vw, 33vw" /> : <StoreIcon name="sparkles" />}</div>
-        <div className="store-new-content"><span className="store-eyebrow">{product.brand || product.categoryName || "Новое в каталоге"}</span><h3>{product.name}</h3>{product.shortDescription && <p>{product.shortDescription}</p>}<span className="store-text-link">{product.price || "Подробнее"}<StoreIcon name="arrow" /></span></div>
+        <div className="store-new-media">{product.promoImage || productImage(product) ? <StoreImage src={product.promoImage || productImage(product)} alt={product.name} width={600} height={450} sizes={home ? "(max-width: 639px) 46vw, 33vw" : "(max-width: 639px) 78vw, 33vw"} /> : <StoreIcon name="sparkles" />}</div>
+        <div className="store-new-content">{!home && <span className="store-eyebrow">{product.brand || product.categoryName || "Новое в каталоге"}</span>}<h3>{product.name}</h3>{!home && product.shortDescription && <p>{product.shortDescription}</p>}<span className="store-text-link">{product.price || "Подробнее"}<StoreIcon name="arrow" /></span></div>
       </Link>)}</div>
     </section>;
   }
@@ -306,21 +308,38 @@ function StudioCategoryGallery({ categories, products, settings }: { categories:
   </div>;
 }
 
+const directoryArtwork = new Map([
+  ["smartphones", `${studioArt}/phone-silver.webp`],
+  ["laptops", `${studioArt}/laptop-blue.webp`],
+  ["tablets", "/images/quantumm/tablets.webp"],
+  ["headphones", `${studioArt}/headphones-blue.webp`],
+]);
+
 function StudioDirectory({ categories, settings }: { categories: HomeCategory[]; settings: BlockSettings }) {
   const actionLabel = text(settings, "buttonText", "Весь каталог").replace(/\s*[→➜➡]+\s*$/, "");
-  return <section className="studio-directory" aria-label={text(settings, "title", "Категории")}>
-    <div className="studio-directory-head"><div><h2>{text(settings, "title", "Выберите категорию")}</h2>{text(settings, "subtitle") && text(settings, "subtitle") !== "Выберите направление и найдите свой идеальный гаджет" && <p>{text(settings, "subtitle")}</p>}</div>
+  const configuredTitle = text(settings, "title", "Категории");
+  const title = configuredTitle === "Выберите категорию" ? "Категории" : configuredTitle;
+  const featured = categories.filter(category => directoryArtwork.has(category.slug || category.id));
+  const index = categories.filter(category => !directoryArtwork.has(category.slug || category.id));
+  return <section className="studio-directory" aria-label={title}>
+    <div className="studio-directory-head"><div><h2>{title}</h2>{text(settings, "subtitle") && text(settings, "subtitle") !== "Выберите направление и найдите свой идеальный гаджет" && <p>{text(settings, "subtitle")}</p>}</div>
       {settings.showButton !== false && <Link href={safeStoreHref(text(settings, "buttonHref", "/catalog"))} className="studio-directory-action">{actionLabel === "Смотреть все категории" ? "Весь каталог" : actionLabel}<StoreIcon name="arrow" /></Link>}
     </div>
-    <nav className="studio-directory-grid" aria-label="Все направления каталога">
-      {categories.map(category => {
+    <nav className="studio-directory-grid" data-split={featured.length > 0 && index.length > 0} aria-label="Все направления каталога">
+      {featured.length > 0 && <div className="studio-directory-featured">{featured.map(category => {
         const slug = category.slug || category.id;
-        const source = category.image || (categoryArtwork(slug) ? `${studioArt}/categories/${slug}.webp` : "");
-        return <Link className="studio-directory-item" key={category.id} href={categoryPath(slug)} data-has-image={Boolean(category.image)}>
-          <span className="studio-directory-image">{source ? <StoreImage src={source} alt="" width={120} height={120} sizes="60px" /> : <CategoryGlyph slug={slug} />}</span>
-          <span className="studio-directory-mobile-glyph"><CategoryGlyph slug={slug}/></span><span className="studio-directory-name">{category.name}</span><StoreIcon name="arrow" />
+        return <Link className="studio-directory-item" key={category.id} href={categoryPath(slug)} data-art={slug} data-has-image={Boolean(category.image)}>
+          <StoreImage className="studio-directory-art" src={category.image || directoryArtwork.get(slug)!} alt="" width={512} height={512} sizes="(max-width: 639px) 46vw, 23vw" />
+          <span className="studio-directory-name">{category.name}<StoreIcon name="arrow" /></span>
         </Link>;
-      })}
+      })}</div>}
+      {index.length > 0 && <div className="studio-directory-index">{index.map(category => {
+        const slug = category.slug || category.id;
+        return <Link className="studio-directory-item" key={category.id} href={categoryPath(slug)} data-has-image={Boolean(category.image)}>
+          {category.image ? <StoreImage className="studio-directory-thumbnail" src={category.image} alt="" width={64} height={64} sizes="30px" /> : <CategoryGlyph slug={slug} />}
+          <span className="studio-directory-name">{category.name}</span>
+        </Link>;
+      })}</div>}
     </nav>
   </section>;
 }
@@ -433,11 +452,13 @@ function StudioBenefits({ benefits, settings }: { benefits: HomeBenefit[]; setti
   const configuredTitle = text(settings, "title", "Преимущества");
   const title = configuredTitle === "Преимущества" ? "Покупайте уверенно" : configuredTitle;
   const subtitle = text(settings, "subtitle");
-  return <section className="studio-trust" aria-label={title}>
-    <div className="studio-trust-intro"><h2>{title}{!/[.!?…]$/.test(title) && <span>.</span>}</h2>{subtitle && subtitle !== "Почему выбирают Quantumm" && <p>{subtitle}</p>}</div>
+  const customSubtitle = subtitle && subtitle !== "Почему выбирают Quantumm" ? subtitle : "";
+  const compact = (configuredTitle === "Преимущества" || configuredTitle === "Покупайте уверенно") && !customSubtitle;
+  return <section className="studio-trust" aria-label={title} data-compact={compact}>
+    {!compact && <div className="studio-trust-intro"><h2>{title}</h2>{customSubtitle && <p>{customSubtitle}</p>}</div>}
     <div className="studio-trust-grid" data-count={benefits.length} data-style={text(settings,"style","cards")} aria-label="Преимущества магазина">
       {benefits.map(benefit => {
-        const content = <><span className="studio-trust-icon">{benefit.image ? <img src={benefit.image} alt="" width={30} height={30} loading="lazy" /> : <StoreIcon name={benefitIcon(benefit.title)} />}</span><div className="studio-trust-copy"><h3>{benefit.title}</h3>{benefit.description && <p>{benefit.description}</p>}</div>{benefit.href && <StoreIcon className="studio-trust-arrow" name="arrow" />}</>;
+        const content = <><span className="studio-trust-icon">{benefit.image ? <img src={benefit.image} alt="" width={30} height={30} loading="lazy" /> : <StoreIcon name={benefitIcon(benefit.title)} />}</span><div className="studio-trust-copy"><h3>{benefit.title}</h3>{benefit.description && <p className={compact ? "sr-only" : undefined}>{benefit.description}</p>}</div>{benefit.href && <StoreIcon className="studio-trust-arrow" name="arrow" />}</>;
         return benefit.href ? <Link className="studio-trust-card" key={benefit.id} href={safeStoreHref(benefit.href)}>{content}</Link> : <div className="studio-trust-card" key={benefit.id}>{content}</div>;
       })}
     </div>

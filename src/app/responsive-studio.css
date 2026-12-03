@@ -1,7 +1,7 @@
 /* Quantumm adaptive system. The wide desktop composition remains unchanged.
    Compact desktop: 1024–1439px · Tablet: 600–1023px · Phone: 320–599px. */
 .studio-mobile-menu,.studio-sidebar-toggle,.studio-sidebar-scrim,.studio-filter-scrim,
-.studio-rail-mobile-glyph,.studio-directory-mobile-glyph,.studio-cart-mobile-methods,.studio-cart-checkout-dock{display:none}
+.studio-rail-mobile-glyph,.studio-cart-mobile-methods,.studio-cart-checkout-dock{display:none}
 .storefront .studio-sidebar-toggle:focus-visible,.studio-mobile-menu summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .storefront .store-header-main>*{min-width:0}
 .storefront .studio-catalog-rail-card img{pointer-events:none}
@@ -258,12 +258,6 @@
   .studio-directory-head h2{font-size:21px;line-height:1.2}
   .studio-directory-head p{display:none}
   .studio-directory-action{font-size:11px;min-height:36px;padding:7px 10px;white-space:nowrap}
-  .studio-category-gallery .studio-directory-grid{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:calc((100% - 16px) / 3);grid-template-rows:repeat(2,minmax(0,1fr));gap:8px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scrollbar-width:thin;padding:1px 1px 6px}
-  .studio-category-gallery .studio-directory-item{min-width:0;min-height:75px;display:flex;flex-direction:column;justify-content:center;gap:5px;padding:9px 4px;background:var(--card);border:1px solid var(--border);border-radius:10px;scroll-snap-align:start;text-align:center}
-  .studio-directory-item .studio-directory-image,.studio-directory-item>.store-icon{display:none}
-  .studio-directory-mobile-glyph{display:grid;place-items:center;width:30px;height:30px;color:var(--main)}
-  .studio-directory-mobile-glyph .category-glyph{width:29px;height:29px;max-width:none;padding:0;color:currentColor;--category-fill:transparent}
-  .studio-directory-name{font-size:11px;line-height:1.2;overflow-wrap:anywhere;font-weight:600}
   .studio-highlights{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:74%;overflow-x:auto;scroll-snap-type:x proximity;gap:8px;scrollbar-width:thin}
   .studio-highlights .studio-collection,.studio-highlights .studio-collection:last-child:nth-child(odd){min-height:115px;grid-column:auto;scroll-snap-align:start}
   .studio-highlights .studio-collection-copy{padding:13px;max-width:75%}
@@ -520,7 +514,6 @@
   .storefront .store-bottom-nav a{font-size:9px}
   .storefront .studio-intro-copy{width:73%;padding-left:12px}
   .studio-intro-copy h1{font-size:31px!important}
-  .studio-directory-name{font-size:10px}
   .store-cart-studio .store-cart-item-grid{grid-template-columns:64px minmax(0,1fr);gap:7px 8px}
   .store-cart-studio .store-cart-item-photo{width:64px;height:81px}
   .studio-cart-item-controls{grid-template-columns:minmax(0,1fr) 74px 30px;gap:3px}
