@@ -410,7 +410,7 @@ function Hero({ banners, secondary = false, settings = {}, categories = [] }: { 
     const categoryHref = (slug: string) => categories.some(category => (category.slug || category.id) === slug) ? categoryPath(slug) : "/catalog";
     return <section className="studio-intro" aria-label={heading}>
       <div className="studio-intro-copy">
-        <span className="studio-intro-label">{banner?.label || "Современная электроника"}<i /></span>
+        <span className="studio-intro-label" data-default-label={!banner?.label || banner.label === "Современная электроника" || undefined}>{banner?.label || "Современная электроника"}<i /></span>
         <h1>{heading === "Техника. По-твоему." ? <>Техника.<br /><em>По-твоему.</em></> : heading}</h1>
         <p>{text(settings, "subtitle", banner?.subtitle || banner?.description || "Современная электроника для твоего ритма.")}</p>
         <div className="studio-intro-actions">{settings.showButton !== false && (!banner || Boolean(text(settings, "buttonText", banner.buttonText))) && <Link className="store-button studio-intro-cta" href={safeStoreHref(text(settings,"buttonHref",banner?.buttonHref || "/catalog"))}>{text(settings,"buttonText",banner?.buttonText || "Открыть каталог")}<StoreIcon name="arrow" /></Link>}{settings.showSecondaryButton !== false && banner?.secondaryButtonText && <Link className="studio-intro-help" href={safeStoreHref(banner.secondaryButtonHref, "/help")}>{banner.secondaryButtonText} <StoreIcon name="arrow" /></Link>}</div>

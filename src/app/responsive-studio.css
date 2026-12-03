@@ -246,6 +246,7 @@
   .storefront .studio-intro-copy h1{font-size:clamp(32px,9.7vw,54px)!important;margin:9px 0 10px;letter-spacing:-.057em;line-height:.98;overflow-wrap:normal}
   .studio-intro-copy h1 em{color:#a1d0f4}
   .studio-intro-label{font-size:10px;letter-spacing:.075em;color:#e0e9f2;gap:5px}
+  .studio-intro-label[data-default-label]{display:none}
   .studio-intro-label i{display:none}
   .studio-intro-copy p{color:#d8e4ed;font-size:13px;line-height:1.4;max-width:24ch}
   .studio-intro-actions{margin-top:15px;gap:6px;align-items:flex-start}
@@ -378,6 +379,7 @@
   .studio-color-option{flex:1 0 calc((100% - 18px)/4);padding:5px 4px;border-radius:11px;scroll-snap-align:start}
   .studio-color-option:only-child{max-width:116px}
   .studio-color-photo{height:clamp(47px,15vw,75px);border-radius:8px;max-width:100%}
+  .studio-color-photo img.studio-color-photo-tight:is([src*="/ipad-pro-finish-"],[src*="/ipad-air-finish-"]){transform:scale(1.6)}
   .studio-color-name{font-size:11px;min-height:19px;line-height:1.16}
   .studio-color-dot{width:8px;height:8px}
   .studio-choice-check{width:17px;height:17px;right:4px;top:4px}

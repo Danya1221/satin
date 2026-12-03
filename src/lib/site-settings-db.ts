@@ -237,6 +237,8 @@ export const defaultSiteEditorSettings: SiteEditorSettings = {
   },
 };
 
+const courierAddressHint = "Укажите город и адрес доставки.";
+
 export const defaultSystemSettings: SystemSettings = {
   deliveries: [
     {
@@ -245,7 +247,7 @@ export const defaultSystemSettings: SystemSettings = {
       type: "courier",
       addressId: "",
       crmField: "delivery.type = courier",
-      text: "Клиент указывает город и адрес, CRM получает delivery.address.",
+      text: courierAddressHint,
       active: true,
     },
     {
@@ -638,6 +640,7 @@ function normalizeDeliveries(value: unknown): DeliverySettings[] {
   return source.map((item, index) => {
     const raw = isRecord(item) ? item : {};
     const fallback = defaultSystemSettings.deliveries[index] ?? defaultSystemSettings.deliveries[0];
+    const text = stringValue(raw.text, fallback.text);
 
     return {
       key: stringValue(raw.key, fallback.key),
@@ -645,7 +648,7 @@ function normalizeDeliveries(value: unknown): DeliverySettings[] {
       type: stringValue(raw.type, fallback.type) === "pickup" ? "pickup" : "courier",
       addressId: stringValue(raw.addressId, fallback.addressId),
       crmField: stringValue(raw.crmField, fallback.crmField),
-      text: stringValue(raw.text, fallback.text),
+      text: text === "Клиент указывает город и адрес, CRM получает delivery.address." ? courierAddressHint : text,
       active: booleanValue(raw.active, fallback.active),
     };
   });
