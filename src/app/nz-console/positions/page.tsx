@@ -1,60 +1,15 @@
 import { BackLink } from "@/components/back-link";
-import type { ReactNode } from "react";
 import Link from "next/link";
 import Form from "next/form";
 
-import { PositionCopyButton } from "@/components/admin/position-copy-button";
-import { PositionVisibilityButton } from "@/components/admin/position-visibility-button";
+import { PositionsQuickEditor } from "@/components/admin/positions-quick-editor";
+import "./quick-positions.css";
 import { PositionsImportForm } from "@/components/admin/positions-import-form";
 import { getAdminPositionPage, type AdminPositionFilters } from "@/lib/admin-positions-db";
 
 export const dynamic = "force-dynamic";
 
 type SearchParams = Record<string, string | string[] | undefined>;
-
-function formatPrice(value: number | null | undefined) {
-  if (value === null || value === undefined) {
-    return "—";
-  }
-
-  return `${value.toLocaleString("ru-RU")} ₽`;
-}
-
-function getStockLabel(stock: number) {
-  return stock > 0 ? `${stock} шт.` : "Нет";
-}
-
-function getStatusLabel(status: string) {
-  if (status === "active") {
-    return "В продаже";
-  }
-
-  if (status === "draft") {
-    return "Черновик";
-  }
-
-  if (status === "hidden") {
-    return "Скрыта";
-  }
-
-  return "Нет в наличии";
-}
-
-function getStatusClass(status: string, stock: number) {
-  if (status === "hidden") {
-    return "border-white/10 bg-white/[0.03] text-white/45";
-  }
-
-  if (status === "draft") {
-    return "border-blue-500/30 bg-blue-500/10 text-blue-300";
-  }
-
-  if (stock <= 0 || status === "out_of_stock") {
-    return "border-orange-500/30 bg-orange-500/10 text-orange-300";
-  }
-
-  return "border-green-500/30 bg-green-500/10 text-green-300";
-}
 
 function buildHref(params: AdminPositionFilters, patch: AdminPositionFilters) {
   const merged = new URLSearchParams();
@@ -129,7 +84,7 @@ export default async function AdminPositionsPage({ searchParams }: { searchParam
               </h1>
 
               <p className="mt-3 max-w-[760px] text-sm leading-relaxed text-white/55">
-                Здесь лежат конкретные товары, которые реально продаются: конфигурация, цена, цена до акции, наличие и SEO конкретной позиции. Описание остаётся у материнской карточки товара.
+                Найдите позицию по модели, комплектации или артикулу и введите цену и остаток прямо в списке.
               </p>
             </div>
 
@@ -229,74 +184,7 @@ export default async function AdminPositionsPage({ searchParams }: { searchParam
           </Form>
         </section>
 
-        <section className="mt-6 overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.035]">
-          <div className="hidden grid-cols-[minmax(360px,1.8fr)_0.6fr_0.65fr_0.65fr_0.75fr_0.75fr_0.8fr_0.9fr_160px] border-b border-white/10 bg-black/25 px-5 py-4 text-sm text-white/45 xl:grid">
-            <div>Позиция / SKU</div>
-            <div>Бренд</div>
-            <div>Цвет</div>
-            <div>Память</div>
-            <div>SIM</div>
-            <div>Цена</div>
-            <div>Наличие</div>
-            <div>Статус</div>
-            <div className="text-right">Действия</div>
-          </div>
-
-          <div className="divide-y divide-slate-200/90 dark:divide-white/10">
-            {positions.length > 0 ? (
-              positions.map(variant => (
-                  <div
-                    key={variant.id}
-                    className="grid gap-4 border-b border-slate-200/90 bg-white p-4 transition-colors last:border-b-0 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.015] dark:hover:bg-blue-500/[0.04] xl:grid-cols-[minmax(360px,1.8fr)_0.6fr_0.65fr_0.65fr_0.75fr_0.75fr_0.8fr_0.9fr_160px] xl:items-center"
-                  >
-                    <div className="flex min-w-0 items-center gap-3">
-                      <div>
-                        <div className="line-clamp-2 font-semibold leading-snug">{variant.title}</div>
-                        <div className="mt-1 max-w-[340px] truncate text-xs text-white/35" title={variant.sku}>SKU {variant.sku}</div>
-                        <div className="mt-1 text-xs text-white/30">Фото: {variant.imageCount}</div>
-                      </div>
-                    </div>
-
-                    <AdminCell label="Бренд">{variant.brand || "—"}</AdminCell>
-                    <AdminCell label="Цвет">{variant.color || "—"}</AdminCell>
-                    <AdminCell label="Память">{variant.memory || "—"}</AdminCell>
-                    <AdminCell label="SIM">{variant.sim || "—"}</AdminCell>
-                    <AdminCell label="Цена">{formatPrice(variant.price)}</AdminCell>
-
-                    <div>
-                      <div className="mb-1 text-xs text-white/35 xl:hidden">Наличие</div>
-                      <span className={`inline-flex whitespace-nowrap rounded-full border px-3 py-1 text-sm leading-none ${variant.stock > 0 ? "border-green-500/30 bg-green-500/10 text-green-300" : "border-orange-500/30 bg-orange-500/10 text-orange-300"}`}>
-                        {getStockLabel(variant.stock)}
-                      </span>
-                    </div>
-
-                    <div>
-                      <div className="mb-1 text-xs text-white/35 xl:hidden">Статус</div>
-                      <span className={`inline-flex whitespace-nowrap rounded-full border px-3 py-1 text-sm leading-none ${getStatusClass(variant.status, variant.stock)}`}>
-                        {getStatusLabel(variant.status)}
-                      </span>
-                    </div>
-
-                    <div className="flex flex-wrap gap-2 xl:justify-end">
-                      <Link
-                        href={`/nz-console/positions/${encodeURIComponent(variant.sku)}`}
-                        prefetch={false}
-                        className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm transition-colors hover:border-blue-500/40 hover:bg-blue-500/10"
-                      >
-                        Изменить
-                      </Link>
-                      <PositionCopyButton productId={variant.productId} variantId={variant.id} />
-                      <PositionVisibilityButton variant={{ id: variant.id, productId: variant.productId, status: variant.status }} />
-                    </div>
-                  </div>
-              ))
-            ) : (
-              <div className="p-8 text-center text-sm text-white/45">
-                По выбранным фильтрам SKU-позиций нет. Создайте позицию вручную или загрузите XLSX.
-              </div>
-            )}
-          </div>
-        </section>
+        <PositionsQuickEditor rows={positions} />
 
         {pageCount > 1 && (
           <nav aria-label="Страницы позиций" className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -314,14 +202,5 @@ export default async function AdminPositionsPage({ searchParams }: { searchParam
         </section>
       </div>
     </main>
-  );
-}
-
-function AdminCell({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div>
-      <div className="mb-1 text-xs text-white/35 xl:hidden">{label}</div>
-      <div className="text-sm text-white/70">{children}</div>
-    </div>
   );
 }

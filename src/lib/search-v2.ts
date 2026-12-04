@@ -241,7 +241,8 @@ function canonicalizeWords(value: string) {
 
   return normalizeBase(compacted.join(" "))
     .replace(/\b([12])\s+tb\b/g, (_, n) => `${Number(n) * 1024}gb`)
-    .replace(/\b([0-9]{2,4})\s+gb\b/g, "$1gb");
+    .replace(/\b([0-9]{2,4})\s+gb\b/g, "$1gb")
+    .replace(/(^| )([amам]) (\d{1,2})(?= |$)/g, (_, space, letter, digits) => `${space}${letter === "а" ? "a" : letter === "м" ? "m" : letter}${digits}`);
 }
 
 function scoreQueryCandidate(value: string) {
@@ -249,6 +250,8 @@ function scoreQueryCandidate(value: string) {
   let score = 0;
 
   if (tokens.includes("iphone")) score += 10;
+  if (tokens.includes("ipad") || tokens.includes("macbook")) score += 8;
+  if (tokens.some((token) => /^[am]\d{1,2}$/.test(token))) score += 5;
   if (tokens.includes("pro")) score += 4;
   if (tokens.includes("max")) score += 4;
   if (tokens.some((token) => /^\d{2}$/.test(token))) score += 2;
@@ -374,6 +377,9 @@ export function scoreCatalogSearchTarget(search: CatalogSearchIntent, target: Ca
   }
 
   if (!search.tokens.every((token) => text.includes(token))) {
+    return Number.NEGATIVE_INFINITY;
+  }
+  if (search.tokens.some(token => /^[am]\d{1,2}$/.test(token) && !text.split(" ").includes(token))) {
     return Number.NEGATIVE_INFINITY;
   }
 

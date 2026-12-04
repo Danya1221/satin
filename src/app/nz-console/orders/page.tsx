@@ -1,5 +1,8 @@
-import { BackLink } from "@/components/back-link";
 import Link from "next/link";
+import Form from "next/form";
+import { OrderBoard } from "@/components/admin/order-board";
+import { StoreIcon } from "@/components/store-icon";
+import "./orders-workspace.css";
 import { canAccessAdminSection } from "@/lib/admin-access";
 import { getAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -21,6 +24,7 @@ import {
 export const dynamic = "force-dynamic";
 
 type OrderStatusFilter = string;
+type OrderView = "list" | "board";
 type DateFilter = "all" | "today" | "week" | "month";
 type ResponsibleFilter = "all" | "mine" | "unassigned";
 
@@ -29,6 +33,7 @@ type SearchParams = {
   status?: string | string[];
   date?: string | string[];
   responsible?: string | string[];
+  view?: string | string[];
 };
 
 type AdminOrdersPageProps = {
@@ -167,6 +172,7 @@ function createOrdersHref(params: {
   status: OrderStatusFilter;
   date: DateFilter;
   responsible: ResponsibleFilter;
+  view?: OrderView;
 }) {
   const queryParams = new URLSearchParams();
 
@@ -174,7 +180,8 @@ function createOrdersHref(params: {
     queryParams.set("q", params.query.trim());
   }
 
-  if (params.status !== "all") {
+  if (params.view === "board") queryParams.set("view", "board");
+  if (params.status !== "all" && params.view !== "board") {
     queryParams.set("status", params.status);
   }
 
@@ -210,7 +217,8 @@ export default async function AdminOrdersPage({
     { label: "Все", value: "all" },
     ...configuredStatuses,
   ];
-  const requestedStatus = readParam(rawParams.status);
+  const view: OrderView = readParam(rawParams.view) === "board" ? "board" : "list";
+  const requestedStatus = view === "board" ? "all" : readParam(rawParams.status);
   const selectedStatus = configuredStatuses.some(
     (status) => status.value === requestedStatus,
   )
@@ -250,294 +258,104 @@ export default async function AdminOrdersPage({
     orderMatchesStatus(order, selectedStatus),
   );
 
+  const filters = { query: searchQuery, status: selectedStatus, date: selectedDate, responsible: selectedResponsible };
+  const listColumns = ["Заявка", "Клиент", "Товары", "Сумма", "Получение", "Статус", "Ответственный"];
+
   return (
-    <main className="min-h-screen bg-[#020814] px-4 py-4 text-white sm:px-6 sm:py-6">
-      <div className="mx-auto max-w-[1600px]">
-        <header className="flex min-h-[76px] items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-4 sm:px-6">
-          <Link
-            href="/nz-console"
-            className="text-xl font-bold tracking-[-0.04em]"
-          >
-            Quantumm Console
-          </Link>
-
-          <div className="hidden items-center gap-3 text-sm text-white/55 md:flex">
-            <span>Заявки</span>
-            <span>·</span>
-            <span>PostgreSQL</span>
-          </div>
-
-          <Link
-            href="/"
-            className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/10 sm:px-5"
-          >
-            На сайт
-          </Link>
-        </header>
-
-        <section className="mt-10">
-          <BackLink href="/nz-console" label="В админку" variant="admin" />
-
-          <div className="mt-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <div className="inline-flex rounded-full border border-blue-500/35 bg-blue-500/10 px-4 py-2 text-sm font-medium text-blue-400">
-                Заявки из БД
-              </div>
-
-              <h1 className="mt-5 text-4xl font-bold tracking-[-0.055em] sm:text-5xl">
-                Заявки
-              </h1>
-
-              <p className="mt-4 max-w-[780px] text-sm leading-relaxed text-white/55">
-                Здесь появляются реальные заявки из корзины. В заявке
-                сохраняется конкретная позиция / SKU, цена на момент оформления,
-                данные клиента и способ получения.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              {canManageOrderSettings ? (
-                <Link
-                  href="/nz-console/orders/settings"
-                  className="rounded-xl border border-blue-500/35 bg-blue-500/10 px-6 py-4 text-sm font-semibold text-blue-300 transition-colors hover:bg-blue-500/20"
-                >
-                  Настройки заявок
-                </Link>
-              ) : null}
-              <Link
-                href="/nz-console/orders/new"
-                className="rounded-xl bg-blue-600 px-7 py-4 text-sm font-semibold text-white transition-colors hover:bg-blue-500"
-              >
-                + Создать заявку
-              </Link>
-              <Link
-                href="/catalog"
-                className="rounded-xl border border-white/10 bg-white/[0.03] px-7 py-4 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/10"
-              >
-                Создать через сайт
-              </Link>
-            </div>
+    <main className="admin-orders-workspace">
+      <div>
+        <section className="admin-page-heading admin-orders-heading" aria-labelledby="orders-title">
+          <h1 id="orders-title">Заявки</h1>
+          <div className="admin-orders-heading-actions">
+            {canManageOrderSettings && <Link href="/nz-console/orders/settings" className="admin-secondary-button">Настройки заявок</Link>}
+            <Link href="/catalog" className="admin-secondary-button">Создать через сайт</Link>
+            <Link href="/nz-console/orders/new" className="admin-primary-button"><StoreIcon name="plus" />Создать заявку</Link>
           </div>
         </section>
 
-        <section className="mt-8 grid gap-5 md:grid-cols-4">
+        <section className="admin-metrics admin-orders-metrics" aria-label="Сводка по заявкам">
           <MetricCard label="Всего заявок" value={String(metrics.total)} />
           <MetricCard label="Новые" value={String(metrics.new)} />
           <MetricCard label="В работе" value={String(metrics.inWork)} />
-          <MetricCard
-            label="Сумма сегодня"
-            value={formatAdminPrice(metrics.todayTotal)}
-          />
+          <MetricCard label="Сумма сегодня" value={formatAdminPrice(metrics.todayTotal)} />
         </section>
 
-        <section className="mt-8">
-          <div className="flex flex-wrap gap-2 border-b border-white/10">
-            {statusTabs.map((tab) => {
-              const active = tab.value === selectedStatus;
-              const href = createOrdersHref({
-                query: searchQuery,
-                status: tab.value,
-                date: selectedDate,
-                responsible: selectedResponsible,
-              });
-
-              return (
-                <Link
-                  key={tab.value}
-                  href={href}
-                  className={`relative px-4 py-4 text-sm font-medium transition-colors ${
-                    active ? "text-white" : "text-white/45 hover:text-white"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`ml-2 rounded-full px-2 py-0.5 text-xs ${
-                      active
-                        ? "bg-blue-600 text-white"
-                        : "bg-white/10 text-white/45"
-                    }`}
-                  >
-                    {getTabCount(responsibleOrders, tab.value)}
-                  </span>
-                  {active && (
-                    <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-blue-500" />
-                  )}
-                </Link>
-              );
-            })}
+        <section className="admin-orders-controls" aria-label="Вид и фильтры заявок">
+          <div className="admin-orders-view-row">
+            <nav className="admin-orders-view" aria-label="Вид заявок">
+              <Link href={createOrdersHref({ ...filters, view: "list" })} aria-current={view === "list" ? "page" : undefined} prefetch={false}><StoreIcon name="menu" />Список</Link>
+              <Link href={createOrdersHref({ ...filters, view: "board" })} aria-current={view === "board" ? "page" : undefined} prefetch={false}><StoreIcon name="grid" />Доска</Link>
+            </nav>
+            {view === "list" && <span className="admin-orders-result-count">Найдено: {orders.length}</span>}
           </div>
-        </section>
 
-        <section className="mt-6 rounded-[28px] border border-white/10 bg-white/[0.035] p-5">
-          <form
-            className="flex flex-col gap-3 lg:flex-row"
-            action="/nz-console/orders"
-          >
-            <input
-              name="q"
-              defaultValue={searchQuery}
-              placeholder="Поиск по заявке, клиенту, телефону, товару или SKU"
-              className="h-12 flex-1 rounded-xl border border-white/10 bg-black/20 px-5 text-sm text-white outline-none placeholder:text-white/35 focus:border-blue-500/50"
-            />
-
-            <select
-              name="status"
-              defaultValue={selectedStatus}
-              className="h-12 rounded-xl border border-white/10 bg-[#07101d] px-5 text-sm font-medium text-white outline-none transition-colors focus:border-blue-500/50"
-            >
-              {statusTabs.map((tab) => (
-                <option key={tab.value} value={tab.value}>
-                  {tab.label}
-                </option>
-              ))}
+          <Form className="admin-orders-filter" action="/nz-console/orders" prefetch={false} key={createOrdersHref({ ...filters, view })}>
+            {view === "board" ? <input type="hidden" name="view" value="board" /> : <input type="hidden" name="status" value={selectedStatus} />}
+            <label className="admin-orders-search">
+              <span className="sr-only">Поиск по заявкам</span>
+              <StoreIcon name="search" />
+              <input name="q" defaultValue={searchQuery} placeholder="Клиент, номер заявки или SKU" />
+            </label>
+            <select name="date" aria-label="Период" defaultValue={selectedDate}>
+              {dateOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
             </select>
-
-            <select
-              name="date"
-              defaultValue={selectedDate}
-              className="h-12 rounded-xl border border-white/10 bg-[#07101d] px-5 text-sm font-medium text-white outline-none transition-colors focus:border-blue-500/50"
-            >
-              {dateOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-
-            <select
-              name="responsible"
-              defaultValue={selectedResponsible}
-              className="h-12 rounded-xl border border-white/10 bg-[#07101d] px-5 text-sm font-medium text-white outline-none focus:border-blue-500/50"
-            >
+            <select name="responsible" aria-label="Ответственный" defaultValue={selectedResponsible}>
               <option value="all">Все ответственные</option>
               <option value="mine">Мои заявки</option>
               <option value="unassigned">Без ответственного</option>
             </select>
-
-            <button
-              type="submit"
-              className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500"
-            >
-              Применить
-            </button>
-
-            {(searchQuery ||
-              selectedStatus !== "all" ||
-              selectedDate !== "all" ||
-              selectedResponsible !== "all") && (
-              <Link
-                href="/nz-console/orders"
-                className="inline-flex items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] px-5 py-3 text-sm font-semibold text-white/70 transition-colors hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-white"
-              >
-                Сбросить
-              </Link>
+            <button type="submit" className="admin-secondary-button">Применить</button>
+            {(searchQuery || selectedStatus !== "all" || selectedDate !== "all" || selectedResponsible !== "all") && (
+              <Link href={createOrdersHref({ query: "", status: "all", date: "all", responsible: "all", view })} className="admin-orders-reset" prefetch={false}>Сбросить</Link>
             )}
-          </form>
+          </Form>
         </section>
 
-        <section className="mt-6 overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.035]">
-          <div className="hidden grid-cols-[0.65fr_0.9fr_1.35fr_0.65fr_0.75fr_0.75fr_0.85fr_110px] border-b border-white/10 bg-black/25 px-5 py-4 text-sm text-white/45 xl:grid">
-            <div>Заявка</div>
-            <div>Клиент</div>
-            <div>Товары</div>
-            <div>Сумма</div>
-            <div>Получение</div>
-            <div>Статус</div>
-            <div>Ответственный</div>
-            <div className="text-right">Открыть</div>
-          </div>
-
-          {orders.length === 0 ? (
-            <div className="p-10 text-center text-sm text-white/45">
-              По текущим фильтрам заявок нет.
-            </div>
-          ) : (
-            orders.map((order) => {
-              const firstItem = order.items[0];
-              const itemsLabel = order.items
-                .map((item) => `${item.title} × ${item.quantity}`)
-                .join(", ");
-
-              return (
-                <div
-                  key={order.id}
-                  className="grid gap-4 border-b border-white/10 px-5 py-5 last:border-b-0 xl:grid-cols-[0.65fr_0.9fr_1.35fr_0.65fr_0.75fr_0.75fr_0.85fr_110px] xl:items-center"
-                >
-                  <div>
-                    <div className="font-bold">{order.publicId}</div>
-                    <div className="mt-1 text-xs text-white/45">
-                      {formatAdminDate(order.createdAt)}
-                    </div>
-                  </div>
-
-                  <div>
-                    <div className="font-semibold">{order.customerName}</div>
-                    <div className="mt-1 text-xs text-white/45">
-                      {order.phone}
-                    </div>
-                    {order.email && (
-                      <div className="mt-1 text-xs text-white/35">
-                        {order.email}
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="font-semibold">
-                      {itemsLabel || "Без товаров"}
-                    </div>
-                    <div className="mt-1 text-xs text-white/45">
-                      {firstItem?.sku ?? "SKU не указан"}
-                    </div>
-                  </div>
-
-                  <div className="font-bold">
-                    {formatAdminPrice(order.total)}
-                  </div>
-
-                  <div className="text-sm text-white/70">
-                    {getDeliveryLabel(order.deliveryType)}
-                  </div>
-
-                  <div>
-                    <span
-                      className={`inline-flex rounded-full border px-3 py-1 text-xs ${getOrderStatusClass(order.status, workflow, order.deliveryType)}`}
-                    >
-                      {getOrderStatusLabel(
-                        order.status,
-                        order.deliveryType,
-                        workflow,
-                      )}
-                    </span>
-                  </div>
-
-                  <div className="text-sm text-white/60">
-                    {order.assignedToName || "Не назначен"}
-                  </div>
-
-                  <div className="xl:text-right">
-                    <Link
-                      href={`/nz-console/orders/${order.publicId}`}
-                      className="inline-flex rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm font-semibold transition-colors hover:border-blue-500/40 hover:bg-blue-500/10"
-                    >
-                      Открыть
-                    </Link>
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </section>
+        {view === "board" ? (
+          <OrderBoard workflow={workflow} orders={orders.map(order => ({
+            id: order.id,
+            number: order.publicId,
+            date: formatAdminDate(order.createdAt),
+            customer: order.customerName,
+            item: order.items[0] ? `${order.items[0].title} × ${order.items[0].quantity}` : "Без товаров",
+            additionalItems: Math.max(0, order.items.length - 1),
+            total: formatAdminPrice(order.total),
+            delivery: getDeliveryLabel(order.deliveryType),
+            deliveryType: order.deliveryType,
+            assignedTo: order.assignedToName,
+            status: order.status,
+          }))} />
+        ) : (
+          <>
+            <nav className="admin-order-filters" aria-label="Фильтр по статусу">
+              {statusTabs.map(tab => (
+                <Link key={tab.value} href={createOrdersHref({ ...filters, status: tab.value })} prefetch={false} aria-current={tab.value === selectedStatus ? "page" : undefined}>
+                  {tab.label}<span>{getTabCount(responsibleOrders, tab.value)}</span>
+                </Link>
+              ))}
+            </nav>
+            <section className="admin-order-list" aria-label="Список заявок">
+              <div className="admin-order-list-head" aria-hidden="true">{listColumns.map(label => <span key={label}>{label}</span>)}</div>
+              {orders.length === 0 && <p className="admin-orders-empty">По текущим фильтрам заявок нет.</p>}
+              {orders.map(order => (
+                <article className="admin-order-list-row" key={order.id}>
+                  <div><Link className="admin-order-number" href={`/nz-console/orders/${encodeURIComponent(order.publicId)}`} prefetch={false}>{order.publicId}</Link><small>{formatAdminDate(order.createdAt)}</small></div>
+                  <div><strong>{order.customerName}</strong><small>{order.phone}</small>{order.email && <small>{order.email}</small>}</div>
+                  <div><strong>{order.items.map(item => `${item.title} × ${item.quantity}`).join(", ") || "Без товаров"}</strong>{order.items[0]?.sku && <small>{order.items[0].sku}</small>}</div>
+                  <div><strong>{formatAdminPrice(order.total)}</strong></div>
+                  <div>{getDeliveryLabel(order.deliveryType)}</div>
+                  <div><span className={`inline-flex rounded-full border px-3 py-1 text-xs ${getOrderStatusClass(order.status, workflow, order.deliveryType)}`}>{getOrderStatusLabel(order.status, order.deliveryType, workflow)}</span></div>
+                  <div>{order.assignedToName || "Не назначен"}</div>
+                </article>
+              ))}
+            </section>
+          </>
+        )}
       </div>
     </main>
   );
 }
 
 function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[26px] border border-white/10 bg-white/[0.035] p-6">
-      <div className="text-sm text-white/45">{label}</div>
-      <div className="mt-3 text-4xl font-bold tracking-[-0.05em]">{value}</div>
-    </div>
-  );
+  return <div className="admin-metric"><span>{label}</span><strong>{value}</strong></div>;
 }

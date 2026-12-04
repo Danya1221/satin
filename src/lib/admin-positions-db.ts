@@ -13,7 +13,7 @@ export type AdminPositionFilters = {
   page?: string;
 };
 
-type PositionRow = {
+export type AdminPositionRow = {
   id: string;
   productId: string;
   sku: string;
@@ -45,12 +45,9 @@ export async function getAdminPositionPage(filters: AdminPositionFilters) {
   if (filters.status) criteria.push(Prisma.sql`v."status"::text = ${filters.status}`);
   if (filters.stock === "in") criteria.push(Prisma.sql`v."stock" > 0`);
   if (filters.stock === "out") criteria.push(Prisma.sql`v."stock" <= 0`);
-  const query = filters.q?.trim().toLowerCase();
-  if (query) {
-    criteria.push(Prisma.sql`
-      STRPOS(LOWER(CONCAT_WS(' ', v."sku", v."title", v."slug", v."color", v."memory", v."sim", p."name", p."brand")), ${query}) > 0
-    `);
-  }
+  const search = Prisma.sql`LOWER(CONCAT_WS(' ', v."sku", v."title", v."slug", v."color", v."memory", v."sim", p."name", p."brand"))`;
+  const tokens = filters.q?.trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 20) ?? [];
+  for (const token of tokens) criteria.push(Prisma.sql`STRPOS(${search}, ${token}) > 0`);
   const matches = Prisma.join(criteria, " AND ");
 
   const [[counts], products] = await Promise.all([
@@ -73,7 +70,7 @@ export async function getAdminPositionPage(filters: AdminPositionFilters) {
   const pageCount = Math.max(1, Math.ceil(counts.filtered / pageSize));
   const page = Number.isSafeInteger(requested) ? Math.min(pageCount, Math.max(1, requested)) : 1;
   const offset = (page - 1) * pageSize;
-  const positions = counts.filtered > 0 ? await prisma.$queryRaw<PositionRow[]>(Prisma.sql`
+  const positions = counts.filtered > 0 ? await prisma.$queryRaw<AdminPositionRow[]>(Prisma.sql`
     SELECT v."id", v."productId", v."sku", v."title", v."color", v."memory", v."sim",
            v."price", v."stock", v."status"::text AS "status", p."brand", CARDINALITY(v."images") AS "imageCount"
     ${source}

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { Prisma } from "@prisma/client";
 
 import { canAccessAdminSection } from "@/lib/admin-access";
 import { getAuthSession } from "@/lib/auth";
@@ -28,6 +29,7 @@ type UpdateBody = {
   pickupPoint?: unknown;
   paymentMethod?: unknown;
   status?: unknown;
+  expectedStatus?: unknown;
   comment?: unknown;
   managerComment?: unknown;
   items?: unknown;
@@ -114,6 +116,34 @@ export async function PATCH(
     }
 
     const workflow = await getOrderWorkflowSettings();
+    const adminName = currentAdmin?.name || currentAdmin?.login || session.name || session.login || "Менеджер";
+    if (body.expectedStatus !== undefined) {
+      const requestedStatus = normalizeText(body.status);
+      if (body.expectedStatus !== order.status) {
+        return NextResponse.json({ error: "Статус уже изменился. Доска будет обновлена." }, { status: 409 });
+      }
+      const options = getStatusesForDelivery(order.deliveryType, workflow);
+      if (!options.some(option => option.id === requestedStatus && option.active)) {
+        return NextResponse.json({ error: "Этот статус недоступен для способа получения заявки." }, { status: 400 });
+      }
+      if (requestedStatus === order.status) return NextResponse.json({ ok: true, status: order.status });
+
+      const updated = await prisma.order.update({
+        where: { id: order.id, status: order.status, deliveryType: order.deliveryType },
+        data: {
+          status: requestedStatus,
+          changes: { create: {
+            adminId: currentAdmin?.id,
+            adminName,
+            action: "Изменён статус заявки",
+            details: `Статус: ${getOrderStatusLabel(order.status, order.deliveryType, workflow)} → ${getOrderStatusLabel(requestedStatus, order.deliveryType, workflow)}`,
+          } },
+        },
+        select: { status: true },
+      });
+      return NextResponse.json({ ok: true, status: updated.status });
+    }
+
     const deliveryType =
       body.deliveryType === "pickup"
         ? "pickup"
@@ -206,8 +236,6 @@ export async function PATCH(
     if(deliveryFee !== null && (!Number.isSafeInteger(deliveryFee) || deliveryFee < 0 || deliveryFee > 1000000)) return NextResponse.json({error:"Проверьте стоимость доставки."},{status:400});
     const deliveryCarrier = deliveryType === "pickup" ? "pickup" : isFullEdit && body.deliveryCarrier !== undefined ? body.deliveryCarrier === "cdek" ? "cdek" : "courier" : order.deliveryCarrier === "cdek" ? "cdek" : "courier";
     const statusChanged = nextStatus !== order.status;
-    const adminName =
-      currentAdmin?.name || currentAdmin?.login || session.name || session.login || "Менеджер";
     const details: string[] = [];
 
     if (deliveryChanged) {
@@ -231,7 +259,7 @@ export async function PATCH(
     }
 
     const updatedOrder = await prisma.order.update({
-      where: { id: order.id },
+      where: { id: order.id, ...(!isFullEdit && { status: order.status, deliveryType: order.deliveryType }) },
       data: {
         customerId,
         customerName,
@@ -292,6 +320,9 @@ export async function PATCH(
 
     return NextResponse.json({ ok: true, order: updatedOrder });
   } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2025") {
+      return NextResponse.json({ ok: false, error: "Заявка изменилась. Обновите страницу и повторите." }, { status: 409 });
+    }
     console.error("Order update error", error);
 
     return NextResponse.json(

@@ -26,15 +26,14 @@ export async function getAdminOrders() {
     orderBy: {
       createdAt: "desc",
     },
-    include: {
+    select: {
+      id: true, publicId: true, customerName: true, phone: true, email: true,
+      createdAt: true, status: true, total: true, deliveryType: true, address: true, pickupPoint: true,
+      assignedToId: true, assignedToName: true,
       items: {
-        include: {
-          product: true,
-          variant: true,
+        select: {
+          title: true, productTitle: true, sku: true, brand: true, memory: true, color: true, sim: true, quantity: true,
         },
-      },
-      assignedTo: {
-        select: { id: true, name: true, login: true },
       },
     },
   });
@@ -68,24 +67,19 @@ export async function getAdminOrder(idOrPublicId: string) {
 }
 
 export async function getOrderMetrics() {
-  const [orders, newOrders, inWorkOrders] = await Promise.all([
-    prisma.order.findMany({ select: { total: true, status: true, createdAt: true } }),
-    prisma.order.count({ where: { status: "new" } }),
-    prisma.order.count({ where: { status: "in_work" } }),
-  ]);
-
   const startOfToday = new Date();
   startOfToday.setHours(0, 0, 0, 0);
-
-  const todayTotal = orders
-    .filter((order) => order.createdAt >= startOfToday)
-    .reduce((sum, order) => sum + order.total, 0);
-
+  const [total, newOrders, inWorkOrders, today] = await Promise.all([
+    prisma.order.count(),
+    prisma.order.count({ where: { status: "new" } }),
+    prisma.order.count({ where: { status: "in_work" } }),
+    prisma.order.aggregate({ where: { createdAt: { gte: startOfToday } }, _sum: { total: true } }),
+  ]);
   return {
-    total: orders.length,
+    total,
     new: newOrders,
     inWork: inWorkOrders,
-    todayTotal,
+    todayTotal: today._sum.total ?? 0,
   };
 }
 

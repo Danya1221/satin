@@ -559,3 +559,72 @@ test('Admin SKU listing applies literal search in the database and fetches only 
   prisma.$queryRaw = previousQuery;
  }
 });
+
+test('A search for iPad Air M3 does not return the 13-inch M4 configuration', () => {
+ const { buildCatalogSearch, scoreCatalogSearchTarget } = require('../src/lib/search-v2.ts');
+ const target = { values: ['iPad Air 13″ Apple M4', '13″ · M4 · Wi-Fi'], category: 'tablets' };
+ assert.equal(scoreCatalogSearchTarget(buildCatalogSearch('iPad Air M3'), target), -Infinity);
+ assert.equal(scoreCatalogSearchTarget(buildCatalogSearch('iPad Air М3'), target), -Infinity);
+ assert.ok(scoreCatalogSearchTarget(buildCatalogSearch('iPad Air M4'), target) > -Infinity);
+});
+
+test('Quick price and stock changes are atomic and leave hidden positions hidden', async () => {
+ const { PATCH: quickUpdate } = require('../src/app/api/admin/positions/quick-update/route.ts');
+ const originalTransaction = prisma.$transaction;
+ let records = [{ id: 'existing', sku: 'A', price: 250, stock: 0, status: 'out_of_stock' }, { id: 'hidden', sku: 'B', price: 200, stock: 0, status: 'hidden' }];
+ prisma.$transaction = async operation => {
+  const pending = clone(records);
+  const result = await operation({ productVariant: {
+   findMany: async ({ where }) => pending.filter(row => where.id.in.includes(row.id)),
+   updateMany: async ({ where, data }) => {
+    const row = pending.find(item => Object.entries(where).every(([key, value]) => item[key] === value));
+    if (!row) return { count: 0 };
+    Object.assign(row, Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)));
+    return { count: 1 };
+   },
+  } });
+  records = pending;
+  return result;
+ };
+ const send = changes => quickUpdate(new Request('https://store.test/api/admin/positions/quick-update', { method: 'PATCH', body: JSON.stringify({ changes }) }));
+ const price = { id: 'existing', expected: { price: 250 }, values: { price: 199 } };
+ try {
+  session = null;
+  assert.equal((await send([price])).status, 403);
+  session = { role: 'admin', roles: ['manager'] };
+  const stale = { id: 'hidden', expected: { stock: 1 }, values: { stock: 2 } };
+  assert.equal((await send([price, stale])).status, 409);
+  assert.equal(records[0].price, 250);
+  assert.equal((await send([price, { ...stale, expected: { stock: 0 } }])).status, 200);
+  assert.equal(records[0].price, 199);
+  assert.equal(records[0].status, 'out_of_stock');
+  assert.equal(records[1].stock, 2);
+  assert.equal(records[1].status, 'hidden');
+  assert.equal((await send([{ id: 'existing', expected: { stock: 0 }, values: { stock: 3 } }])).status, 200);
+  assert.equal(records[0].status, 'active');
+ } finally {
+  prisma.$transaction = originalTransaction;
+ }
+});
+
+test('Moving an order checks its prior status and records the change without rewriting delivery or prices', async () => {
+ const { PATCH: updateOrder } = require('../src/app/api/admin/orders/[id]/route.ts');
+ const order = { id: 'order', publicId: 'TEST-1', status: 'new', deliveryType: 'pickup', total: 250 };
+ const writes = [];
+ prisma.order = {
+  findFirst: async () => order,
+  update: async input => { writes.push(input); return { status: input.data.status }; },
+ };
+ const move = (status, expectedStatus) => updateOrder(new Request('https://store.test/api/admin/orders/order', { method: 'PATCH', body: JSON.stringify({ status, expectedStatus }) }), { params: Promise.resolve({ id: 'order' }) });
+ try {
+  assert.equal((await move('confirming', 'in_work')).status, 409);
+  assert.equal((await move('invalid', 'new')).status, 400);
+  assert.equal(writes.length, 0);
+  assert.equal((await move('confirming', 'new')).status, 200);
+  assert.deepEqual(writes[0].where, { id: 'order', status: 'new', deliveryType: 'pickup' });
+  assert.deepEqual(Object.keys(writes[0].data), ['status', 'changes']);
+  assert.match(writes[0].data.changes.create.details, /Новая заявка → Ожидает подтверждения/);
+ } finally {
+  delete prisma.order;
+ }
+});
