@@ -4,8 +4,6 @@ const appleCatalogAliases = new Map([
   ["ipad-pro-13-m4", "ipad-pro-11-m5"],
   ["ipad-pro-11-m4", "ipad-pro-11-m5"],
   ["ipad-air-13-m4", "ipad-air-11-m4"],
-  ["ipad-air-13-m3", "ipad-air-11-m4"],
-  ["ipad-air-11-m3", "ipad-air-11-m4"],
   ["macbook-pro-16-m5-max-proled", "macbook-pro-14-m5-pro-proled"],
   ["macbook-pro-14-m5-max-proled", "macbook-pro-14-m5-pro-proled"],
   ["macbook-pro-16-m5-max", "macbook-pro-14-m6"],
