@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { AdminHeading } from "@/components/admin/admin-heading";
 
 import { OrderEditorForm } from "@/components/admin/order-editor-form";
 import { getAuthSession } from "@/lib/auth";
@@ -19,13 +20,9 @@ export default async function NewAdminOrderPage() {
     : null;
 
   return (
-    <main className="min-h-screen bg-[#020814] px-4 py-5 text-white sm:px-6 sm:py-6">
-      <div className="mx-auto max-w-[1500px]">
-        <header className="flex min-h-[76px] items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-5">
-          <Link href="/nz-console" className="text-xl font-bold">Quantumm Console</Link>
-          <Link href="/nz-console/orders" className="rounded-xl border border-white/10 px-4 py-3 text-sm">К заявкам</Link>
-        </header>
-        <section className="mt-8">
+    <main className="admin-order-edit">
+      <AdminHeading title={"Создать заказ"} description="Проверьте клиента, способ получения и состав заказа."
+        actions={<Link className="admin-secondary-button" href={"/nz-console/orders"}>Назад</Link>} />
           <OrderEditorForm
             mode="create"
             customers={options.customers}
@@ -35,8 +32,6 @@ export default async function NewAdminOrderPage() {
             defaultAssigneeId={currentAdmin?.id || ""}
             defaultAssigneeName={currentAdmin?.name || currentAdmin?.login || session?.name || session?.login || ""}
           />
-        </section>
-      </div>
     </main>
   );
 }

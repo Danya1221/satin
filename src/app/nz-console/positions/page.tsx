@@ -1,4 +1,5 @@
-import { BackLink } from "@/components/back-link";
+import { AdminHeading } from "@/components/admin/admin-heading";
+import { StoreIcon } from "@/components/store-icon";
 import Link from "next/link";
 import Form from "next/form";
 
@@ -53,136 +54,40 @@ export default async function AdminPositionsPage({ searchParams }: { searchParam
   ];
 
   return (
-    <main className="min-h-screen bg-[#020814] px-4 py-4 text-white sm:px-6 sm:py-6">
-      <div className="mx-auto max-w-[1600px]">
-        <header className="flex min-h-[76px] items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-4 sm:px-6">
-          <Link href="/nz-console" className="text-xl font-bold tracking-[-0.04em]">
-            Quantumm Console
-          </Link>
+    <main className="admin-record-workspace">
+      <div>
+        <AdminHeading title="Цены и остатки" description="Находите комплектации по модели или артикулу. Цену и количество можно изменить в нескольких строках и сохранить разом."
+          actions={<><a href="#positions-import" className="admin-secondary-button">Импорт из Excel</a><Link href="/nz-console/positions/new" className="admin-primary-button"><StoreIcon name="plus" />Добавить позицию</Link></>} />
 
-          <div className="hidden items-center gap-3 text-sm text-white/55 md:flex">
-            <span>Позиции / SKU</span>
-            <span>·</span>
-            <span>цены и наличие из БД</span>
-          </div>
+        <nav className="admin-editor-tabs" aria-label="Статус позиции">
+          {tabs.map(tab => (
+            <Link key={tab.value} href={buildHref(currentParams, { tab: tab.value === "all" ? undefined : tab.value })}
+              aria-current={activeTab === tab.value ? "page" : undefined} prefetch={false} className="admin-secondary-button">
+              {tab.label}<span className="admin-count">{tab.count}</span>
+            </Link>
+          ))}
+        </nav>
 
-          <Link
-            href="/"
-            className="rounded-xl border border-white/10 bg-white/[0.03] px-5 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/10"
-          >
-            На сайт
-          </Link>
-        </header>
-
-        <section className="mt-10">
-          <BackLink href="/nz-console" label="В админку" variant="admin" />
-
-          <div className="mt-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <h1 className="text-4xl font-bold tracking-[-0.055em] sm:text-5xl">
-                Позиции / SKU
-              </h1>
-
-              <p className="mt-3 max-w-[760px] text-sm leading-relaxed text-white/55">
-                Найдите позицию по модели, комплектации или артикулу и введите цену и остаток прямо в списке.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <a href="#positions-import" className="rounded-xl border border-blue-500/35 bg-blue-500/10 px-7 py-4 text-sm font-medium text-blue-400 transition-colors hover:bg-blue-500/15">
-                Импорт XLSX
-              </a>
-
-              <Link
-                href="/nz-console/positions/new"
-                className="rounded-xl bg-blue-600 px-7 py-4 text-sm font-medium text-white transition-colors hover:bg-blue-500"
-              >
-                Добавить позицию
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        <section className="mt-8">
-          <div className="flex flex-wrap gap-2 border-b border-white/10">
-            {tabs.map((tab) => {
-              const active = activeTab === tab.value || (!activeTab && tab.value === "all");
-              return (
-                <Link
-                  key={tab.value}
-                  href={buildHref(currentParams, { tab: tab.value === "all" ? undefined : tab.value })}
-                  prefetch={false}
-                  className={`relative px-4 py-4 text-sm font-medium transition-colors ${
-                    active ? "text-white" : "text-white/45 hover:text-white"
-                  }`}
-                >
-                  <span>{tab.label}</span>
-
-                  <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${active ? "bg-blue-600 text-white" : "bg-white/10 text-white/45"}`}>
-                    {tab.count}
-                  </span>
-
-                  {active && <span className="absolute bottom-0 left-0 right-0 h-[2px] rounded-full bg-blue-500" />}
-                </Link>
-              );
-            })}
-          </div>
-        </section>
-
-        <section className="mt-6 rounded-[28px] border border-white/10 bg-white/[0.035] p-5">
-          <Form action="/nz-console/positions" prefetch={false} key={buildHref(currentParams, {})} className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
-            <input type="hidden" name="tab" value={activeTab === "all" ? "" : activeTab} />
-            <div className="grid flex-1 gap-3 md:grid-cols-2 xl:grid-cols-[minmax(180px,1fr)_220px_180px_160px_160px]">
-              <input
-                name="q"
-                defaultValue={currentParams.q}
-                placeholder="Поиск по названию / модели / SKU"
-                className="h-12 flex-1 rounded-xl border border-white/10 bg-black/20 px-5 text-sm text-white outline-none placeholder:text-white/35 focus:border-blue-500/50"
-              />
-
-              <select name="productId" defaultValue={currentParams.productId} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
-                <option value="">Все модели</option>
-                {products.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name} · {product.brand}
-                  </option>
-                ))}
-              </select>
-
-              <select name="brand" defaultValue={currentParams.brand} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
-                <option value="">Все бренды</option>
-                {brandOptions.map((brand) => (
-                  <option key={brand} value={brand}>
-                    {brand}
-                  </option>
-                ))}
-              </select>
-
-              <select name="stock" defaultValue={currentParams.stock} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
-                <option value="">Любое наличие</option>
-                <option value="in">В наличии</option>
-                <option value="out">Нет в наличии</option>
-              </select>
-
-              <select name="status" defaultValue={currentParams.status} className="h-12 rounded-xl border border-white/10 bg-[#060c16] px-5 text-sm font-medium text-white outline-none transition-colors hover:border-blue-500/40 focus:border-blue-500/50">
-                <option value="">Любой статус</option>
-                <option value="active">Активна</option>
-                <option value="draft">Черновик</option>
-                <option value="hidden">Скрыта</option>
-                <option value="out_of_stock">Нет в наличии</option>
-              </select>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <Link href="/nz-console/positions" className="rounded-xl border border-white/10 bg-white/[0.03] px-6 py-3 text-center text-sm font-medium text-white transition-colors hover:border-blue-500/40 hover:bg-blue-500/10">
-                Сбросить
-              </Link>
-              <button type="submit" className="rounded-xl bg-blue-600 px-6 py-3 text-center text-sm font-medium text-white transition-colors hover:bg-blue-500">
-                Применить
-              </button>
-            </div>
-          </Form>
-        </section>
+        <Form action="/nz-console/positions" prefetch={false} key={buildHref(currentParams, {})} className="admin-filter-surface">
+          <input type="hidden" name="tab" value={activeTab === "all" ? "" : activeTab} />
+          <label><span>Поиск позиции</span><input type="search" name="q" defaultValue={currentParams.q} placeholder="Модель, цвет или артикул" /></label>
+          <label><span>Модель</span><select name="productId" defaultValue={currentParams.productId}>
+            <option value="">Все модели</option>
+            {products.map(product => <option key={product.id} value={product.id}>{product.name} · {product.brand}</option>)}
+          </select></label>
+          <label><span>Бренд</span><select name="brand" defaultValue={currentParams.brand}>
+            <option value="">Все бренды</option>
+            {brandOptions.map(brand => <option key={brand}>{brand}</option>)}
+          </select></label>
+          <label><span>Наличие</span><select name="stock" defaultValue={currentParams.stock}>
+            <option value="">Любое наличие</option><option value="in">В наличии</option><option value="out">Нет в наличии</option>
+          </select></label>
+          <label><span>Видимость</span><select name="status" defaultValue={currentParams.status}>
+            <option value="">Любой статус</option><option value="active">Активна</option><option value="draft">Черновик</option><option value="hidden">Скрыта</option><option value="out_of_stock">Нет в наличии</option>
+          </select></label>
+          <button type="submit" className="admin-primary-button">Применить</button>
+          {Object.values(currentParams).some(Boolean) && <Link href="/nz-console/positions" className="admin-secondary-button">Сбросить</Link>}
+        </Form>
 
         <PositionsQuickEditor rows={positions} />
 

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { AdminHeading } from "@/components/admin/admin-heading";
 import { useEffect, useState } from "react";
 import { informationPages, legalMissingFields, type LegalSettings } from "@/lib/legal-settings";
 type Field = { key: keyof LegalSettings; label: string; hint?: string; multiline?: boolean };
@@ -38,7 +39,8 @@ export function LegalSettingsForm({ initial }: { initial: LegalSettings }) {
     setSaving(true); setMessage(""); setError(false);
     try { const response = await fetch("/api/admin/legal", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(legal) }); const data = await response.json(); if (!response.ok) throw new Error(data.error); setLegal(data.legal); setSaved(JSON.stringify(data.legal)); setMessage("Сохранено. Документы на сайте обновлены."); } catch (e) { setError(true); setMessage(e instanceof Error ? e.message : "Не удалось сохранить."); } finally { setSaving(false); }
   }
-  return <><div className="admin-page-heading"><div><p className="admin-eyebrow">Управление</p><h1>Документы и реквизиты</h1><p>Единые сведения для страниц магазина, согласий и условий покупки.</p></div><button className="admin-primary-button" onClick={save} disabled={saving}>{saving ? "Сохраняем…" : "Сохранить"}</button></div>
+  return <><AdminHeading title="Документы и реквизиты" description="Сведения о продавце, условия покупки и документы для покупателей."
+    actions={<button type="button" className="admin-primary-button" onClick={save} disabled={saving || JSON.stringify(legal) === saved}>{saving ? "Сохраняем…" : "Сохранить документы"}</button>} />
     {missing.length > 0 && <div className="admin-alert"><strong>Ещё нужно заполнить: {missing.length}</strong><p>{missing.join(" · ")}</p></div>}
     {message && <div className={`admin-alert ${error ? "admin-alert-error" : ""}`} role={error ? "alert" : "status"}>{message}</div>}
     <nav role="tablist" aria-label="Документы" className="admin-editor-tabs">{[["seller", "Продавец"], ["terms", "Условия покупки"], ["data", "Персональные данные"], ["journal", "Журнал согласий"]].map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{label}</button>)}</nav>

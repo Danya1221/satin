@@ -1,6 +1,6 @@
 "use client";
 
-import { BackLink } from "@/components/back-link";
+import { AdminHeading } from "@/components/admin/admin-heading";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -227,6 +227,7 @@ export function SystemSettingsForm({ initialSettings }: Props) {
   }
 
   async function saveSettings() {
+    if (saveState === "saving") return;
     setSaveState("saving");
 
     const response = await fetch("/api/admin/site-settings", {
@@ -253,99 +254,28 @@ export function SystemSettingsForm({ initialSettings }: Props) {
   }
 
   return (
-    <main className="min-h-screen bg-[#020814] px-4 py-4 text-white sm:px-6 sm:py-6">
-      <div className="mx-auto max-w-[1440px]">
-        <header className="flex min-h-[76px] flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.035] px-4 sm:px-6">
-          <Link href="/nz-console" className="text-xl font-bold tracking-[-0.04em]">
-            Quantumm Console
-          </Link>
+    <main>
+      <div>
+        <AdminHeading title="Настройки и сотрудники" description="Способы получения, уведомления, интеграции и доступы команды."
+          actions={<Link href="/nz-console/site-editor" className="admin-secondary-button">Редактор сайта</Link>} />
+        <nav className="admin-settings-jump" aria-label="Быстрый переход к настройкам" onClick={event => {
+          const link = (event.target as HTMLElement).closest("a");
+          const section = link && document.getElementById(link.hash.slice(1));
+          if (section instanceof HTMLDetailsElement) section.open = true;
+        }}>
+          <a href="#admin-settings-delivery">Способы получения</a>
+          <a href="#admin-delivery-zones">Зоны и стоимость</a>
+          <a href="#admin-settings-staff">Сотрудники</a>
+          <a href="#admin-settings-notifications">Уведомления</a>
+          <a href="#admin-settings-integrations">Интеграции</a>
+          <a href="#admin-settings-general">Общие параметры</a>
+        </nav>
 
-          <div className="hidden items-center gap-3 text-sm text-white/55 md:flex">
-            <span>Настройки</span>
-            <span>·</span>
-            <span>система и доступы</span>
-          </div>
-
-          <Link
-            href="/"
-            className="rounded-xl border border-white/10 bg-white/[0.03] px-5 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/10"
-          >
-            На сайт
-          </Link>
-        </header>
-
-        <section className="mt-10">
-          <BackLink href="/nz-console" label="В админку" variant="admin" />
-
-          <div className="mt-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <div className="inline-flex rounded-full border border-blue-500/35 bg-blue-500/10 px-4 py-2 text-sm font-medium text-blue-400">
-                Системные настройки
-              </div>
-
-              <h1 className="mt-5 text-5xl font-bold tracking-[-0.055em]">
-                Настройки
-              </h1>
-
-              <p className="mt-4 max-w-[820px] text-sm leading-relaxed text-white/55">
-                Это уже не макет: доставка, интеграции, уведомления и базовые
-                системные параметры сохраняются в PostgreSQL. Внешний вид сайта
-                вынесен в “Редактор сайта”.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <Link
-                href="/nz-console/site-editor"
-                className="rounded-xl border border-white/10 bg-white/[0.03] px-7 py-4 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/10"
-              >
-                Редактор сайта
-              </Link>
-
-              <button
-                type="button"
-                onClick={saveSettings}
-                disabled={saveState === "saving"}
-                className="rounded-xl bg-blue-600 px-7 py-4 text-sm font-medium text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {saveState === "saving" ? "Сохраняю..." : "Сохранить настройки"}
-              </button>
-            </div>
-          </div>
-
-          {saveState === "saved" && (
-            <div className="mt-5 rounded-2xl border border-green-500/30 bg-green-500/10 px-5 py-4 text-sm text-green-300">
-              Настройки сохранены в БД.
-            </div>
-          )}
-
-          {saveState === "error" && (
-            <div className="mt-5 rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-4 text-sm text-red-300">
-              Не удалось сохранить настройки. Проверьте авторизацию и БД.
-            </div>
-          )}
-        </section>
-
-        <section className="mt-8 grid gap-5 md:grid-cols-4">
-          <MetricCard label="Способы получения" value={String(settings.deliveries.length)} />
-          <MetricCard label="Уведомления" value={String(settings.notifications.length)} />
-          <MetricCard label="Интеграции" value={String(settings.integrations.length)} />
-          <MetricCard label="Лимит остатка" value={String(settings.lowStockLimit)} />
-        </section>
-
-        <section className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
+        <section className="admin-settings-layout">
           <div className="space-y-8">
-            <details open className="group rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8">
-              <summary className="mb-3 flex cursor-pointer list-none items-center justify-end gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
-                <span className="group-open:hidden">Развернуть</span>
-                <span className="hidden group-open:inline">Свернуть</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-base transition-transform group-open:rotate-45">+</span>
-              </summary>
-              <SectionTitle
-                label="Доставка"
-                title="Способы получения и CRM-ключи"
-                text="Менеджер видит понятное название, а CRM получает стабильный технический ключ."
-              />
+            <details open className="group rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8" id="admin-settings-delivery">
+              <summary className="admin-settings-summary"><span>Способы получения и CRM-ключи</span><span className="admin-settings-disclosure" aria-hidden="true">+</span></summary>
+              <p className="admin-muted mt-2 text-sm">Менеджер видит понятное название, а CRM получает стабильный технический ключ.</p>
 
               <div className="mt-8 grid gap-4">
                 {settings.deliveries.map((delivery, index) => (
@@ -429,17 +359,9 @@ export function SystemSettingsForm({ initialSettings }: Props) {
               </div>
             </details>
 
-            <details open className="group rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8">
-              <summary className="mb-3 flex cursor-pointer list-none items-center justify-end gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
-                <span className="group-open:hidden">Развернуть</span>
-                <span className="hidden group-open:inline">Свернуть</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-base transition-transform group-open:rotate-45">+</span>
-              </summary>
-              <SectionTitle
-                label="Интеграции"
-                title="Внешние сервисы"
-                text="Токены сохраняются в БД. Для production-секретов лучше использовать Railway Variables."
-              />
+            <details open className="group rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8" id="admin-settings-integrations">
+              <summary className="admin-settings-summary"><span>Внешние сервисы</span><span className="admin-settings-disclosure" aria-hidden="true">+</span></summary>
+              <p className="admin-muted mt-2 text-sm">Токены сохраняются в БД. Для production-секретов лучше использовать Railway Variables.</p>
 
               <div className="mt-8 grid gap-4 md:grid-cols-2">
                 {settings.integrations.map((integration, index) => (
@@ -468,17 +390,9 @@ export function SystemSettingsForm({ initialSettings }: Props) {
               </div>
             </details>
 
-            <details open className="group rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8">
-              <summary className="mb-3 flex cursor-pointer list-none items-center justify-end gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
-                <span className="group-open:hidden">Развернуть</span>
-                <span className="hidden group-open:inline">Свернуть</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-base transition-transform group-open:rotate-45">+</span>
-              </summary>
-              <SectionTitle
-                label="Уведомления"
-                title="Системные события"
-                text="Что отправлять менеджерам, поддержке и главному админу."
-              />
+            <details open className="group rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8" id="admin-settings-notifications">
+              <summary className="admin-settings-summary"><span>Системные события</span><span className="admin-settings-disclosure" aria-hidden="true">+</span></summary>
+              <p className="admin-muted mt-2 text-sm">Что отправлять менеджерам, поддержке и главному админу.</p>
 
               <div className="mt-8 grid gap-4 md:grid-cols-2">
                 {settings.notifications.map((notification, index) => (
@@ -497,17 +411,9 @@ export function SystemSettingsForm({ initialSettings }: Props) {
               </div>
             </details>
 
-            <details open className="group rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8">
-              <summary className="mb-3 flex cursor-pointer list-none items-center justify-end gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
-                <span className="group-open:hidden">Развернуть</span>
-                <span className="hidden group-open:inline">Свернуть</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-base transition-transform group-open:rotate-45">+</span>
-              </summary>
-              <SectionTitle
-                label="Сотрудники"
-                title="Команда админки и роли"
-                text="Один сотрудник может иметь несколько ролей. Создавать сотрудников и менять роли может только главный админ."
-              />
+            <details open className="group rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8" id="admin-settings-staff">
+              <summary className="admin-settings-summary"><span>Команда админки и роли</span><span className="admin-settings-disclosure" aria-hidden="true">+</span></summary>
+              <p className="admin-muted mt-2 text-sm">Один сотрудник может иметь несколько ролей. Создавать сотрудников и менять роли может только главный админ.</p>
 
               {staffError && (
                 <div className="mt-5 rounded-2xl border border-red-500/30 bg-red-500/10 px-5 py-4 text-sm text-red-300">
@@ -596,7 +502,7 @@ export function SystemSettingsForm({ initialSettings }: Props) {
 
                 {!staff.length && (
                   <div className="rounded-2xl border border-white/10 bg-black/20 p-6 text-sm text-white/50">
-                    Сотрудников пока нет. Добавь первого сотрудника или выполни db:seed для главного админа.
+                    Сотрудников пока нет. Добавьте сотрудника и выберите, к каким разделам он получит доступ.
                   </div>
                 )}
               </div>
@@ -604,17 +510,9 @@ export function SystemSettingsForm({ initialSettings }: Props) {
           </div>
 
           <aside className="space-y-8">
-            <details open className="group rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8">
-              <summary className="mb-3 flex cursor-pointer list-none items-center justify-end gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
-                <span className="group-open:hidden">Развернуть</span>
-                <span className="hidden group-open:inline">Свернуть</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-base transition-transform group-open:rotate-45">+</span>
-              </summary>
-              <SectionTitle
-                label="Система"
-                title="Общие параметры"
-                text="Технические параметры, которые используются в админке."
-              />
+            <details open className="group rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8" id="admin-settings-general">
+              <summary className="admin-settings-summary"><span>Общие параметры</span><span className="admin-settings-disclosure" aria-hidden="true">+</span></summary>
+              <p className="admin-muted mt-2 text-sm">Технические параметры, которые используются в админке.</p>
 
               <div className="mt-6 grid gap-5">
                 <Field label="Префикс заявок">
@@ -631,43 +529,17 @@ export function SystemSettingsForm({ initialSettings }: Props) {
               </div>
             </details>
 
-            <section className="rounded-[34px] border border-blue-500/25 bg-blue-500/10 p-6 sm:p-8">
-              <div className="text-sm font-medium uppercase tracking-[0.2em] text-blue-400">
-                Итог
-              </div>
-              <h2 className="mt-3 text-3xl font-bold tracking-[-0.04em]">Вкладку можно закрывать</h2>
-              <p className="mt-4 text-sm leading-relaxed text-white/55">
-                После этого патча настройки больше не нарисованы как макет:
-                они редактируются, сохраняются и поднимаются из БД.
-              </p>
-              <button
-                type="button"
-                onClick={saveSettings}
-                disabled={saveState === "saving"}
-                className="mt-6 w-full rounded-xl bg-blue-600 px-5 py-4 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {saveState === "saving" ? "Сохраняю..." : "Сохранить настройки"}
-              </button>
-            </section>
-
-            <details open className="group rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8">
-              <summary className="mb-3 flex cursor-pointer list-none items-center justify-end gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-white/45">
-                <span className="group-open:hidden">Развернуть</span>
-                <span className="hidden group-open:inline">Свернуть</span>
-                <span className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/10 text-base transition-transform group-open:rotate-45">+</span>
-              </summary>
-              <SectionTitle label="Безопасность" title="Админка" text="Доступ закрыт через admin-сессию." />
-              <div className="mt-6 grid gap-3 text-sm text-white/60">
-                <InfoLine label="Адрес админки" value="/nz-console" />
-                <InfoLine label="Настройки" value="PostgreSQL" />
-                <InfoLine label="2FA" value="позже" />
-                <InfoLine label="Логи действий" value="позже" />
-              </div>
-            </details>
           </aside>
         </section>
 
-        <AdminStyle />
+        <div className="content-studio-footer content-studio-savebar">
+          <p role={saveState === "error" ? "alert" : "status"} data-error={saveState === "error" || undefined}>
+            {saveState === "error" ? "Не удалось сохранить настройки. Попробуйте ещё раз." : saveState === "saved" ? "Настройки сохранены." : "Общие настройки, доставка, уведомления и интеграции"}
+          </p>
+          <button type="button" className="admin-primary-button" onClick={saveSettings} disabled={saveState === "saving"}>
+            {saveState === "saving" ? "Сохраняем…" : "Сохранить настройки"}
+          </button>
+        </div>
       </div>
     </main>
   );
@@ -823,24 +695,6 @@ function StaffMemberEditor({
   );
 }
 
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl border border-white/10 bg-black/20 p-5">
-      <div className="text-sm text-white/45">{label}</div>
-      <div className="mt-2 text-3xl font-bold">{value}</div>
-    </div>
-  );
-}
-
-function SectionTitle({ label, title, text }: { label: string; title: string; text: string }) {
-  return (
-    <div>
-      <div className="text-sm font-medium uppercase tracking-[0.2em] text-blue-400">{label}</div>
-      <h2 className="mt-3 text-3xl font-bold tracking-[-0.04em]">{title}</h2>
-      <p className="mt-3 max-w-[720px] text-sm leading-relaxed text-white/50">{text}</p>
-    </div>
-  );
-}
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -853,67 +707,11 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function ToggleField({ title, active, onChange }: { title: string; active: boolean; onChange: (value: boolean) => void }) {
   return (
-    <button type="button" onClick={() => onChange(!active)} className="flex w-full items-center justify-between gap-4 text-left">
+    <button type="button" aria-pressed={active} onClick={() => onChange(!active)} className="flex w-full items-center justify-between gap-4 text-left">
       <span className="font-semibold">{title}</span>
       <span className={`flex h-7 w-12 shrink-0 items-center rounded-full p-1 ${active ? "bg-blue-600" : "bg-white/10"}`}>
         <span className={`h-5 w-5 rounded-full bg-white transition-transform ${active ? "translate-x-5" : "translate-x-0"}`} />
       </span>
     </button>
-  );
-}
-
-function InfoLine({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex items-center justify-between gap-4 rounded-xl border border-white/10 bg-black/20 px-4 py-3">
-      <span className="text-white/45">{label}</span>
-      <span className="font-medium text-white">{value}</span>
-    </div>
-  );
-}
-
-function AdminStyle() {
-  return (
-    <style>{`
-      .admin-input {
-        height: 52px;
-        width: 100%;
-        border-radius: 14px;
-        border: 1px solid rgba(255,255,255,0.1);
-        background: rgba(0,0,0,0.2);
-        padding: 0 18px;
-        color: white;
-        outline: none;
-        font-size: 14px;
-      }
-
-      .admin-input::placeholder {
-        color: rgba(255,255,255,0.35);
-      }
-
-      .admin-input:focus {
-        border-color: rgba(59,130,246,0.55);
-      }
-
-      .admin-textarea {
-        width: 100%;
-        resize: vertical;
-        border-radius: 18px;
-        border: 1px solid rgba(255,255,255,0.1);
-        background: rgba(0,0,0,0.2);
-        padding: 18px;
-        color: white;
-        outline: none;
-        font-size: 14px;
-        line-height: 1.6;
-      }
-
-      .admin-textarea::placeholder {
-        color: rgba(255,255,255,0.35);
-      }
-
-      .admin-textarea:focus {
-        border-color: rgba(59,130,246,0.55);
-      }
-    `}</style>
   );
 }

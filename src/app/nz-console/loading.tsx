@@ -1,3 +1,8 @@
 export default function LoadingAdminSection() {
-  return <div className="admin-panel admin-muted" role="status">Загружаем раздел…</div>;
+  return (
+    <section className="admin-panel admin-loading" role="status">
+      <p>Открываем раздел…</p>
+      <div aria-hidden="true"><span /><span /><span /></div>
+    </section>
+  );
 }

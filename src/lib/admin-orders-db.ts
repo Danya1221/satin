@@ -1,3 +1,4 @@
+import { getAdminDayStart } from "@/lib/admin-date";
 import "server-only";
 
 import { prisma } from "@/lib/db";
@@ -67,8 +68,7 @@ export async function getAdminOrder(idOrPublicId: string) {
 }
 
 export async function getOrderMetrics() {
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
+  const startOfToday = getAdminDayStart();
   const [total, newOrders, inWorkOrders, today] = await Promise.all([
     prisma.order.count(),
     prisma.order.count({ where: { status: "new" } }),

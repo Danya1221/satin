@@ -67,17 +67,17 @@ export default async function AdminCustomerDetailPage({
         <section className="mt-10">
           <BackLink href="/nz-console/users" label="Назад к клиентам" variant="admin" />
 
-          <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
+          <div className="admin-detail-grid">
             <div className="rounded-[34px] border border-white/10 bg-white/[0.035] p-8">
               <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-                <div className="flex items-start gap-5">
+                <div className="admin-detail-identity">
                   <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl bg-blue-600 text-3xl font-bold">
                     {customer.initial}
                   </div>
 
                   <div>
                     <div className="text-sm font-medium uppercase tracking-[0.2em] text-blue-400">
-                      Клиент из БД
+                      Клиент
                     </div>
 
                     <h1 className="mt-3 text-5xl font-bold tracking-[-0.055em]">
@@ -85,7 +85,7 @@ export default async function AdminCustomerDetailPage({
                     </h1>
 
                     <p className="mt-4 max-w-[720px] text-sm leading-relaxed text-white/55">
-                      Карточка клиента собирается из реальной регистрации, заказов, адресов доставки и обращений в поддержку.
+                      Контакты, адреса, история заказов и обращений.
                     </p>
                   </div>
                 </div>
@@ -146,7 +146,7 @@ export default async function AdminCustomerDetailPage({
           />
         </div>
 
-        <section className="mt-8 grid gap-8 lg:grid-cols-[1fr_380px]">
+        <section className="admin-detail-grid">
           <div className="space-y-8">
             <section className="rounded-[34px] border border-white/10 bg-white/[0.035] p-8">
               <SectionTitle

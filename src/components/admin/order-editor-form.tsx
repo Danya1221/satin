@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
   getDefaultOrderStatus,
   getOrderStatusOptions,
@@ -259,19 +259,14 @@ export function OrderEditorForm({
     <div className="rounded-[30px] border border-white/10 bg-white/[0.035] p-5 sm:p-7">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-semibold uppercase tracking-[0.22em] text-blue-400">
-            {mode === "create" ? "Новая заявка" : "Редактор заявки"}
-          </div>
-          <h2 className="mt-2 text-3xl font-bold tracking-[-0.045em]">
-            {mode === "create" ? "Создать вручную" : "Изменить данные и товары"}
-          </h2>
-          <div className="mt-5">
+          <div>
             <div className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">Статус</div>
             <div className="mt-2 flex flex-wrap gap-2">
               {orderStatuses.map((item) => (
                 <button
                   key={item.value}
                   type="button"
+                  aria-pressed={status === item.value}
                   onClick={() => changeStatus(item.value)}
                   className={`rounded-xl border px-4 py-2.5 text-sm font-semibold transition-colors ${
                     status === item.value
@@ -377,15 +372,31 @@ export function OrderEditorForm({
         <Field label="Внутренний комментарий менеджера"><textarea value={managerComment} onChange={(e) => setManagerComment(e.target.value)} rows={4} className={textareaClass} /></Field>
       </div>
 
-      <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="content-studio-footer content-studio-savebar admin-order-edit-save">
         <div className="text-2xl font-bold">Итого: {new Intl.NumberFormat("ru-RU").format(total + (deliveryType === "pickup" ? 0 : Number(deliveryFee || 0)))} ₽</div>
-        <button type="button" onClick={() => void submit()} disabled={saving} className="rounded-xl bg-blue-600 px-7 py-4 text-sm font-semibold hover:bg-blue-500 disabled:opacity-50">
-          {saving ? "Сохраняю..." : mode === "create" ? "Создать заявку" : "Сохранить изменения"}
+        <button type="button" onClick={() => void submit()} disabled={saving} className="admin-primary-button">
+          {saving ? "Сохраняю..." : mode === "create" ? "Создать заказ" : "Сохранить изменения"}
         </button>
       </div>
-      {message ? <div className="mt-4 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">{message}</div> : null}
+      {message && <div role="alert" className="admin-alert admin-alert-error">{message}</div>}
     </div>
   );
+}
+
+function handlePickerKeys(event: KeyboardEvent<HTMLDivElement>, close: () => void) {
+  const input = event.currentTarget.querySelector("input");
+  if (event.key === "Escape") {
+    input?.focus();
+    close();
+    return;
+  }
+  if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+  const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>("[data-picker-option]"));
+  if (!options.length) return;
+  const current = options.findIndex(option => option === document.activeElement);
+  const index = event.key === "ArrowDown" ? Math.min(current + 1, options.length - 1) : current - 1;
+  event.preventDefault();
+  (index >= 0 ? options[index] : input)?.focus();
 }
 
 function CustomerSearch({
@@ -427,7 +438,9 @@ function CustomerSearch({
   }, [customers, query]);
 
   return (
-    <div ref={rootRef} className="relative mt-2">
+    <div ref={rootRef} className="relative mt-2" onKeyDown={event => handlePickerKeys(event, () => setOpen(false))} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
       <input
         value={query}
         onFocus={() => setOpen(true)}
@@ -440,9 +453,10 @@ function CustomerSearch({
         className={searchInputClass}
       />
       {open ? (
-        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-[120] max-h-80 overflow-y-auto rounded-2xl border border-white/15 bg-[#07111f] p-1.5 shadow-2xl shadow-black/40">
+        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-[120] max-h-80 admin-order-picker">
           <button
             type="button"
+            data-picker-option
             onClick={() => {
               onNew();
               setQuery("");
@@ -457,6 +471,7 @@ function CustomerSearch({
               <button
                 key={customer.id}
                 type="button"
+                data-picker-option
                 onClick={() => {
                   onChoose(customer.id);
                   setQuery(`${customer.fullName} · ${customer.phone}`);
@@ -523,7 +538,9 @@ function PositionSearch({
   }, [positions, query]);
 
   return (
-    <div ref={rootRef} className="relative mt-2">
+    <div ref={rootRef} className="relative mt-2" onKeyDown={event => handlePickerKeys(event, () => setOpen(false))} onBlur={event => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+    }}>
       <input
         value={query}
         onFocus={() => setOpen(true)}
@@ -540,11 +557,12 @@ function PositionSearch({
         className={searchInputClass}
       />
       {open ? (
-        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-[130] max-h-96 overflow-y-auto rounded-2xl border border-white/15 bg-[#07111f] p-1.5 shadow-2xl shadow-black/40">
+        <div className="absolute left-0 right-0 top-[calc(100%+8px)] z-[130] max-h-96 admin-order-picker">
           {filtered.map((position) => (
             <button
               key={position.id}
               type="button"
+              data-picker-option
               onClick={() => {
                 onChoose(position.id);
                 setQuery(positionLabel(position));

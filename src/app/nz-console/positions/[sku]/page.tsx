@@ -110,10 +110,10 @@ export default async function AdminPositionDetailPage({
         <section className="mt-10">
           <BackLink href="/nz-console/positions" label="Назад к позициям" variant="admin" />
 
-          <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_340px]">
+          <div className="admin-detail-grid">
             <div className="rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8">
               <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-                <div className="flex items-start gap-5">
+                <div className="admin-detail-identity">
                   <div className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-3xl bg-white/[0.045] text-xs text-white/25">
                     {mainImage ? (
                       // eslint-disable-next-line @next/next/no-img-element
@@ -124,12 +124,12 @@ export default async function AdminPositionDetailPage({
                   </div>
 
                   <div>
-                    <div className="text-sm font-medium uppercase tracking-[0.2em] text-blue-400">Конкретная позиция</div>
+                    <div className="text-sm font-medium uppercase tracking-[0.2em] text-blue-400">Комплектация</div>
 
                     <h1 className="mt-3 text-4xl font-bold tracking-[-0.055em] sm:text-5xl">{variant.title}</h1>
 
                     <p className="mt-4 max-w-[760px] text-sm leading-relaxed text-white/55">
-                      Это отдельная продаваемая SKU-позиция. Здесь редактируются цена, остаток, параметры и библиотека фото.
+                      Цена, остаток, параметры и фотографии этой комплектации.
                     </p>
                   </div>
                 </div>
@@ -151,7 +151,7 @@ export default async function AdminPositionDetailPage({
               <div className="text-sm font-medium uppercase tracking-[0.2em] text-blue-400">Связь</div>
               <h2 className="mt-3 text-3xl font-bold tracking-[-0.04em]">Карточка товара</h2>
               <p className="mt-3 text-sm leading-relaxed text-white/55">
-                Позиция привязана к материнской карточке, но редактируется отдельно.
+                Откройте модель, чтобы изменить общее описание и фотографии.
               </p>
 
               <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4">

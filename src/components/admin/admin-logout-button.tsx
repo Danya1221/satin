@@ -28,7 +28,7 @@ export function AdminLogoutButton() {
       type="button"
       onClick={logout}
       disabled={loading}
-      className="rounded-xl border border-white/10 bg-white/[0.03] px-5 py-3 text-sm font-medium transition-colors hover:border-red-500/40 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-60"
+      className="admin-logout"
     >
       {loading ? "Выходим..." : "Выйти"}
     </button>

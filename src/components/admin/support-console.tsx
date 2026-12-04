@@ -1,7 +1,8 @@
 "use client";
 
-import { BackLink } from "@/components/back-link";
-import { useEffect, useMemo, useState } from "react";
+import { AdminHeading } from "@/components/admin/admin-heading";
+import { StoreIcon } from "@/components/store-icon";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { supportTopics } from "@/lib/support-topics";
 
@@ -77,15 +78,15 @@ export function SupportConsole() {
   const [requests, setRequests] = useState<SupportRequest[]>([]);
   const [topicCounts, setTopicCounts] = useState<TopicCount[]>([]);
   const [selectedRequestNumber, setSelectedRequestNumber] = useState("");
-  const [reply, setReply] = useState("");
+  const [replies, setReplies] = useState<Record<string, string>>({});
+  const [showThread, setShowThread] = useState(false);
+  const [notice, setNotice] = useState("");
+  const [loadError, setLoadError] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
+  const thread = useRef<HTMLElement>(null);
   const [query, setQuery] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [isSending, setIsSending] = useState(false);
-
-  const selectedRequest = useMemo(
-    () => requests.find((request) => request.number === selectedRequestNumber) ?? requests[0],
-    [requests, selectedRequestNumber],
-  );
 
   const filteredRequests = useMemo(() => {
     const trimmedQuery = query.trim().toLowerCase();
@@ -111,6 +112,21 @@ export function SupportConsole() {
     });
   }, [activeTopicId, query, requests]);
 
+  const selectedRequest = filteredRequests.find(request => request.number === selectedRequestNumber) ?? filteredRequests[0];
+  const reply = selectedRequest ? replies[selectedRequest.number] ?? "" : "";
+
+  function selectRequest(number: string) {
+    setSelectedRequestNumber(number);
+    setShowThread(true);
+    setNotice("");
+    requestAnimationFrame(() => {
+      const panel = thread.current;
+      panel?.focus({ preventScroll: true });
+      const workspace = panel?.closest<HTMLElement>(".admin-inbox-workspace");
+      if (workspace && workspace.clientWidth <= 660) panel?.scrollIntoView({ block: "start" });
+    });
+  }
+
   async function loadRequests(keepSelected = true) {
     const shouldShowInitialLoading = !keepSelected && requests.length === 0;
 
@@ -124,15 +140,19 @@ export function SupportConsole() {
         fetch("/api/support/topics", { cache: "no-store" }),
       ]);
 
+      if (!requestsResponse.ok || !topicsResponse.ok) throw new Error();
       const requestsData = (await requestsResponse.json()) as { requests: SupportRequest[] };
       const topicsData = (await topicsResponse.json()) as { counts: TopicCount[] };
 
+      setLoadError(false);
       setRequests(requestsData.requests ?? []);
       setTopicCounts(topicsData.counts ?? []);
 
       if (!keepSelected || !selectedRequestNumber) {
         setSelectedRequestNumber(requestsData.requests?.[0]?.number ?? "");
       }
+    } catch {
+      setLoadError(true);
     } finally {
       setIsLoading(false);
     }
@@ -153,49 +173,41 @@ export function SupportConsole() {
   }, [selectedRequestNumber]);
 
   async function updateStatus(status: SupportStatus) {
-    if (!selectedRequest) {
-      return;
-    }
-
-    const response = await fetch(`/api/support/requests/${selectedRequest.number}`, {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ status }),
-    });
-
-    if (response.ok) {
+    if (!selectedRequest || isUpdating) return;
+    setIsUpdating(true);
+    setNotice("");
+    try {
+      const response = await fetch(`/api/support/requests/${encodeURIComponent(selectedRequest.number)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!response.ok) throw new Error();
       await loadRequests(true);
+    } catch {
+      setNotice("Не удалось изменить статус. Попробуйте ещё раз.");
+    } finally {
+      setIsUpdating(false);
     }
   }
 
   async function sendReply(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-
-    if (!selectedRequest || !reply.trim() || isSending) {
-      return;
-    }
-
+    if (!selectedRequest || !reply.trim() || isSending) return;
+    const number = selectedRequest.number;
     setIsSending(true);
-
+    setNotice("");
     try {
-      const response = await fetch(`/api/support/requests/${selectedRequest.number}/messages`, {
+      const response = await fetch(`/api/support/requests/${encodeURIComponent(number)}/messages`, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          text: reply.trim(),
-          role: "MANAGER",
-          name: "Менеджер Quantumm",
-        }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: reply.trim(), role: "MANAGER", name: "Менеджер Satin" }),
       });
-
-      if (response.ok) {
-        setReply("");
-        await loadRequests(true);
-      }
+      if (!response.ok) throw new Error();
+      setReplies(current => current[number] === reply ? { ...current, [number]: "" } : current);
+      await loadRequests(true);
+    } catch {
+      setNotice("Не удалось отправить ответ. Текст остался в поле.");
     } finally {
       setIsSending(false);
     }
@@ -207,133 +219,34 @@ export function SupportConsole() {
   const unreadCount = requests.reduce((sum, request) => sum + request.unreadForManager, 0);
 
   return (
-    <main className="min-h-screen bg-[#020814] px-6 py-6 text-white">
-      <div className="mx-auto max-w-[1600px]">
-        <header className="flex min-h-[76px] items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-6">
-          <Link href="/nz-console" className="text-xl font-bold tracking-[-0.04em]">
-            Quantumm Console
-          </Link>
+    <main className="admin-inbox">
+      <div>
+        <AdminHeading title="Обращения" description="Здесь можно ответить покупателю и изменить статус его обращения."
+          actions={<><button type="button" className="admin-secondary-button" onClick={() => void loadRequests(true)}>Обновить</button><Link href="/help" className="admin-secondary-button" target="_blank" rel="noopener noreferrer"><StoreIcon name="external" />Страница помощи</Link></>} />
+        {loadError && <p className="admin-alert admin-alert-error" role="alert">Не удалось обновить обращения. Нажмите «Обновить», чтобы попробовать ещё раз.</p>}
 
-          <div className="hidden items-center gap-3 text-sm text-white/55 md:flex">
-            <span>Обращения</span>
-            <span>·</span>
-            <span>темы и чаты</span>
-          </div>
-
-          <Link
-            href="/help"
-            className="rounded-xl border border-white/10 bg-white/[0.03] px-5 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/10"
-          >
-            Открыть поддержку
-          </Link>
-        </header>
-
-        <section className="mt-10">
-          <BackLink href="/nz-console" label="В админку" variant="admin" />
-
-          <div className="mt-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <div className="inline-flex rounded-full border border-blue-500/35 bg-blue-500/10 px-4 py-2 text-sm font-medium text-blue-400">
-                Support inbox
-              </div>
-
-              <h1 className="mt-5 text-5xl font-bold tracking-[-0.055em]">Обращения</h1>
-
-              <p className="mt-4 max-w-[820px] text-sm leading-relaxed text-white/55">
-                Темы работают как папки: клиент выбирает тему на странице поддержки, а обращение сразу попадает в нужный чат здесь. Красный бейдж показывает новые непрочитанные сообщения.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap gap-3">
-              <button
-                onClick={() => void loadRequests(true)}
-                className="rounded-xl border border-white/10 bg-white/[0.03] px-7 py-4 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/10"
-              >
-                Обновить
-              </button>
-
-              <Link
-                href="/help"
-                className="rounded-xl bg-blue-600 px-7 py-4 text-sm font-medium text-white transition-colors hover:bg-blue-500"
-              >
-                Создать обращение
-              </Link>
-            </div>
-          </div>
-        </section>
-
-        <section className="mt-8 grid gap-5 md:grid-cols-4">
+        <section className="admin-metrics" aria-label="Сводка по обращениям">
           <MetricCard label="Всего обращений" value={String(allCount?.count ?? requests.length)} />
           <MetricCard label="Новые" value={String(newCount)} />
           <MetricCard label="В работе" value={String(workCount)} />
           <MetricCard label="Непрочитанные" value={String(unreadCount)} highlight={unreadCount > 0} />
         </section>
 
-        <section className="mt-8 rounded-[28px] border border-white/10 bg-white/[0.035] p-5">
-          <input
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Поиск по номеру / клиенту / телефону / теме / сообщению"
-            className="h-12 w-full rounded-xl border border-white/10 bg-black/20 px-5 text-sm text-white outline-none placeholder:text-white/35 focus:border-blue-500/50"
-          />
-        </section>
-
-        <section className="mt-6 grid gap-6 xl:grid-cols-[260px_390px_minmax(0,1fr)]">
-          <aside className="rounded-[24px] border border-white/10 bg-white/[0.035] p-4 xl:sticky xl:top-6 xl:self-start">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div>
-                <div className="text-xs font-medium uppercase tracking-[0.22em] text-blue-400">Темы</div>
-                <h2 className="mt-2 text-2xl font-bold tracking-[-0.04em]">Папки</h2>
+        <div className="admin-inbox-workspace" data-thread={showThread && Boolean(selectedRequest) || undefined}>
+          <div className="admin-inbox-list">
+            <section className="admin-panel">
+              <div className="admin-inbox-filters">
+                <label className="admin-field">Поиск обращений<input type="search" value={query} onChange={event => { setQuery(event.target.value); setShowThread(false); }} placeholder="Номер, клиент или текст" /></label>
+                <label className="admin-field">Тема<select value={activeTopicId} onChange={event => { setActiveTopicId(event.target.value); setShowThread(false); }}>
+                  <option value="all">Все темы</option>
+                  {topicCounts.filter(topic => topic.id !== "all").map(topic => <option value={topic.id} key={topic.id}>{topic.title} ({topic.count})</option>)}
+                </select></label>
               </div>
-              {unreadCount > 0 ? (
-                <span className="rounded-full bg-red-500 px-2.5 py-1 text-xs font-bold text-white">
-                  {unreadCount}
-                </span>
-              ) : null}
-            </div>
-
-            <div className="grid gap-2">
-              {topicCounts.map((topic) => {
-                const isActive = topic.id === activeTopicId;
-
-                return (
-                  <button
-                    key={topic.id}
-                    type="button"
-                    onClick={() => setActiveTopicId(topic.id)}
-                    className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-left text-sm transition-colors ${
-                      isActive
-                        ? "border-blue-500/60 bg-blue-500/15 text-white"
-                        : "border-white/10 bg-black/10 text-white/70 hover:border-blue-500/35 hover:bg-blue-500/10"
-                    }`}
-                  >
-                    <span className="truncate font-medium">{topic.title}</span>
-                    <span className="flex items-center gap-1.5">
-                      {topic.unread > 0 ? (
-                        <span className="rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-bold text-white">
-                          {topic.unread}
-                        </span>
-                      ) : null}
-                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/70">
-                        {topic.count}
-                      </span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="mt-4 rounded-2xl border border-blue-500/35 bg-blue-500/10 p-4 text-sm leading-relaxed text-blue-100/80">
-              <div className="font-semibold text-blue-300">Логика</div>
-              <p className="mt-2">Красный бейдж — новые сообщения клиента. Открыл чат или ответил менеджер — бейдж погаснет.</p>
-            </div>
-          </aside>
-
-          <section className="rounded-[24px] border border-white/10 bg-white/[0.035] p-4">
+            </section>
+          <section className="admin-panel">
             <div className="mb-4 flex items-center justify-between gap-3">
               <div>
-                <div className="text-xs font-medium uppercase tracking-[0.22em] text-blue-400">Диалоги</div>
-                <h2 className="mt-2 text-2xl font-bold tracking-[-0.04em]">
+                <h2>
                   {activeTopicId === "all"
                     ? "Все обращения"
                     : supportTopics.find((topic) => topic.id === activeTopicId)?.shortTitle ?? "Тема"}
@@ -342,9 +255,10 @@ export function SupportConsole() {
               <span className="rounded-full bg-white/10 px-3 py-1 text-sm text-white/70">{filteredRequests.length}</span>
             </div>
 
-            <div className="grid min-h-[360px] max-h-[760px] content-start gap-3 overflow-y-auto pr-1">
+            <div className="admin-inbox-conversations">
+              {isLoading && <p className="admin-empty" role="status">Загружаем обращения…</p>}
               {!isLoading && filteredRequests.length === 0 ? (
-                <EmptyState title="Обращений пока нет" text="Когда клиент напишет из поддержки, чат появится здесь." />
+                <EmptyState title={query || activeTopicId !== "all" ? "Ничего не найдено" : "Обращений пока нет"} text={query || activeTopicId !== "all" ? "Проверьте поиск или выберите другую тему." : "Когда клиент напишет в поддержку, чат появится здесь."} />
               ) : null}
 
               {filteredRequests.map((request) => {
@@ -354,7 +268,8 @@ export function SupportConsole() {
                   <button
                     key={request.id}
                     type="button"
-                    onClick={() => setSelectedRequestNumber(request.number)}
+                    onClick={() => selectRequest(request.number)}
+                    aria-pressed={isSelected}
                     className={`rounded-[22px] border p-4 text-left transition-colors ${
                       isSelected
                         ? "border-blue-500/60 bg-blue-500/15"
@@ -390,14 +305,15 @@ export function SupportConsole() {
               })}
             </div>
           </section>
+          </div>
 
-          <section className="rounded-[24px] border border-white/10 bg-white/[0.035] p-5">
+          <section className="admin-panel admin-inbox-thread" ref={thread} tabIndex={-1} aria-label="Диалог">
+            <button type="button" className="admin-secondary-button admin-inbox-back" onClick={() => { setShowThread(false); setNotice(""); }}>К списку обращений</button>
             {selectedRequest ? (
-              <div className="flex min-h-[760px] flex-col">
+              <div className="flex flex-col">
                 <div className="flex flex-col gap-4 border-b border-white/10 pb-5 lg:flex-row lg:items-start lg:justify-between">
                   <div>
-                    <div className="text-xs font-medium uppercase tracking-[0.22em] text-blue-400">Выбранное обращение</div>
-                    <h2 className="mt-2 text-3xl font-bold tracking-[-0.045em]">{selectedRequest.topicTitle}</h2>
+                    <h2 className="text-3xl font-bold tracking-[-0.045em]">{selectedRequest.topicTitle}</h2>
                     <p className="mt-2 text-sm text-white/55">
                       {selectedRequest.number} · {selectedRequest.customerName} · {selectedRequest.phone}
                     </p>
@@ -408,14 +324,14 @@ export function SupportConsole() {
                   </span>
                 </div>
 
-                <div className="mt-5 grid gap-3 md:grid-cols-3">
+                <details className="admin-inbox-details"><summary>Контакты и детали</summary><div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <InfoBox label="Клиент" value={selectedRequest.customerName} />
                   <InfoBox label="Телефон" value={selectedRequest.phone} />
                   <InfoBox label="E-mail" value={selectedRequest.email} />
                   <InfoBox label="Источник" value={selectedRequest.source} />
                   <InfoBox label="Менеджер" value={selectedRequest.assignedTo} />
                   <InfoBox label="Дата" value={formatDate(selectedRequest.createdAt)} />
-                </div>
+                </div></details>
 
                 <div className="mt-5 flex-1 rounded-[22px] border border-white/10 bg-black/10 p-4">
                   <div className="mb-4 flex items-center justify-between gap-3">
@@ -446,11 +362,11 @@ export function SupportConsole() {
                     ))}
                   </div>
 
-                  <form onSubmit={sendReply} className="mt-4 flex gap-3">
+                  <form onSubmit={sendReply} className="admin-inbox-compose">
                     <input
                       value={reply}
-                      onChange={(event) => setReply(event.target.value)}
-                      placeholder="Написать ответ клиенту..."
+                      onChange={event => setReplies(current => ({ ...current, [selectedRequest.number]: event.target.value }))}
+                      aria-label="Ответ клиенту" placeholder="Напишите ответ"
                       className="h-12 flex-1 rounded-xl border border-white/10 bg-black/20 px-5 text-sm text-white outline-none placeholder:text-white/35 focus:border-blue-500/50"
                     />
                     <button
@@ -463,26 +379,27 @@ export function SupportConsole() {
                   </form>
                 </div>
 
-                <div className="mt-4 grid gap-3 md:grid-cols-4">
-                  <button onClick={() => void updateStatus("IN_PROGRESS")} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium transition-colors hover:bg-blue-500">
+                {notice && <p className="admin-alert admin-alert-error" role="alert">{notice}</p>}
+                <div className="admin-inbox-status-actions">
+                  <button type="button" disabled={isUpdating || selectedRequest.status === "IN_PROGRESS"} onClick={() => void updateStatus("IN_PROGRESS")} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-medium transition-colors hover:bg-blue-500">
                     В работу
                   </button>
-                  <button onClick={() => void updateStatus("WAITING_CLIENT")} className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium transition-colors hover:border-orange-400/40 hover:bg-orange-500/10">
+                  <button type="button" disabled={isUpdating || selectedRequest.status === "WAITING_CLIENT"} onClick={() => void updateStatus("WAITING_CLIENT")} className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium transition-colors hover:border-orange-400/40 hover:bg-orange-500/10">
                     Ожидает клиента
                   </button>
-                  <button onClick={() => void updateStatus("NEW")} className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium transition-colors hover:border-blue-400/40 hover:bg-blue-500/10">
+                  <button type="button" disabled={isUpdating || selectedRequest.status === "NEW"} onClick={() => void updateStatus("NEW")} className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium transition-colors hover:border-blue-400/40 hover:bg-blue-500/10">
                     Новое
                   </button>
-                  <button onClick={() => void updateStatus("CLOSED")} className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium transition-colors hover:border-green-400/40 hover:bg-green-500/10">
+                  <button type="button" disabled={isUpdating || selectedRequest.status === "CLOSED"} onClick={() => void updateStatus("CLOSED")} className="rounded-xl border border-white/10 px-5 py-3 text-sm font-medium transition-colors hover:border-green-400/40 hover:bg-green-500/10">
                     Закрыть
                   </button>
                 </div>
               </div>
             ) : (
-              <EmptyState title="Выберите обращение" text="Справа появится чат клиента и действия менеджера." />
+              <EmptyState title="Выберите обращение" text="Откроется переписка и действия по обращению." />
             )}
           </section>
-        </section>
+        </div>
       </div>
     </main>
   );

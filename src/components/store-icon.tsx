@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 
-export type StoreIconName = "search" | "arrow" | "back" | "bag" | "heart" | "user" | "grid" | "home" | "sparkles" | "help" | "phone" | "sun" | "moon" | "close" | "check" | "menu" | "filter" | "trash" | "plus" | "shield" | "truck" | "card" | "mail" | "send" | "chevron" | "alert" | "external";
+export type StoreIconName = "search" | "arrow" | "back" | "bag" | "heart" | "user" | "grid" | "home" | "sparkles" | "help" | "phone" | "sun" | "moon" | "close" | "check" | "menu" | "filter" | "trash" | "plus" | "shield" | "truck" | "card" | "mail" | "send" | "chevron" | "alert" | "external" | "layers" | "tag" | "book";
 
 const paths: Record<StoreIconName, React.ReactNode> = {
   search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 4.5 4.5" /></>,
@@ -29,6 +29,9 @@ const paths: Record<StoreIconName, React.ReactNode> = {
   send: <><path d="m3 4 18 8-18 8 3.5-8L3 4ZM6.5 12H21" /></>,
   chevron: <path d="m9 5 7 7-7 7" />,
   alert: <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5M12 16h.01" /></>,
+  layers: <><path d="m3 8 9-5 9 5-9 5-9-5ZM3 12l9 5 9-5M3 16l9 5 9-5" /></>,
+  tag: <><path d="M3 4h8l10 10-7 7L4 11 3 4Z" /><circle cx="7.5" cy="8" r="1" /></>,
+  book: <><path d="M12 5c-2-2-5-2-9-1v15c4-1 7-1 9 1 2-2 5-2 9-1V4c-4-1-7-1-9 1Zm0 0v15" /></>,
   external: <><path d="M13 4h7v7m0-7-10 10M10 5H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5" /></>,
 };
 

@@ -72,3 +72,11 @@
   .admin-board-card select { min-height:44px; }
   .admin-board-grip { display:none; }
 }
+.admin-orders-search input {
+  border: 0 !important;
+  background: transparent !important;
+  padding-inline: 1px !important;
+}
+@container (max-width:900px) {
+  .admin-order-list-row .admin-narrow-label { display: block; }
+}

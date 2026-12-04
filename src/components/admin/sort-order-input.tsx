@@ -1,14 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 
-export function SortOrderInput({
-  id,
-  value,
-  apiPath,
-  extraBody = {},
-}: {
+export function SortOrderInput({ id, value, apiPath, extraBody = {} }: {
   id: string;
   value: number;
   apiPath: string;
@@ -16,47 +11,48 @@ export function SortOrderInput({
 }) {
   const router = useRouter();
   const [order, setOrder] = useState(String(value));
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [savedOrder, setSavedOrder] = useState(value);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const pending = useRef(false);
 
-  const save = async () => {
-    const num = Number(order);
-    if (!Number.isFinite(num) || num === value) return;
+  async function save() {
+    if (pending.current) return;
+    const number = Number(order);
+    if (!order.trim() || !Number.isInteger(number)) {
+      setStatus("error");
+      return;
+    }
+    if (number === savedOrder) return;
 
-    setSaving(true);
+    pending.current = true;
+    setStatus("saving");
     try {
-      const res = await fetch(`${apiPath}/${id}`, {
+      const response = await fetch(`${apiPath}/${encodeURIComponent(id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...extraBody, sortOrder: num }),
+        body: JSON.stringify({ ...extraBody, sortOrder: number }),
       });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        console.error("Sort save error:", data);
-      } else {
-        setSaved(true);
-        setTimeout(() => setSaved(false), 1500);
-        router.refresh();
-      }
+      if (!response.ok) throw new Error();
+      setSavedOrder(number);
+      setStatus("saved");
+      router.refresh();
     } catch {
-      alert("Ошибка при сохранении");
+      setStatus("error");
     } finally {
-      setSaving(false);
+      pending.current = false;
     }
-  };
+  }
 
   return (
-    <div className="flex items-center gap-1.5">
-      <input
-        type="number"
-        value={order}
-        onChange={(e) => setOrder(e.target.value)}
-        onBlur={save}
-        onKeyDown={(e) => e.key === "Enter" && save()}
-        className="w-[60px] rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1.5 text-center text-sm outline-none transition-colors focus:border-blue-500/50 focus:bg-blue-500/[0.06]"
-      />
-      {saved && <span className="text-xs text-green-400">✓</span>}
-      {saving && <span className="text-xs text-white/40">...</span>}
+    <div className="admin-sort-input">
+      <input type="number" step={1} aria-label="Порядок на витрине" value={order}
+        onChange={event => { setOrder(event.target.value); setStatus("idle"); }}
+        readOnly={status === "saving"} onBlur={() => void save()} onKeyDown={event => {
+          if (event.key === "Enter") { event.preventDefault(); void save(); }
+        }} />
+      <span role={status === "error" ? "alert" : "status"} data-error={status === "error" || undefined}>
+        {status === "saved" ? "Сохранено" : status === "saving" ? "Сохраняем…" : status === "error" ? "Не сохранено. Проверьте число и нажмите Enter." : ""}
+      </span>
     </div>
   );
 }

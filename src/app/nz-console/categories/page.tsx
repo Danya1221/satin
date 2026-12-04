@@ -1,8 +1,9 @@
-import { BackLink } from "@/components/back-link";
 import Link from "next/link";
+import Form from "next/form";
+import { StoreIcon } from "@/components/store-icon";
+import { AdminHeading } from "@/components/admin/admin-heading";
 import { CategoryStatusToggle } from "@/components/admin/category-status-toggle";
 import { SortOrderInput } from "@/components/admin/sort-order-input";
-
 import {
   getAdminCategoriesDetailed,
   getAdminCategoryStatusClass,
@@ -12,164 +13,47 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function AdminCategoriesPage({ searchParams }: { searchParams: Promise<{ q?: string; status?: string }> }) {
-  const query = await searchParams;
+  const params = await searchParams;
+  const query = typeof params.q === "string" ? params.q.trim() : "";
+  const status = typeof params.status === "string" ? params.status : "";
   const allCategories = await getAdminCategoriesDetailed();
-  const categories = allCategories.filter(category => (!query.q || `${category.name} ${category.slug}`.toLocaleLowerCase("ru").includes(query.q.toLocaleLowerCase("ru"))) && (!query.status || category.status === query.status));
-  const activeCount = categories.filter((category) => category.status === "active").length;
-  const productsCount = categories.reduce((sum, category) => sum + category.productsCount, 0);
+  const categories = allCategories.filter(category =>
+    (!query || `${category.name} ${category.slug}`.toLocaleLowerCase("ru").includes(query.toLocaleLowerCase("ru"))) &&
+    (!status || category.status === status)
+  );
 
   return (
-    <main className="min-h-screen bg-[#020814] px-6 py-6 text-white">
-      <div className="mx-auto max-w-[1440px]">
-        <header className="flex min-h-[76px] items-center justify-between rounded-2xl border border-white/10 bg-white/[0.035] px-6">
-          <Link href="/nz-console" className="text-xl font-bold tracking-[-0.04em]">
-            Quantumm Console
-          </Link>
-
-          <div className="hidden items-center gap-3 text-sm text-white/55 md:flex">
-            <span>Категории</span>
-            <span>·</span>
-            <span>структура каталога из БД</span>
-          </div>
-
-          <Link
-            href="/"
-            className="rounded-xl border border-white/10 bg-white/[0.03] px-5 py-3 text-sm font-medium transition-colors hover:border-blue-500/40 hover:bg-blue-500/10"
-          >
-            На сайт
-          </Link>
-        </header>
-
-        <section className="mt-10">
-          <BackLink href="/nz-console" label="В админку" variant="admin" />
-
-          <div className="mt-8 flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <div className="inline-flex rounded-full border border-blue-500/35 bg-blue-500/10 px-4 py-2 text-sm font-medium text-blue-400">
-                Каталог
-              </div>
-
-              <h1 className="mt-5 text-5xl font-bold tracking-[-0.055em]">
-                Категории
-              </h1>
-
-              <p className="mt-4 max-w-[760px] text-sm leading-relaxed text-white/55">
-                Создавайте категории, добавляйте фотографии и меняйте порядок на витрине.
-              </p>
+    <main className="admin-record-workspace">
+      <AdminHeading title="Категории" description="Управляйте разделами каталога, фотографиями и порядком на витрине."
+        actions={<Link href="/nz-console/categories/new" className="admin-primary-button"><StoreIcon name="plus" />Добавить категорию</Link>} />
+      <Form className="admin-filter-surface" action="/nz-console/categories" key={`${query}/${status}`}>
+        <label><span>Поиск</span><input type="search" name="q" defaultValue={query} placeholder="Название или адрес категории" /></label>
+        <label><span>Статус</span><select name="status" defaultValue={status}><option value="">Все статусы</option><option value="active">Активные</option><option value="hidden">Скрытые</option><option value="draft">Черновики</option></select></label>
+        <button className="admin-primary-button" type="submit">Найти</button>
+        {(query || status) && <Link className="admin-secondary-button" href="/nz-console/categories">Сбросить</Link>}
+      </Form>
+      <p className="admin-list-count">Показано {categories.length} из {allCategories.length}</p>
+      <section className="admin-record-list admin-category-records" aria-label="Список категорий">
+        <div className="admin-record-head" aria-hidden="true"><span>Категория</span><span>Товары</span><span>Статус</span><span>Порядок</span><span>Действия</span></div>
+        {categories.map(category => (
+          <article className="admin-record-row" key={category.id}>
+            <div className="admin-record-name">
+              <Link href={`/nz-console/categories/${category.id}`}>{category.name}</Link>
+              <small>/catalog/{category.slug}</small>
+              {category.description && <small className="line-clamp-2">{category.description}</small>}
             </div>
-
-            <Link
-              href="/nz-console/categories/new"
-              className="rounded-xl bg-blue-600 px-7 py-4 text-sm font-medium text-white transition-colors hover:bg-blue-500"
-            >
-              Добавить категорию
-            </Link>
-          </div>
-        </section>
-
-        <section className="mt-8 grid gap-5 md:grid-cols-3">
-          <MetricCard label="Всего категорий" value={String(categories.length)} />
-          <MetricCard label="Активные" value={String(activeCount)} />
-          <MetricCard label="Товаров в категориях" value={String(productsCount)} />
-        </section>
-
-        <form className="admin-panel mt-6 flex flex-wrap gap-3" action="/nz-console/categories"><input type="search" name="q" defaultValue={query.q} placeholder="Название или адрес категории" aria-label="Поиск категорий" className="flex-1"/><select name="status" defaultValue={query.status || ""} aria-label="Статус"><option value="">Все статусы</option><option value="active">Активные</option><option value="hidden">Скрытые</option><option value="draft">Черновики</option></select><button className="admin-primary-button" type="submit">Найти</button><Link className="admin-secondary-button" href="/nz-console/categories">Сбросить</Link></form>
-        <section className="mt-6 overflow-hidden rounded-[28px] border border-white/10 bg-white/[0.035]">
-          <div className="hidden grid-cols-[1fr_0.75fr_1.25fr_0.55fr_0.55fr_0.45fr_160px] border-b border-white/10 bg-black/25 px-5 py-4 text-sm text-white/45 lg:grid">
-            <div>Название</div>
-            <div>Slug</div>
-            <div>Описание</div>
-            <div>Товаров</div>
-            <div>Статус</div>
-            <div>Порядок</div>
-            <div className="text-right">Действия</div>
-          </div>
-
-          <div className="divide-y divide-white/10">
-            {categories.length === 0 ? (
-              <div className="p-8 text-sm leading-relaxed text-white/55">
-                Категории не найдены. Измените поиск или добавьте новую категорию.
-              </div>
-            ) : (
-              categories.map((category) => (
-                <div
-                  key={category.id}
-                  className="grid gap-5 bg-white/[0.015] p-5 transition-colors hover:bg-blue-500/[0.04] lg:grid-cols-[1fr_0.75fr_1.25fr_0.55fr_0.55fr_0.45fr_160px] lg:items-center"
-                >
-                  <div>
-                    <div className="text-lg font-bold">{category.name}</div>
-                    <div className="mt-1 text-sm text-white/35">/catalog/{category.slug}</div>
-                  </div>
-
-                  <AdminCell label="Slug">
-                    <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-sm text-white/65">
-                      {category.slug}
-                    </span>
-                  </AdminCell>
-
-                  <AdminCell label="Описание">
-                    <span className="text-white/55">
-                      {category.description || "Описание пока не задано"}
-                    </span>
-                  </AdminCell>
-
-                  <AdminCell label="Товаров">
-                    <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-sm text-blue-400">
-                      {category.productsCount}
-                    </span>
-                  </AdminCell>
-
-                  <AdminCell label="Статус">
-                    <span className={`rounded-full border px-3 py-1 text-sm ${getAdminCategoryStatusClass(category.status)}`}>
-                      {getAdminCategoryStatusLabel(category.status)}
-                    </span>
-                  </AdminCell>
-
-                  <AdminCell label="Порядок">
-                    <SortOrderInput id={category.id} value={category.sortOrder} apiPath="/api/admin/categories" extraBody={{ name: category.name, slug: category.slug }} />
-                  </AdminCell>
-
-                  <div className="flex flex-wrap gap-2 lg:justify-end">
-                    <Link
-                      href={`/nz-console/categories/${category.id}`}
-                      className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm transition-colors hover:border-blue-500/40 hover:bg-blue-500/10"
-                    >
-                      Изменить
-                    </Link>
-                    <Link
-                      href={`/catalog/${encodeURIComponent(category.slug)}`}
-                      className="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-sm text-white/55 transition-colors hover:border-blue-500/40 hover:bg-blue-500/10 hover:text-white"
-                    >
-                      На сайте
-                    </Link>
-                    <CategoryStatusToggle id={category.id} status={category.status} />
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </section>
-
-
-      </div>
+            <div><span className="admin-narrow-label">Товары</span><strong>{category.productsCount}</strong></div>
+            <div><span className="admin-narrow-label">Статус</span><span className={`admin-status-pill ${getAdminCategoryStatusClass(category.status)}`}>{getAdminCategoryStatusLabel(category.status)}</span></div>
+            <div><span className="admin-narrow-label">Порядок</span><SortOrderInput id={category.id} value={category.sortOrder} apiPath="/api/admin/categories" extraBody={{ name: category.name, slug: category.slug }} /></div>
+            <div className="admin-record-actions">
+              <Link href={`/nz-console/categories/${category.id}`} className="admin-secondary-button">Изменить</Link>
+              <Link href={`/catalog/${encodeURIComponent(category.slug)}`} className="admin-secondary-button" target="_blank" rel="noopener noreferrer">На витрине</Link>
+              <CategoryStatusToggle id={category.id} status={category.status} />
+            </div>
+          </article>
+        ))}
+        {!categories.length && <p className="admin-empty">Категории не найдены. Проверьте фильтры или добавьте категорию.</p>}
+      </section>
     </main>
-  );
-}
-
-function MetricCard({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-[26px] border border-white/10 bg-white/[0.035] p-6">
-      <div className="text-sm text-white/45">{label}</div>
-      <div className="mt-3 text-4xl font-bold">{value}</div>
-    </div>
-  );
-}
-
-function AdminCell({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <div className="mb-1 text-xs text-white/35 lg:hidden">{label}</div>
-      <div className="text-sm text-white/70">{children}</div>
-    </div>
   );
 }

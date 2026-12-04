@@ -125,72 +125,7 @@ export function PromocodesAdminClient() {
   }
 
   return (
-    <div className="mt-8 grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
-      <style jsx global>{`
-        .promo-admin-input,
-        .promo-admin-textarea {
-          width: 100%;
-          border: 1px solid rgba(255, 255, 255, 0.12);
-          border-radius: 0.9rem;
-          background: rgba(0, 0, 0, 0.22);
-          padding: 0.85rem 1rem;
-          color: #ffffff;
-          outline: none;
-          transition:
-            border-color 0.2s ease,
-            box-shadow 0.2s ease,
-            background-color 0.2s ease;
-        }
-
-        .promo-admin-input {
-          min-height: 48px;
-        }
-
-        .promo-admin-textarea {
-          resize: vertical;
-        }
-
-        .promo-admin-input:focus,
-        .promo-admin-textarea:focus {
-          border-color: rgba(59, 130, 246, 0.72);
-          box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
-          background: rgba(0, 0, 0, 0.3);
-        }
-
-        .promo-admin-input::placeholder,
-        .promo-admin-textarea::placeholder {
-          color: rgba(255, 255, 255, 0.32);
-        }
-
-        .promo-admin-input option {
-          background: #050b16;
-          color: #ffffff;
-        }
-
-        [data-admin-theme="light"] .admin-theme-scope .promo-admin-input,
-        [data-admin-theme="light"] .admin-theme-scope .promo-admin-textarea {
-          border-color: rgba(15, 23, 42, 0.16) !important;
-          background: #ffffff !important;
-          color: #101828 !important;
-          box-shadow: none;
-        }
-
-        [data-admin-theme="light"] .admin-theme-scope .promo-admin-input:focus,
-        [data-admin-theme="light"] .admin-theme-scope .promo-admin-textarea:focus {
-          border-color: rgba(37, 99, 235, 0.65) !important;
-          box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
-        }
-
-        [data-admin-theme="light"] .admin-theme-scope .promo-admin-input::placeholder,
-        [data-admin-theme="light"] .admin-theme-scope .promo-admin-textarea::placeholder {
-          color: rgba(16, 24, 40, 0.4) !important;
-        }
-
-        [data-admin-theme="light"] .admin-theme-scope .promo-admin-input option {
-          background: #ffffff;
-          color: #101828;
-        }
-      `}</style>
+    <div className="admin-promo-layout">
       <aside className="rounded-[28px] border border-white/10 bg-white/[0.035] p-4">
         <button
           type="button"
@@ -205,6 +140,7 @@ export function PromocodesAdminClient() {
             <button
               key={item.id}
               type="button"
+              aria-pressed={selected.id === item.id}
               onClick={() => setSelected(item)}
               className={`rounded-2xl border p-4 text-left ${
                 selected.id === item.id
@@ -239,7 +175,7 @@ export function PromocodesAdminClient() {
 
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           <Field label="Код">
-            <input value={selected.code} onChange={(event) => patch("code", event.target.value.toUpperCase())} className="promo-admin-input" placeholder="QUANTUMM10" />
+            <input value={selected.code} onChange={(event) => patch("code", event.target.value.toUpperCase())} className="promo-admin-input" placeholder="SATIN10" />
           </Field>
           <Field label="Название">
             <input value={selected.name} onChange={(event) => patch("name", event.target.value)} className="promo-admin-input" placeholder="Скидка 10%" />
@@ -303,13 +239,13 @@ export function PromocodesAdminClient() {
               </label>
             ))}
           </div>
-          <select value={selected.conditionMode} onChange={(event) => patch("conditionMode", event.target.value)} className="promo-admin-input mt-4">
+          <select aria-label="Как проверять условия доступа" value={selected.conditionMode} onChange={(event) => patch("conditionMode", event.target.value)} className="promo-admin-input mt-4">
             <option value="all">Все заданные условия должны выполняться</option>
             <option value="any">Достаточно одного условия</option>
           </select>
         </div>
 
-        {message ? <div className="mt-5 rounded-xl border border-blue-500/25 bg-blue-500/10 p-4 text-sm text-blue-200">{message}</div> : null}
+        {message ? <div role="status" className="mt-5 rounded-xl border border-blue-500/25 bg-blue-500/10 p-4 text-sm text-blue-200">{message}</div> : null}
         <div className="mt-6 flex flex-wrap justify-end gap-3">
           {selected.id ? <button type="button" onClick={() => void remove()} className="rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-sm text-red-200">Удалить</button> : null}
           <button type="button" disabled={saving} onClick={() => void save()} className="rounded-xl bg-blue-600 px-6 py-3 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-60">

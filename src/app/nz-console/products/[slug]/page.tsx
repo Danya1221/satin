@@ -62,10 +62,10 @@ export default async function AdminProductDetailPage({
         <section className="mt-10">
           <BackLink href="/nz-console/products" label="Назад к карточкам" variant="admin" />
 
-          <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_360px]">
+          <div className="admin-detail-grid">
             <div className="rounded-[34px] border border-white/10 bg-white/[0.035] p-6 sm:p-8">
               <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-                <div className="flex items-start gap-5">
+                <div className="admin-detail-identity">
                   <div
                     className="flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl border border-white/10 bg-white/[0.045] bg-cover bg-center bg-no-repeat text-xs text-white/25"
                     style={product.image ? { backgroundImage: `url(${product.image})` } : undefined}
@@ -76,16 +76,9 @@ export default async function AdminProductDetailPage({
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="text-sm font-medium uppercase tracking-[0.2em] text-blue-400">
-                        Материнская карточка
+                        Карточка модели
                       </div>
 
-                      <span
-                        className={`rounded-full border px-2 py-0.5 text-[11px] ${
-                          "border-blue-500/30 bg-blue-500/10 text-blue-300"
-                        }`}
-                      >
-                        БД
-                      </span>
                     </div>
 
                     <h1 className="mt-3 text-4xl font-bold tracking-[-0.055em] sm:text-5xl">

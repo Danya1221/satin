@@ -1,6 +1,7 @@
 import { getAuthSession } from "@/lib/auth";
 import { canAccessAdminSection } from "@/lib/admin-access";
 import Link from "next/link";
+import { AdminHeading } from "@/components/admin/admin-heading";
 import { CustomerStatusSettingsForm } from "@/components/admin/customer-status-settings-form";
 import { getCustomerStatusRules } from "@/lib/customer-status-db";
 import {
@@ -61,14 +62,15 @@ export default async function AdminUsersPage({
         : customers.filter((customer) => matchesStatus(customer.status, tab.value)).length,
   }));
 
-  const page=Math.max(1,Number(params?.page)||1);
+  const lastPage = Math.max(1, Math.ceil(filteredCustomers.length / 50));
+  const page = Math.max(1, Math.min(lastPage, Math.floor(Number(params?.page)) || 1));
   const canManageRules=canAccessAdminSection(await getAuthSession(),"settings");
-  return <main><div className="admin-page-heading"><div><p className="admin-eyebrow">Покупатели</p><h1>Клиенты</h1><p>Контакты, покупки и история общения.</p></div><Link href="/nz-console/orders" className="admin-primary-button">Открыть заказы</Link></div>
+  return <main><AdminHeading title="Клиенты" description="Находите покупателей по контактам и открывайте историю их заказов." actions={<Link href="/nz-console/orders" className="admin-secondary-button">Открыть заказы</Link>} />
     <div className="admin-metrics">{[["Всего",metrics.total],["Новые",metrics.new],["Постоянные",metrics.regular],["VIP",metrics.vip]].map(([label,value])=><div className="admin-metric" key={label}><span>{label}</span><strong>{value}</strong></div>)}</div>
-    <section className="admin-panel"><form className="admin-search-row"><input name="q" defaultValue={query} placeholder="Имя, телефон или почта" aria-label="Поиск клиента"/><select name="status" defaultValue={statusFilter} aria-label="Статус клиента">{statusTabs.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select><button className="admin-primary-button">Найти</button><Link href="/nz-console/users" className="admin-secondary-button">Сбросить</Link></form>
+    <section className="admin-panel"><form className="admin-filter-surface"><label><span>Поиск клиента</span><input type="search" name="q" defaultValue={query} placeholder="Имя, телефон или почта"/></label><label><span>Статус клиента</span><select name="status" defaultValue={statusFilter}>{statusTabs.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></label><button className="admin-primary-button">Найти</button><Link href="/nz-console/users" className="admin-secondary-button">Сбросить</Link></form>
     <div className="admin-editor-tabs">{tabs.map(t=><Link key={t.value} className="admin-secondary-button" aria-current={t.active?"page":undefined} href={`/nz-console/users?status=${t.value}&q=${encodeURIComponent(query)}`}>{t.label} <span className="admin-count">{t.count}</span></Link>)}</div>
     <div className="admin-customer-list">{filteredCustomers.slice((page-1)*50,page*50).map(c=><Link className="admin-customer-row" key={c.id} href={`/nz-console/users/${c.id}`}><div><strong>{c.fullName}</strong><small>{c.phone}{c.email?` · ${c.email}`:""}</small></div><span className="admin-status-pill">{c.status}</span><div><strong>{c.totalSpentLabel}</strong><small>{c.completedOrdersCount} завершённых заказов</small></div><span aria-hidden="true">→</span></Link>)}{filteredCustomers.length===0&&<p className="admin-empty">Клиенты не найдены. Измените поиск или фильтр.</p>}</div>
-    {filteredCustomers.length>50&&<div className="admin-search-row">{page>1&&<Link className="admin-secondary-button" href={`?page=${page-1}&q=${encodeURIComponent(query)}&status=${statusFilter}`}>Назад</Link>}<span>Страница {page}</span>{page*50<filteredCustomers.length&&<Link className="admin-secondary-button" href={`?page=${page+1}&q=${encodeURIComponent(query)}&status=${statusFilter}`}>Далее</Link>}</div>}</section>
+    {filteredCustomers.length>50&&<div className="admin-search-row">{page>1&&<Link className="admin-secondary-button" href={`?page=${page-1}&q=${encodeURIComponent(query)}&status=${statusFilter}`}>Назад</Link>}<span>Страница {page} из {lastPage}</span>{page*50<filteredCustomers.length&&<Link className="admin-secondary-button" href={`?page=${page+1}&q=${encodeURIComponent(query)}&status=${statusFilter}`}>Далее</Link>}</div>}</section>
     {canManageRules&&<details className="admin-panel admin-loyalty"><summary><strong>Правила лояльности и скидок</strong><span className="admin-muted">Настроить условия перехода в Постоянный / VIP</span></summary><CustomerStatusSettingsForm initialRules={statusRules}/></details>}
   </main>;
 }

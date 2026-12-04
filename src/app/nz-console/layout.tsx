@@ -4,6 +4,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { getAuthSession, normalizeAdminRoles } from "@/lib/auth";
 import "./admin.css";
 import "./content-studio.css";
+import "./admin-workspace.css";
 
 export const dynamic = "force-dynamic";
 

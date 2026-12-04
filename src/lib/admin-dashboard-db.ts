@@ -1,6 +1,9 @@
+import { adminTimeZone, getAdminDayStart } from "@/lib/admin-date";
 import { prisma } from "@/lib/db";
+import { getSupportTopic } from "@/lib/support-topics";
 
 export type AdminDashboardMetric = {
+  kind: "models" | "stock" | "orders" | "amount";
   label: string;
   value: string;
 };
@@ -48,6 +51,7 @@ function formatActionTime(date: Date) {
   return date.toLocaleDateString("ru-RU", {
     day: "2-digit",
     month: "short",
+    timeZone: adminTimeZone,
   });
 }
 
@@ -76,8 +80,7 @@ function supportStatusLabel(status: string) {
 }
 
 export async function getAdminDashboardData(): Promise<AdminDashboardData> {
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+  const today = getAdminDayStart();
 
   const [
     productsCount,
@@ -164,7 +167,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
 
   const recentActions: AdminDashboardAction[] = [
     ...orders.map((order) => ({
-      title: "Новая заявка",
+      title: "Поступил заказ",
       text: `${order.publicId} · ${order.customerName || "клиент"} · ${formatMoney(order.total)} · ${orderStatusLabel(order.status)}`,
       time: formatActionTime(order.createdAt),
       href: `/nz-console/orders/${order.id}`,
@@ -172,7 +175,7 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
     })),
     ...supportRequests.map((request) => ({
       title: "Обращение в поддержку",
-      text: `${request.publicId} · ${request.topic} · ${request.clientName || "клиент"} · ${supportStatusLabel(request.status)}`,
+      text: `${request.publicId} · ${getSupportTopic(request.topic).shortTitle} · ${request.clientName || "клиент"} · ${supportStatusLabel(request.status)}`,
       time: formatActionTime(request.createdAt),
       href: `/nz-console/support/${request.id}`,
       createdAt: request.createdAt,
@@ -204,10 +207,10 @@ export async function getAdminDashboardData(): Promise<AdminDashboardData> {
 
   return {
     metrics: [
-      { label: "Карточки", value: formatCount(productsCount) },
-      { label: "Позиции / SKU", value: formatCount(variantsCount) },
-      { label: "Заявки сегодня", value: formatCount(ordersTodayCount) },
-      { label: "Выручка", value: formatMoney(revenueAggregate._sum.total ?? 0) },
+      { kind: "models", label: "Модели в каталоге", value: formatCount(productsCount) },
+      { kind: "stock", label: "Комплектации", value: formatCount(variantsCount) },
+      { kind: "orders", label: "Заказы сегодня", value: formatCount(ordersTodayCount) },
+      { kind: "amount", label: "Сумма заказов", value: formatMoney(revenueAggregate._sum.total ?? 0) },
     ],
     recentActions,
   };

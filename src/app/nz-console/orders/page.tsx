@@ -1,3 +1,4 @@
+import { getAdminDayStart } from "@/lib/admin-date";
 import Link from "next/link";
 import Form from "next/form";
 import { OrderBoard } from "@/components/admin/order-board";
@@ -69,29 +70,9 @@ function normalizeResponsibleFilter(value: string): ResponsibleFilter {
 }
 
 function getDateStart(filter: DateFilter) {
-  const now = new Date();
-
-  if (filter === "today") {
-    const start = new Date(now);
-    start.setHours(0, 0, 0, 0);
-    return start;
-  }
-
-  if (filter === "week") {
-    const start = new Date(now);
-    start.setDate(start.getDate() - 7);
-    start.setHours(0, 0, 0, 0);
-    return start;
-  }
-
-  if (filter === "month") {
-    const start = new Date(now);
-    start.setDate(start.getDate() - 30);
-    start.setHours(0, 0, 0, 0);
-    return start;
-  }
-
-  return null;
+  if (filter === "all") return null;
+  const offsets = { today: 0, week: 7, month: 30 };
+  return getAdminDayStart(offsets[filter]);
 }
 
 function orderMatchesBaseFilters(
@@ -265,11 +246,11 @@ export default async function AdminOrdersPage({
     <main className="admin-orders-workspace">
       <div>
         <section className="admin-page-heading admin-orders-heading" aria-labelledby="orders-title">
-          <h1 id="orders-title">Заявки</h1>
+          <div><h1 id="orders-title">Заказы</h1><p>Найдите заказ, назначьте ответственного или поменяйте статус на доске.</p></div>
           <div className="admin-orders-heading-actions">
-            {canManageOrderSettings && <Link href="/nz-console/orders/settings" className="admin-secondary-button">Настройки заявок</Link>}
-            <Link href="/catalog" className="admin-secondary-button">Создать через сайт</Link>
-            <Link href="/nz-console/orders/new" className="admin-primary-button"><StoreIcon name="plus" />Создать заявку</Link>
+            {canManageOrderSettings && <Link href="/nz-console/orders/settings" className="admin-secondary-button">Статусы заказов</Link>}
+            <Link href="/catalog" className="admin-secondary-button">Создать через витрину</Link>
+            <Link href="/nz-console/orders/new" className="admin-primary-button"><StoreIcon name="plus" />Создать заказ</Link>
           </div>
         </section>
 
@@ -286,7 +267,7 @@ export default async function AdminOrdersPage({
               <Link href={createOrdersHref({ ...filters, view: "list" })} aria-current={view === "list" ? "page" : undefined} prefetch={false}><StoreIcon name="menu" />Список</Link>
               <Link href={createOrdersHref({ ...filters, view: "board" })} aria-current={view === "board" ? "page" : undefined} prefetch={false}><StoreIcon name="grid" />Доска</Link>
             </nav>
-            {view === "list" && <span className="admin-orders-result-count">Найдено: {orders.length}</span>}
+            <span className="admin-orders-result-count">Найдено {orders.length}</span>
           </div>
 
           <Form className="admin-orders-filter" action="/nz-console/orders" prefetch={false} key={createOrdersHref({ ...filters, view })}>
@@ -294,7 +275,7 @@ export default async function AdminOrdersPage({
             <label className="admin-orders-search">
               <span className="sr-only">Поиск по заявкам</span>
               <StoreIcon name="search" />
-              <input name="q" defaultValue={searchQuery} placeholder="Клиент, номер заявки или SKU" />
+              <input name="q" defaultValue={searchQuery} placeholder="Клиент, номер заказа или артикул" />
             </label>
             <select name="date" aria-label="Период" defaultValue={selectedDate}>
               {dateOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -304,7 +285,7 @@ export default async function AdminOrdersPage({
               <option value="mine">Мои заявки</option>
               <option value="unassigned">Без ответственного</option>
             </select>
-            <button type="submit" className="admin-secondary-button">Применить</button>
+            <button type="submit" className="admin-primary-button">Применить</button>
             {(searchQuery || selectedStatus !== "all" || selectedDate !== "all" || selectedResponsible !== "all") && (
               <Link href={createOrdersHref({ query: "", status: "all", date: "all", responsible: "all", view })} className="admin-orders-reset" prefetch={false}>Сбросить</Link>
             )}
@@ -342,10 +323,10 @@ export default async function AdminOrdersPage({
                   <div><Link className="admin-order-number" href={`/nz-console/orders/${encodeURIComponent(order.publicId)}`} prefetch={false}>{order.publicId}</Link><small>{formatAdminDate(order.createdAt)}</small></div>
                   <div><strong>{order.customerName}</strong><small>{order.phone}</small>{order.email && <small>{order.email}</small>}</div>
                   <div><strong>{order.items.map(item => `${item.title} × ${item.quantity}`).join(", ") || "Без товаров"}</strong>{order.items[0]?.sku && <small>{order.items[0].sku}</small>}</div>
-                  <div><strong>{formatAdminPrice(order.total)}</strong></div>
-                  <div>{getDeliveryLabel(order.deliveryType)}</div>
+                  <div><span className="admin-narrow-label">Сумма</span><strong>{formatAdminPrice(order.total)}</strong></div>
+                  <div><span className="admin-narrow-label">Получение</span>{getDeliveryLabel(order.deliveryType)}</div>
                   <div><span className={`inline-flex rounded-full border px-3 py-1 text-xs ${getOrderStatusClass(order.status, workflow, order.deliveryType)}`}>{getOrderStatusLabel(order.status, order.deliveryType, workflow)}</span></div>
-                  <div>{order.assignedToName || "Не назначен"}</div>
+                  <div><span className="admin-narrow-label">Ответственный</span>{order.assignedToName || "Не назначен"}</div>
                 </article>
               ))}
             </section>
