@@ -414,7 +414,8 @@ export function ProductDetailView({
  void loadCommunity();
  }, [product.slug]);
 
- function scrollToCommunity() {
+ function scrollToCommunity(tab: "reviews" | "questions") {
+ setCommunityTab(tab);
  setStudioTab("community");
  requestAnimationFrame(() => document.getElementById("product-community")?.scrollIntoView({behavior:"smooth",block:"start"}));
  }
@@ -930,7 +931,15 @@ export function ProductDetailView({
   </div>
   <h1 className="studio-product-title">{product.name}{selectionSummary && <span key={selectionSummary} className="studio-product-variant-title">{selectionSummary}</span>}</h1>
   {!selectionSummary && product.shortDescription && <p className="studio-product-subtitle">{product.shortDescription}</p>}
-  {visibleCommunity && <div className="studio-product-review-line"><button type="button" onClick={scrollToCommunity}>{(community?.summary.reviewsCount ?? 0)>0 ? `★ ${community?.summary.rating.toFixed(1)} · ${community?.summary.reviewsCount} отзывов` : "Отзывы"}</button><span>·</span><button type="button" onClick={()=>setShowQuestionForm(v=>!v)}>{community?.summary.questionsCount ?? 0} вопросов</button></div>}
+  {visibleCommunity && <div className="studio-product-review-line">
+   <button type="button" onClick={() => scrollToCommunity("reviews")}>
+    {community?.summary.reviewsCount ? `★ ${community.summary.rating.toFixed(1)} · Отзывы (${community.summary.reviewsCount})` : "Отзывы"}
+   </button>
+   <span aria-hidden="true">·</span>
+   <button type="button" onClick={() => scrollToCommunity("questions")}>
+    {community?.summary.questionsCount ? `Вопросы (${community.summary.questionsCount})` : "Вопросы"}
+   </button>
+  </div>}
   {communityMessage && <p className="studio-product-notice" role="status">{communityMessage}</p>}
   <div id="product-options" className="studio-config-options" tabIndex={-1} role="group" aria-label="Параметры товара">
 

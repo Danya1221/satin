@@ -228,7 +228,7 @@ export const defaultSiteEditorSettings: SiteEditorSettings = {
     showSpecs: true,
     showSeoBlock: true,
     showDeliveryWarranty: true,
-    showProductFaq: false,
+    showProductFaq: true,
   },
   seo: {
     homeTitle: "Quantumm — магазин техники",
