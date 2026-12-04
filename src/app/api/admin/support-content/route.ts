@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 
 import { getAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getEditableSupportTopics, updateEditableSupportTopic } from "@/lib/support-topics-db";
+import { getSupportContent } from "@/lib/support-content-db";
+import { updateEditableSupportTopic } from "@/lib/support-topics-db";
 
 export const dynamic = "force-dynamic";
 
@@ -41,20 +42,9 @@ export async function GET() {
     return NextResponse.json({ error: "Нет доступа." }, { status: 401 });
   }
 
-  const [features, questions, topics] = await Promise.all([
-    prisma.supportFeature.findMany({
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    }),
-    prisma.supportFaqItem.findMany({
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-    }),
-    getEditableSupportTopics(),
-  ]);
-
-  return NextResponse.json(
-    { features, questions, topics },
-    { headers: { "Cache-Control": "no-store" } },
-  );
+  return NextResponse.json(await getSupportContent(), {
+    headers: { "Cache-Control": "no-store" },
+  });
 }
 
 export async function POST(request: Request) {

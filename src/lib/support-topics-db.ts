@@ -26,7 +26,7 @@ function normalizeQuickMessages(value: unknown, fallback: string[]) {
     .filter(Boolean)
     .slice(0, 6);
 
-  return messages.length > 0 ? messages : fallback;
+  return messages;
 }
 
 function mergeStoredTopics(value: unknown): SupportTopic[] {

@@ -11,6 +11,11 @@ import { StoreIcon, type StoreIconName } from "@/components/store-icon";
 import { supportContactHref, type SupportContactKind } from "@/lib/support-contact-links";
 import { supportTopics as defaultSupportTopics, type SupportTopic } from "@/lib/support-topics";
 
+type HelpContent = {
+  features: { id: string; title: string; text: string; image: string; icon: string }[];
+  questions: { id: string; question: string; answer: string }[];
+};
+
 type ChatMessage = {
   id: string;
   role: "CLIENT" | "MANAGER";
@@ -80,6 +85,7 @@ export default function HelpPage() {
   ];
   const visibleContacts=contactCards.filter(contact=>contact.value);
  const [consent, setConsent] = useState(emptyConsent);
+  const [helpContent, setHelpContent] = useState<HelpContent | null>(null);
   const [topics, setTopics] = useState<SupportTopic[]>(defaultSupportTopics);
   const [activeTopicId, setActiveTopicId] = useState(defaultSupportTopics[0].id);
   const [message, setMessage] = useState("");
@@ -121,6 +127,15 @@ export default function HelpPage() {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch("/api/support-content", { signal: controller.signal })
+      .then(response => response.ok ? response.json() as Promise<HelpContent> : null)
+      .then(content => { if (!controller.signal.aborted) setHelpContent(content); })
+      .catch(() => undefined);
+    return () => controller.abort();
   }, []);
 
   useEffect(() => {
@@ -374,9 +389,9 @@ export default function HelpPage() {
 
                 {!activeRequest && messages.length === 0 ? (
                   <div className="studio-help-quick ml-10 grid max-w-[720px] gap-2 sm:ml-11 sm:grid-cols-2">
-                    {activeTopic.quickMessages.slice(0, 4).map((quickMessage) => (
+                    {activeTopic.quickMessages.map((quickMessage, index) => (
                       <button
-                        key={quickMessage}
+                        key={`${index}-${quickMessage}`}
                         type="button"
                         onClick={() => {
                           setMessage(quickMessage);
@@ -472,6 +487,30 @@ export default function HelpPage() {
             {visibleContacts.length ? visibleContacts.map(contact => <ContactCard key={contact.label} {...contact} />) : <p className="text-sm text-muted">Контакты магазина уточняются.</p>}
           </div>
         </details>
+        {helpContent && (helpContent.features.length > 0 || helpContent.questions.length > 0) && (
+          <section className="studio-help-details my-5 grid shrink-0 gap-4 md:grid-cols-2" aria-label="Информация о сервисе">
+            {helpContent.features.length > 0 && <div className="card rounded-2xl border border-theme p-4 sm:p-5">
+              <h2 className="text-xl font-semibold">Преимущества сервиса</h2>
+              <ul className="mt-4 grid gap-3">
+                {helpContent.features.map(item => <li className="flex items-start gap-3" key={item.id}>
+                  <span className="studio-help-detail-icon" aria-hidden="true">
+                    {item.image ? <img alt="" src={item.image} loading="lazy" /> : item.icon || "✓"}
+                  </span>
+                  <div className="min-w-0"><strong>{item.title}</strong><p className="mt-1 whitespace-pre-line text-sm text-muted">{item.text}</p></div>
+                </li>)}
+              </ul>
+            </div>}
+            {helpContent.questions.length > 0 && <div className="card rounded-2xl border border-theme p-4 sm:p-5">
+              <h2 className="text-xl font-semibold">Вопросы о сервисе</h2>
+              <div className="mt-3">
+                {helpContent.questions.map(item => <details className="border-t border-theme py-3" key={item.id}>
+                  <summary className="cursor-pointer font-semibold">{item.question}</summary>
+                  <p className="mt-2 whitespace-pre-line text-sm text-muted">{item.answer}</p>
+                </details>)}
+              </div>
+            </div>}
+          </section>
+        )}
       <SiteFooter />
       </div>
  </main>

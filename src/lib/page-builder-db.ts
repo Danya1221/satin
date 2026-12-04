@@ -535,7 +535,7 @@ export async function getPageBuilderState(): Promise<PageBuilderState> {
   };
 }
 
-export async function createPageBlock(input: { pageKey: PageKey; type: PageBlockType }) {
+export async function createPageBlock(input: { pageKey: PageKey; type: PageBlockType; enabled?: boolean }) {
   const definition = getModuleDefinition(input.type);
 
   if (!definition || !definition.pageKeys.includes(input.pageKey)) {
@@ -554,7 +554,7 @@ export async function createPageBlock(input: { pageKey: PageKey; type: PageBlock
       type: input.type,
       title: definition.title,
       description: definition.description,
-      enabled: true,
+      enabled: input.enabled ?? true,
       sortOrder: (lastBlock?.sortOrder ?? 0) + 10,
       settings: definition.defaultSettings as Prisma.InputJsonValue,
     },

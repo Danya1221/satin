@@ -1,7 +1,7 @@
 "use client";
 
 import { ImageDropZone } from "@/components/admin/image-drop-zone";
-import { BackLink } from "@/components/back-link";
+import { StoreIcon, type StoreIconName } from "@/components/store-icon";
 import Link from "next/link";
 import { SiteContentLibraryForm } from "@/components/admin/site-content-library-form";
 import { FaqAdminClient } from "@/components/admin/faq-admin-client";
@@ -26,7 +26,16 @@ type Props = {
   initialSettings: SiteEditorSettings;
   initialPageBuilder: PageBuilderState;
   initialContentLibrary: SiteContentLibrary;
+  productHref: string;
 };
+
+const workspaceTabs = [
+  { key: "pages", title: "Страницы и блоки", icon: "grid" },
+  { key: "media", title: "Баннеры и преимущества", icon: "sparkles" },
+  { key: "settings", title: "Настройки магазина", icon: "filter" },
+] as const satisfies readonly { key: string; title: string; icon: StoreIconName }[];
+
+const popularPages: PageKey[] = ["home", "catalog", "new", "product", "cart", "faq"];
 
 const settingTabs: Array<{ key: SettingsTab; title: string; text: string }> = [
   { key: "branding", title: "Бренд", text: "Логотип, название и тема сайта." },
@@ -35,16 +44,17 @@ const settingTabs: Array<{ key: SettingsTab; title: string; text: string }> = [
   { key: "seo", title: "SEO", text: "Title, description и ключевые слова." },
 ];
 
-export function SiteEditorForm({ initialSettings, initialPageBuilder, initialContentLibrary }: Props) {
+export function SiteEditorForm({ initialSettings, initialPageBuilder, initialContentLibrary, productHref }: Props) {
   const [settings, setSettings] = useState(initialSettings);
   const dirtyBlocks = useRef(new Set<string>());
-  const dirtyMedia = useRef(new Set<string>());
+  const dirtyMedia = useRef(new Map<string, number>());
   const [mediaCount, setMediaCount] = useState(0);
-  const [mediaSavedVersion, setMediaSavedVersion] = useState(0);
+  const [mediaBusy, setMediaBusy] = useState(false);
   const [dirtyCount, setDirtyCount] = useState(0);
   const [savedSettings, setSavedSettings] = useState(JSON.stringify(initialSettings));
   const [saveError, setSaveError] = useState("");
-  const [workspaceTab, setWorkspaceTab] = useState<"pages" | "media" | "settings">("pages");
+  const [workspaceTab, setWorkspaceTab] = useState<(typeof workspaceTabs)[number]["key"]>("pages");
+  const blockInspector = useRef<HTMLElement>(null);
   const settingsDirty = JSON.stringify(settings) !== savedSettings;
   const hasChanges = settingsDirty || dirtyCount > 0 || mediaCount > 0;
   function markDirty(id: string) { dirtyBlocks.current.add(id); setDirtyCount(dirtyBlocks.current.size); }
@@ -75,17 +85,22 @@ export function SiteEditorForm({ initialSettings, initialPageBuilder, initialCon
     () => pageBuilder.modules.filter((module) => module.pageKeys.includes(activePage)),
     [activePage, pageBuilder.modules],
   );
-  const enabledBlocks = activeBlocks.filter((block) => block.enabled).length;
+  const enabledBlocks = activeBlocks.filter(block => block.enabled).length;
+  const busy = saveState === "saving" || builderState === "saving" || mediaBusy;
+  const publicHref = activePage === "home" ? "/" : activePage === "product" ? productHref : `/${activePage}`;
+
+  function openBlock(id: string) {
+    setSelectedBlockId(id);
+    if (window.matchMedia("(max-width: 720px)").matches) {
+      requestAnimationFrame(() => { blockInspector.current?.focus({ preventScroll: true }); blockInspector.current?.scrollIntoView({ block: "start" }); });
+    }
+  }
 
   function switchActivePage(pageKey: PageKey) {
     setActivePage(pageKey);
     setSelectedBlockId("");
     const firstModule = pageBuilder.modules.find((module) => module.pageKeys.includes(pageKey));
     if (firstModule) setModuleToAdd(firstModule.type);
-  }
-
-  function switchSettingsTab(tabKey: SettingsTab) {
-    setActiveSettingsTab(tabKey);
   }
 
   useEffect(() => {
@@ -233,72 +248,84 @@ export function SiteEditorForm({ initialSettings, initialPageBuilder, initialCon
     }));
   }
 
-  async function refreshBuilder() {
-    const response = await fetch("/api/admin/page-blocks", { cache: "no-store" });
-
-    if (!response.ok) {
-      throw new Error("Не удалось обновить список модулей.");
+  async function persist(blocks: SitePageBlock[]) {
+    setSaveError("");
+    const mediaRevisions = new Map(dirtyMedia.current);
+    const media = {
+      banners: contentLibrary.banners.filter(item => dirtyMedia.current.has(item.id)),
+      benefits: contentLibrary.benefits.filter(item => dirtyMedia.current.has(item.id)),
+    };
+    const response = await fetch("/api/admin/site-editor", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ blocks, media, ...(settingsDirty ? { site: settings } : {}) }),
+    }).catch(() => null);
+    const payload = await response?.json().catch(() => null) as {
+      error?: string;
+      blocks?: SitePageBlock[];
+      libraryPatch?: SiteContentLibrary;
+    } | null;
+    if (!response?.ok || !payload) {
+      setSaveError(payload?.error || "Нет связи с сервером. Изменения остались в редакторе.");
+      return false;
     }
 
-    const payload = (await response.json()) as PageBuilderState;
+    const savedBlocks = new Map(payload.blocks?.map(block => [block.id, block]));
     setPageBuilder(current => {
-      const local = new Map(Object.values(current.blocks).flat().map(block => [block.id, block]));
-      for (const page of payload.pages) payload.blocks[page.key] = payload.blocks[page.key].map(block => dirtyBlocks.current.has(block.id) && local.has(block.id) ? { ...local.get(block.id)!, sortOrder: block.sortOrder } : block);
-      return payload;
+      const updated = { ...current.blocks };
+      for (const page of current.pages) {
+        updated[page.key] = updated[page.key].map(block => savedBlocks.get(block.id) ?? block);
+      }
+      return { ...current, blocks: updated };
     });
-  }
-
-  async function persist(blocks: SitePageBlock[], includeSettings = false) {
-    setSaveError("");
-    const response = await fetch("/api/admin/site-editor", {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ blocks, ...(includeSettings ? { site: settings, media: { banners: contentLibrary.banners.filter(item => dirtyMedia.current.has(item.id)), benefits: contentLibrary.benefits.filter(item => dirtyMedia.current.has(item.id)) } } : {}) }),
-    }).catch(() => null);
-    const payload = await response?.json().catch(() => null);
-    if (!response?.ok) { setSaveError(payload?.error || "Нет связи с сервером. Изменения остались в редакторе."); return false; }
-    if (payload?.blocks) setPageBuilder(current => ({...current,blocks: Object.fromEntries(Object.entries(current.blocks).map(([key,items]) => [key,items.map(item => payload.blocks.find((saved: SitePageBlock) => saved.id === item.id) ?? item)])) as PageBuilderState["blocks"]}));
     for (const block of blocks) dirtyBlocks.current.delete(block.id);
     setDirtyCount(dirtyBlocks.current.size);
-    if (includeSettings) {
-      setSavedSettings(JSON.stringify(settings));
-      const patch = payload?.libraryPatch as SiteContentLibrary | undefined;
-      if (patch) setContentLibrary(current => ({ banners: current.banners.map(item => patch.banners.find(saved => saved.id === item.id) ?? item), benefits: current.benefits.map(item => patch.benefits.find(saved => saved.id === item.id) ?? item) }));
-      dirtyMedia.current.clear(); setMediaCount(0); setMediaSavedVersion(value => value + 1);
+    setSavedSettings(JSON.stringify(settings));
+
+    const patch = payload.libraryPatch;
+    if (patch) {
+      const sent = new Map([...media.banners, ...media.benefits].map(item => [item.id, item]));
+      const reconcile = <Item extends { id: string; updatedAt: string }>(current: Item[], saved: Item[]) =>
+        current.map(item => {
+          const published = saved.find(other => other.id === item.id);
+          if (!published) return item;
+          return Object.is(item, sent.get(item.id)) ? published : { ...item, updatedAt: published.updatedAt };
+        });
+      setContentLibrary(current => ({
+        banners: reconcile(current.banners, patch.banners),
+        benefits: reconcile(current.benefits, patch.benefits),
+      }));
     }
-    await refreshBuilder().catch(() => setSaveError("Сохранено, но список не обновился. Обновите страницу."));
+    for (const item of [...media.banners, ...media.benefits]) {
+      if (dirtyMedia.current.get(item.id) === mediaRevisions.get(item.id)) dirtyMedia.current.delete(item.id);
+    }
+    setMediaCount(dirtyMedia.current.size);
     window.dispatchEvent(new Event("store-settings-updated"));
     try { localStorage.setItem("store-settings-updated", String(Date.now())); } catch {}
     return true;
   }
-  async function saveBlock(block: SitePageBlock) {
-    setBuilderState("saving");
-    setBuilderState(await persist([block]) ? "saved" : "error");
-  }
 
-  async function toggleBlock(block: SitePageBlock) {
+  function toggleBlock(block: SitePageBlock) {
     updateLocalBlock(block.id, { enabled: !block.enabled });
-    await saveBlock({ ...block, enabled: !block.enabled });
   }
 
-  async function moveBlock(block: SitePageBlock, direction: "up" | "down") {
-    setBuilderState("saving");
-    const pending = Object.values(pageBuilder.blocks).flat().filter(item => dirtyBlocks.current.has(item.id));
-    if (pending.length && !(await persist(pending))) { setBuilderState("error"); return; }
+  function moveBlock(block: SitePageBlock, direction: "up" | "down") {
+    const index = activeBlocks.findIndex(item => item.id === block.id);
+    const neighbor = activeBlocks[index + (direction === "up" ? -1 : 1)];
+    if (!neighbor) return;
 
-    const response = await fetch(`/api/admin/page-blocks/${block.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "move", direction }),
-    }).catch(() => null);
-
-    if (!response?.ok) {
-      setBuilderState("error");
-      return;
-    }
-
-    await refreshBuilder().catch(() => null);
-    setBuilderState("saved");
-    window.setTimeout(() => setBuilderState("idle"), 1600);
+    const reordered = [...activeBlocks];
+    const neighborIndex = reordered.indexOf(neighbor);
+    [reordered[index], reordered[neighborIndex]] = [neighbor, block];
+    const orders = activeBlocks.map(item => item.sortOrder);
+    const hasDuplicateOrders = new Set(orders).size !== orders.length;
+    const updated = reordered.map((item, position) => {
+      const sortOrder = hasDuplicateOrders ? (position + 1) * 10 : orders[position];
+      if (item.sortOrder === sortOrder) return item;
+      markDirty(item.id);
+      return { ...item, sortOrder };
+    });
+    setPageBuilder(current => ({ ...current, blocks: { ...current.blocks, [activePage]: updated } }));
   }
 
   async function addBlock() {
@@ -307,22 +334,28 @@ export function SiteEditorForm({ initialSettings, initialPageBuilder, initialCon
       return;
     }
 
+    setSaveError("");
     setBuilderState("saving");
 
     const response = await fetch("/api/admin/page-blocks", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pageKey: activePage, type: moduleToAdd }),
+      body: JSON.stringify({ pageKey: activePage, type: moduleToAdd, enabled: false }),
     }).catch(() => null);
 
-    if (!response?.ok) {
+    const result = await response?.json().catch(() => null) as { block?: SitePageBlock; error?: string } | null;
+    if (!response?.ok || !result?.block) {
+      setSaveError(result?.error || "Не удалось добавить блок.");
       setBuilderState("error");
       return;
     }
 
-    await refreshBuilder().catch(() => null);
+    const lastOrder = activeBlocks.at(-1)?.sortOrder ?? 0;
+    const block = { ...result.block, enabled: true, sortOrder: Math.max(result.block.sortOrder, lastOrder + 10) };
+    markDirty(block.id);
+    setPageBuilder(current => ({ ...current, blocks: { ...current.blocks, [activePage]: [...(current.blocks[activePage] ?? []), block] } }));
+    openBlock(block.id);
     setBuilderState("saved");
-    window.setTimeout(() => setBuilderState("idle"), 1800);
   }
 
   async function removeBlock(block: SitePageBlock) {
@@ -330,6 +363,7 @@ export function SiteEditorForm({ initialSettings, initialPageBuilder, initialCon
 
     if (!confirmed) return;
 
+    setSaveError("");
     setBuilderState("saving");
 
     const response = await fetch(`/api/admin/page-blocks/${block.id}`, {
@@ -337,184 +371,122 @@ export function SiteEditorForm({ initialSettings, initialPageBuilder, initialCon
     }).catch(() => null);
 
     if (!response?.ok) {
+      setSaveError("Не удалось удалить блок.");
       setBuilderState("error");
       return;
     }
 
     dirtyBlocks.current.delete(block.id);
     setDirtyCount(dirtyBlocks.current.size);
-    await refreshBuilder().catch(() => null);
+    setPageBuilder(current => ({ ...current, blocks: { ...current.blocks, [activePage]: current.blocks[activePage].filter(item => item.id !== block.id) } }));
     setSelectedBlockId("");
     setBuilderState("saved");
-    window.setTimeout(() => setBuilderState("idle"), 1800);
   }
 
   async function saveSettings() {
+    if (busy || !hasChanges) return false;
     setSaveState("saving");
     setBuilderState("saving");
     const blocks = Object.values(pageBuilder.blocks).flat().filter(block => dirtyBlocks.current.has(block.id));
-    const success = await persist(blocks, true);
+    const success = await persist(blocks);
     setSaveState(success ? "saved" : "error");
     setBuilderState("idle");
     return success;
   }
 
   return (
-    <main className="min-h-screen bg-[#020814] px-4 py-4 text-white sm:px-6 sm:py-6">
-      <div className="mx-auto max-w-[1440px]">
-        <div className="admin-page-heading"><div><p className="admin-eyebrow">Сайт</p><h1>Редактор сайта</h1><p>Настройте страницы, фотографии и стиль магазина.</p><div className="admin-inline-status" aria-live="polite">{hasChanges ? `Есть несохранённые изменения${dirtyCount ? ` · блоков: ${dirtyCount}` : ""}` : "Все изменения сохранены"}</div></div><div className="flex flex-wrap gap-3"><Link href={activePage === "home" ? "/" : activePage === "product" ? "/catalog" : `/${activePage}`} target="_blank" className="admin-secondary-button">Открыть страницу</Link><button type="button" onClick={saveSettings} disabled={saveState === "saving" || builderState === "saving"} className="admin-primary-button">{saveState === "saving" ? "Сохраняем…" : "Сохранить всё"}</button></div></div>
-        {(saveError || saveState === "error" || builderState === "error") && <div className="admin-alert admin-alert-error" role="alert">{saveError || "Не удалось сохранить. Попробуйте ещё раз."}</div>}
-        {(saveState === "saved" || builderState === "saved") && !saveError && <div className="admin-alert" role="status">Изменения опубликованы на сайте.</div>}
-        <nav className="admin-editor-tabs" role="tablist" aria-label="Разделы редактора">{([{key:"pages", title:"Страницы и блоки"},{key:"media",title:"Баннеры и преимущества"},{key:"settings",title:"Бренд и контакты"}] as const).map(tab => <button type="button" role="tab" aria-selected={workspaceTab === tab.key} key={tab.key} onClick={() => setWorkspaceTab(tab.key)}>{tab.title}</button>)}</nav>
-        <fieldset className="admin-editor-workspace" disabled={saveState === "saving" || builderState === "saving"}>
+    <main className="content-studio">
+      <div className="content-studio-heading">
+        <div><h1>Редактор сайта</h1><p>Порядок блоков, баннеры и настройки витрины.</p></div>
+        <Link href={workspaceTab === "pages" ? publicHref : "/"} target="_blank" rel="noopener noreferrer" className="admin-secondary-button">
+          {workspaceTab === "pages" ? "Открыть страницу" : "Открыть витрину"} <StoreIcon name="external" />
+        </Link>
+      </div>
+      <nav className="content-studio-tabs" aria-label="Разделы редактора">
+        {workspaceTabs.map(tab => <button type="button" aria-pressed={workspaceTab === tab.key} key={tab.key} onClick={() => setWorkspaceTab(tab.key)}><StoreIcon name={tab.icon} /><span>{tab.title}</span></button>)}
+      </nav>
+      <fieldset className="admin-editor-workspace" disabled={busy}>
         <div hidden={workspaceTab !== "pages"}>
-        <section className="mt-6 rounded-[34px] border border-white/10 bg-white/[0.035] p-4 sm:p-5">
-          <div className="flex flex-wrap gap-2">
-            {pageBuilder.pages.map((page) => (
-              <button
-                type="button"
-                key={page.key}
-                onClick={() => switchActivePage(page.key)}
-                aria-pressed={activePage === page.key}
-                className={`rounded-2xl border px-5 py-3 text-sm font-semibold transition-all ${
-                  activePage === page.key
-                    ? "border-blue-500/50 bg-blue-500/15 text-white"
-                    : "border-white/10 bg-black/20 text-white/60 hover:border-blue-500/35 hover:bg-blue-500/10 hover:text-white"
-                }`}
-              >
-                {page.title}
-              </button>
-            ))}
+          <div className="content-studio-page-picker">
+            <label className="admin-field">
+              <span>Страница</span>
+              <select value={activePage} onChange={event => switchActivePage(event.target.value as PageKey)}>
+                <optgroup label="Витрина">{popularPages.map(key => <option value={key} key={key}>{pageBuilder.pages.find(page => page.key === key)?.title}</option>)}</optgroup>
+                <optgroup label="Другие страницы">{pageBuilder.pages.filter(page => !popularPages.includes(page.key)).map(page => <option key={page.key} value={page.key}>{page.title}</option>)}</optgroup>
+              </select>
+            </label>
+            <p>{activePageMeta?.description}</p>
           </div>
-        </section>
 
-        <section className="mt-6 grid gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
-          <aside className="rounded-[34px] border border-white/10 bg-white/[0.035] p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <div className="text-xs font-medium uppercase tracking-[0.18em] text-blue-400">Страница</div>
-                <h2 className="mt-2 text-2xl font-bold tracking-[-0.04em]">{activePageMeta?.title ?? "Страница"}</h2>
-                <p className="mt-2 text-sm leading-relaxed text-white/45">{activePageMeta?.description}</p>
+          <div className="content-studio-split">
+            <aside className="content-studio-panel content-studio-sidebar" aria-label="Блоки страницы">
+              <div className="content-studio-panel-head"><h2>Блоки страницы</h2><span className="content-studio-counter" aria-label={`Показано ${enabledBlocks} из ${activeBlocks.length}`}>{enabledBlocks} / {activeBlocks.length}</span></div>
+              <div className="content-studio-list">
+                {activeBlocks.map(block => (
+                  <button type="button" key={block.id} className="content-studio-row" aria-pressed={selectedBlock?.id === block.id} onClick={() => openBlock(block.id)}>
+                    <StoreIcon name={block.enabled ? "grid" : "menu"} />
+                    <span><strong>{block.title || availableModules.find(module => module.type === block.type)?.title || "Блок"}</strong>
+                    <small>{dirtyBlocks.current.has(block.id) ? "Есть изменения" : block.enabled ? "На сайте" : "Скрыт"}</small></span>
+                    <StoreIcon name="chevron" />
+                  </button>
+                ))}
+                {!activeBlocks.length && <p className="content-studio-empty">На этой странице пока нет блоков.</p>}
               </div>
-              <div className="rounded-2xl border border-white/10 bg-black/20 px-3 py-2 text-xs text-white/50">
-                {enabledBlocks}/{activeBlocks.length} вкл
-              </div>
-            </div>
+              {availableModules.length > 0 && <div className="content-studio-add-block">
+                <label className="admin-field"><span>Тип нового блока</span><select value={moduleToAdd} onChange={event => setModuleToAdd(event.target.value as PageBlockType)}>
+                  {availableModules.map(module => <option key={module.type} value={module.type}>{module.title}</option>)}
+                </select></label>
+                <button type="button" onClick={addBlock} className="admin-secondary-button"><StoreIcon name="plus" />Добавить блок</button>
+              </div>}
+            </aside>
 
-            <div className="mt-6 rounded-2xl border border-white/10 bg-black/20 p-4">
-              <div className="text-xs font-medium uppercase tracking-[0.16em] text-white/35">Добавить блок</div>
-              <div className="mt-3 grid gap-3">
-                <select
-                  value={moduleToAdd}
-                  onChange={(event) => setModuleToAdd(event.target.value as PageBlockType)}
-                  className="admin-input"
-                >
-                  {availableModules.map((module) => (
-                    <option key={module.type} value={module.type}>
-                      {module.title}
-                    </option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={addBlock}
-                  disabled={builderState === "saving"}
-                  className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  + Добавить блок
-                </button>
-              </div>
-            </div>
-
-            <div className="mt-5 grid gap-3">
-              {activeBlocks.map((block) => (
-                <BlockListItem
-                  key={block.id}
-                  block={block}
-                  module={availableModules.find((module) => module.type === block.type)}
-                  active={selectedBlock?.id === block.id}
-                  onSelect={() => setSelectedBlockId(block.id)}
-                  onToggle={() => toggleBlock(block)}
-                  disabled={builderState === "saving"}
+            <section className="content-studio-panel content-studio-inspector" ref={blockInspector} tabIndex={-1} aria-label="Настройки блока">
+              {selectedBlock ? (
+                <ModuleInspector
+                  key={selectedBlock.id}
+                  block={selectedBlock}
+                  module={availableModules.find(module => module.type === selectedBlock.type)}
+                  first={activeBlocks[0]?.id === selectedBlock.id}
+                  last={activeBlocks.at(-1)?.id === selectedBlock.id}
+                  onChange={patch => updateLocalBlock(selectedBlock.id, patch)}
+                  onSettingChange={(key, value) => updateBlockSetting(selectedBlock.id, key, value)}
+                  onToggle={() => toggleBlock(selectedBlock)}
+                  onMove={direction => moveBlock(selectedBlock, direction)}
+                  onDelete={() => removeBlock(selectedBlock)}
+                  disabled={busy}
+                  contentLibrary={contentLibrary}
                 />
-              ))}
-
-              {activeBlocks.length === 0 && (
-                <div className="rounded-2xl border border-dashed border-white/15 bg-black/20 p-5 text-sm text-white/45">
-                  На этой странице нет блоков. Добавь первый блок выше.
-                </div>
-              )}
-            </div>
-          </aside>
-
-          <section className="rounded-[34px] border border-white/10 bg-white/[0.035] p-5 sm:p-8">
-            {selectedBlock ? (
-              <ModuleInspector
-                block={selectedBlock}
-                module={availableModules.find((module) => module.type === selectedBlock.type)}
-                first={activeBlocks[0]?.id === selectedBlock.id}
-                last={activeBlocks[activeBlocks.length - 1]?.id === selectedBlock.id}
-                onChange={(patch) => updateLocalBlock(selectedBlock.id, patch)}
-                onSettingChange={(key, value) => updateBlockSetting(selectedBlock.id, key, value)}
-                onSave={() => saveBlock(selectedBlock)}
-                onToggle={() => toggleBlock(selectedBlock)}
-                onMove={(direction) => moveBlock(selectedBlock, direction)}
-                onDelete={() => removeBlock(selectedBlock)}
-                disabled={builderState === "saving"}
-                contentLibrary={contentLibrary}
-              />
-            ) : (
-              <div className="rounded-3xl border border-dashed border-white/15 bg-black/20 p-8 text-sm text-white/45">
-                Выбери блок слева или добавь новый.
-              </div>
-            )}
-          </section>
-        </section>
-
+              ) : <p className="content-studio-empty">Выберите блок из списка или добавьте новый.</p>}
+            </section>
+          </div>
         </div>
+
         <div hidden={workspaceTab !== "media"}>
-        {true ? (
           <SiteContentLibraryForm
-            initialLibrary={contentLibrary}
+            library={contentLibrary}
             onChange={setContentLibrary}
-            onDirty={id => { dirtyMedia.current.add(id); setMediaCount(dirtyMedia.current.size); }}
-            onSave={saveSettings}
-            savedVersion={mediaSavedVersion}
+            dirtyIds={dirtyMedia.current}
+            onDirty={id => {
+              dirtyMedia.current.set(id, (dirtyMedia.current.get(id) ?? 0) + 1);
+              setMediaCount(dirtyMedia.current.size);
+            }}
+            onRemoveDraft={id => { dirtyMedia.current.delete(id); setMediaCount(dirtyMedia.current.size); }}
+            busy={busy}
+            onBusyChange={setMediaBusy}
           />
-        ) : null}
-
         </div>
-        <section hidden={workspaceTab !== "settings"} className="mt-6 rounded-[34px] border border-white/10 bg-white/[0.035] p-5 sm:p-8">
-          <div>
-            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-              <div>
-                <div className="text-xs font-medium uppercase tracking-[0.18em] text-blue-400">Дополнительно</div>
-                <h2 className="mt-2 text-2xl font-bold tracking-[-0.04em]">Настройки магазина</h2>
-                <p className="mt-2 text-sm text-white/45">Эти данные используются на страницах магазина.</p>
+
+        <div hidden={workspaceTab !== "settings"}>
+          <div className="content-studio-split">
+            <aside className="content-studio-panel content-studio-sidebar" aria-label="Разделы настроек">
+              <div className="content-studio-list">
+                {settingTabs.map(tab => <button type="button" key={tab.key} aria-pressed={activeSettingsTab === tab.key} className="content-studio-row content-studio-settings-row" onClick={() => setActiveSettingsTab(tab.key)}>
+                  <span><strong>{tab.title}</strong><small>{tab.text}</small></span><StoreIcon name="chevron" />
+                </button>)}
               </div>
-              <span className="rounded-xl border border-white/10 bg-black/20 px-4 py-3 text-sm text-white/60">Бренд · Контакты · Поиск</span>
-            </div>
-          </div>
-
-          <div className="mt-7 grid gap-3 sm:grid-cols-3">
-            {settingTabs.map((tab) => (
-              <button
-                type="button"
-                key={tab.key}
-                onClick={() => switchSettingsTab(tab.key)}
-                className={`rounded-2xl border p-4 text-left transition-all ${
-                  activeSettingsTab === tab.key
-                    ? "border-blue-500/50 bg-blue-500/15"
-                    : "border-white/10 bg-black/20 hover:border-blue-500/35 hover:bg-blue-500/10"
-                }`}
-              >
-                <div className="text-sm font-bold">{tab.title}</div>
-                <div className="mt-2 text-xs leading-relaxed text-white/45">{tab.text}</div>
-              </button>
-            ))}
-          </div>
-
-          <div className="mt-8">
+            </aside>
+            <section className="content-studio-panel content-studio-inspector">
+              <div className="content-studio-inspector-head"><h2>{settingTabs.find(tab => tab.key === activeSettingsTab)?.title}</h2></div>
             {activeSettingsTab === "branding" && (
               <BrandingEditor settings={settings} updateBranding={updateBranding} />
             )}
@@ -531,73 +503,23 @@ export function SiteEditorForm({ initialSettings, initialPageBuilder, initialCon
             {activeSettingsTab === "display" && <div className="admin-legal-grid">{([
               ["catalog", "Каталог", { showFilters: "Фильтры товаров", showBrandRows: "Группировка по брендам", showLoadMore: "Кнопка «Показать ещё»", showCategorySeoText: "Описание категории" }],
               ["productPage", "Карточка товара", { showRelated: "Похожие товары", showAccessories: "С этим товаром покупают", showSpecs: "Характеристики", showSeoBlock: "Описание и история товара", showDeliveryWarranty: "Условия получения и гарантии", showProductFaq: "Отзывы и вопросы" }],
-            ] as const).map(([group, title, items]) => <div key={group}><h3 className="text-xl font-bold mb-5">{title}</h3>{Object.entries(items).map(([key, label]) => <label className="flex gap-3 items-center my-4" key={key}><input type="checkbox" checked={Boolean((settings[group] as unknown as Record<string, boolean>)[key])} onChange={e => setSettings(current => ({ ...current, [group]: { ...current[group], [key]: e.target.checked } }))}/>{label}</label>)}</div>)}</div>}
+            ] as const).map(([group, title, items]) => <div key={group}><h3 className="text-xl font-bold mb-5">{title}</h3>{Object.entries(items).map(([key, label]) => <label className="content-studio-toggle" key={key}><input type="checkbox" checked={Boolean((settings[group] as unknown as Record<string, boolean>)[key])} onChange={e => setSettings(current => ({ ...current, [group]: { ...current[group], [key]: e.target.checked } }))}/>{label}</label>)}</div>)}</div>}
+            </section>
           </div>
-
-          <button
-            type="button"
-            onClick={saveSettings}
-            disabled={saveState === "saving"}
-            className="mt-8 w-full rounded-2xl bg-blue-600 px-7 py-5 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {saveState === "saving" ? "Сохраняю..." : "Сохранить всё"}
-          </button>
-        </section>
-        </fieldset>
-
-        <AdminStyle />
+        </div>
+      </fieldset>
+      <div className="content-studio-footer content-studio-savebar">
+        <div className="content-studio-save-label">
+          <span className="content-studio-state" data-dirty={hasChanges || undefined}>{hasChanges ? "Есть изменения" : "Сохранено"}</span>
+          <p role={saveError || saveState === "error" || builderState === "error" ? "alert" : "status"} data-error={Boolean(saveError || saveState === "error" || builderState === "error") || undefined}>
+            {saveError || (saveState === "error" || builderState === "error" ? "Не удалось выполнить действие. Попробуйте ещё раз." : hasChanges
+              ? [dirtyCount ? `Блоки · ${dirtyCount}` : "", mediaCount ? `Материалы · ${mediaCount}` : "", settingsDirty ? "Настройки" : ""].filter(Boolean).join(" / ")
+              : "Правки появятся на витрине после сохранения.")}
+          </p>
+        </div>
+        <button type="button" onClick={saveSettings} disabled={busy || !hasChanges} className="admin-primary-button"><StoreIcon name="check" />{busy ? "Сохраняем…" : "Сохранить изменения"}</button>
       </div>
     </main>
-  );
-}
-
-function BlockListItem({
-  block,
-  module,
-  active,
-  onSelect,
-  onToggle,
-  disabled,
-}: {
-  block: SitePageBlock;
-  module?: ModuleDefinition;
-  active: boolean;
-  onSelect: () => void;
-  onToggle: () => void;
-  disabled: boolean;
-}) {
-  return (
-    <div
-      className={`rounded-2xl border p-4 transition-all ${
-        active ? "border-blue-500/55 bg-blue-500/15" : "border-white/10 bg-black/20 hover:border-blue-500/35"
-      }`}
-    >
-      <button type="button" onClick={onSelect} className="block w-full text-left">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <div className="truncate text-sm font-bold">{block.title}</div>
-            <div className="mt-1 text-xs text-white/40">{module?.title ?? block.type}</div>
-          </div>
-          <span
-            className={`shrink-0 rounded-full border px-2.5 py-1 text-[11px] ${
-              block.enabled
-                ? "border-green-500/30 bg-green-500/10 text-green-300"
-                : "border-red-500/30 bg-red-500/10 text-red-300"
-            }`}
-          >
-            {block.enabled ? "Вкл" : "Скрыт"}
-          </span>
-        </div>
-      </button>
-      <div className="mt-3 flex gap-2">
-        <button type="button" onClick={onSelect} className="admin-mini-button flex-1">
-          Настроить
-        </button>
-        <button type="button" onClick={onToggle} disabled={disabled} className="admin-mini-button">
-          {block.enabled ? "Скрыть" : "Показать"}
-        </button>
-      </div>
-    </div>
   );
 }
 
@@ -608,7 +530,6 @@ function ModuleInspector({
   last,
   onChange,
   onSettingChange,
-  onSave,
   onToggle,
   onMove,
   onDelete,
@@ -621,7 +542,6 @@ function ModuleInspector({
   last: boolean;
   onChange: (patch: Partial<SitePageBlock>) => void;
   onSettingChange: (key: string, value: PageBlockSettings[string]) => void;
-  onSave: () => void;
   onToggle: () => void;
   onMove: (direction: "up" | "down") => void;
   onDelete: () => void;
@@ -631,53 +551,16 @@ function ModuleInspector({
   const fixed = !["home", "new"].includes(block.pageKey) && !["promo-banner", "support", "text-image", "product-carousel", "popular-products"].includes(block.type);
   return (
     <div>
-      <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <span className="rounded-full border border-white/10 bg-white/[0.03] px-3 py-1 text-xs text-white/45">
-              #{block.sortOrder}
-            </span>
-            <span className="rounded-full border border-blue-500/30 bg-blue-500/10 px-3 py-1 text-xs text-blue-300">
-              {module?.title ?? block.type}
-            </span>
-            <span
-              className={`rounded-full border px-3 py-1 text-xs ${
-                block.enabled
-                  ? "border-green-500/30 bg-green-500/10 text-green-300"
-                  : "border-red-500/30 bg-red-500/10 text-red-300"
-              }`}
-            >
-              {block.enabled ? "Включён" : "Скрыт"}
-            </span>
-          </div>
-          <h2 className="mt-4 text-3xl font-bold tracking-[-0.04em]">Настройки блока</h2>
-          <p className="mt-3 max-w-[720px] text-sm leading-relaxed text-white/50">
-            Тип блока выбирается только при добавлении. Так проще не запутаться и случайно не сломать структуру страницы.
-          </p>
-        </div>
-
-        <div className="grid gap-2 sm:grid-cols-2 lg:w-[260px] lg:grid-cols-1">
-          <button type="button" onClick={onToggle} disabled={disabled} className="admin-action-button">
-            {block.enabled ? "Скрыть блок" : "Показать блок"}
-          </button>
-          <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => onMove("up")} disabled={disabled || fixed || first} className="admin-action-button disabled:opacity-35">
-              ↑ Выше
-            </button>
-            <button type="button" onClick={() => onMove("down")} disabled={disabled || fixed || last} className="admin-action-button disabled:opacity-35">
-              ↓ Ниже
-            </button>
-          </div>
-          <button type="button" onClick={onSave} disabled={disabled} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:opacity-50">
-            Сохранить блок
-          </button>
-          <button type="button" onClick={onDelete} disabled={disabled || fixed} className="rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-sm font-semibold text-red-300 transition-colors hover:bg-red-500/15 disabled:opacity-50">
-            Удалить блок
-          </button>
-        </div>
+      <div className="content-studio-inspector-head">
+        <div><h2>{block.title || module?.title || "Блок"}</h2><p>{module?.title ?? block.type}</p></div>
+        <label className="content-studio-toggle"><input type="checkbox" checked={block.enabled} onChange={onToggle} /><span>Показывать на сайте</span></label>
       </div>
-
-      {fixed && <p className="admin-inline-status">Основной блок страницы: его положение закреплено. Дополнительные баннеры и подборки можно переставлять.</p>}
+      {!fixed && <div className="content-studio-actions content-studio-block-actions">
+        <button type="button" onClick={() => onMove("up")} disabled={disabled || first} className="admin-secondary-button">↑ Выше</button>
+        <button type="button" onClick={() => onMove("down")} disabled={disabled || last} className="admin-secondary-button">↓ Ниже</button>
+        <button type="button" onClick={onDelete} disabled={disabled} className="admin-secondary-button content-studio-danger">Удалить блок</button>
+      </div>}
+      {fixed && <p className="content-studio-hint">Положение системного блока закреплено.</p>}
       <div className="mt-7 grid gap-5 md:grid-cols-2">
         <Field label="Название в админке">
           <input value={block.title} onChange={(event) => onChange({ title: event.target.value })} className="admin-input" />
@@ -907,7 +790,7 @@ function BannerModuleEditor({
       <div>
         <div className="text-xs font-medium uppercase tracking-[0.16em] text-white/35">Баннер из библиотеки</div>
         <h3 className="mt-2 text-xl font-bold tracking-[-0.035em]">Что показываем на сайте</h3>
-        <p className="mt-2 text-sm text-white/45">Создай баннер ниже в библиотеке, а здесь просто выбери его для модуля.</p>
+        <p className="mt-2 text-sm text-white/45">Выберите готовый баннер из раздела «Баннеры и преимущества».</p>
       </div>
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
@@ -1219,14 +1102,6 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Alert({ tone, children }: { tone: "success" | "error"; children: ReactNode }) {
-  return (
-    <div className={`mt-5 rounded-2xl border px-5 py-4 text-sm ${tone === "success" ? "border-green-500/30 bg-green-500/10 text-green-300" : "border-red-500/30 bg-red-500/10 text-red-300"}`}>
-      {children}
-    </div>
-  );
-}
-
 function getSettingText(settings: PageBlockSettings, key: string) {
   const value = settings[key];
   if (typeof value === "string") return value;
@@ -1247,56 +1122,4 @@ function getSettingNumber(settings: PageBlockSettings, key: string, fallback: nu
 function getSettingBoolean(settings: PageBlockSettings, key: string, fallback: boolean) {
   const value = settings[key];
   return typeof value === "boolean" ? value : fallback;
-}
-
-function AdminStyle() {
-  return (
-    <style jsx global>{`
-      .admin-input,
-      .admin-textarea {
-        width: 100%;
-        border-radius: 0.9rem;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        background: rgba(0, 0, 0, 0.22);
-        padding: 0.85rem 1rem;
-        color: white;
-        outline: none;
-        transition: border-color 0.2s ease, background-color 0.2s ease;
-      }
-
-      .admin-input:focus,
-      .admin-textarea:focus {
-        border-color: rgba(59, 130, 246, 0.65);
-        background: rgba(0, 0, 0, 0.32);
-      }
-
-      .admin-input option {
-        background: #020814;
-        color: white;
-      }
-
-      .admin-action-button,
-      .admin-mini-button {
-        border-radius: 0.75rem;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        background: rgba(255, 255, 255, 0.03);
-        padding: 0.75rem 1.25rem;
-        color: rgba(255, 255, 255, 0.82);
-        font-size: 0.875rem;
-        font-weight: 600;
-        transition: border-color 0.2s ease, background-color 0.2s ease;
-      }
-
-      .admin-mini-button {
-        padding: 0.55rem 0.8rem;
-        font-size: 0.75rem;
-      }
-
-      .admin-action-button:hover:not(:disabled),
-      .admin-mini-button:hover:not(:disabled) {
-        border-color: rgba(59, 130, 246, 0.45);
-        background: rgba(59, 130, 246, 0.1);
-      }
-    `}</style>
-  );
 }

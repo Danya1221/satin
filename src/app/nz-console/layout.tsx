@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { getAuthSession, normalizeAdminRoles } from "@/lib/auth";
 import "./admin.css";
+import "./content-studio.css";
 
 export const dynamic = "force-dynamic";
 

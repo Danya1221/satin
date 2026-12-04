@@ -1,21 +1,27 @@
 "use client";
 
-import { useState, useEffect, useRef, type ReactNode } from "react";
-
+import Link from "next/link";
+import { useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ImageDropZone } from "@/components/admin/image-drop-zone";
+import { StoreIcon } from "@/components/store-icon";
 import type { SiteBanner, SiteBenefit, SiteContentLibrary } from "@/lib/site-content-library-db";
-import { SupportContentAdminClient } from "@/components/admin/support-content-admin-client";
 
-type LibraryTab = "banners" | "store" | "product" | "service";
-type SaveState = "idle" | "saving" | "saved" | "error";
-
+type LibraryTab = "banners" | "store" | "product";
 type Props = {
-  initialLibrary: SiteContentLibrary;
-  onChange?: (library: SiteContentLibrary) => void;
-  onDirty?: (id: string) => void;
-  onSave?: () => Promise<boolean>;
-  savedVersion?: number;
+  library: SiteContentLibrary;
+  onChange: Dispatch<SetStateAction<SiteContentLibrary>>;
+  dirtyIds: ReadonlyMap<string, number>;
+  onDirty: (id: string) => void;
+  onRemoveDraft: (id: string) => void;
+  busy: boolean;
+  onBusyChange: (value: boolean) => void;
 };
+
+const tabs: { key: LibraryTab; label: string }[] = [
+  { key: "banners", label: "Баннеры" },
+  { key: "store", label: "Преимущества на главной" },
+  { key: "product", label: "Преимущества в карточке" },
+];
 
 const emptyBanner: Omit<SiteBanner, "id" | "createdAt" | "updatedAt"> = {
   adminTitle: "Новый баннер",
@@ -50,374 +56,126 @@ const emptyBenefit: Omit<SiteBenefit, "id" | "createdAt" | "updatedAt"> = {
   sortOrder: 100,
 };
 
-export function SiteContentLibraryForm({ initialLibrary, onChange, onDirty, onSave, savedVersion = 0 }: Props) {
-  const dirtyIds = useRef(new Set<string>());
-  const previousVersion = useRef(savedVersion);
-  const [library, setLibrary] = useState(initialLibrary);
+export function SiteContentLibraryForm({ library, onChange, dirtyIds, onDirty, onRemoveDraft, busy, onBusyChange }: Props) {
   const [tab, setTab] = useState<LibraryTab>("banners");
-  const [selectedBannerId, setSelectedBannerId] = useState(initialLibrary.banners[0]?.id ?? "");
-  const [selectedBenefitId, setSelectedBenefitId] = useState(initialLibrary.benefits[0]?.id ?? "");
-  const [state, setState] = useState<SaveState>("idle");
-  useEffect(() => { if (previousVersion.current !== savedVersion) { previousVersion.current = savedVersion; dirtyIds.current.clear(); setLibrary(initialLibrary); } }, [savedVersion, initialLibrary]);
+  const [selectedId, setSelectedId] = useState("");
+  const [error, setError] = useState("");
+  const inspector = useRef<HTMLElement>(null);
+  const items = tab === "banners" ? library.banners : library.benefits.filter(item => item.placement === tab);
+  const selected = items.find(item => item.id === selectedId) ?? items[0];
 
-  const selectedBanner = library.banners.find((banner) => banner.id === selectedBannerId) ?? library.banners[0] ?? null;
-  const activeBenefitPlacement = tab === "product" ? "product" : "store";
-  const visibleBenefits = library.benefits.filter(
-    (benefit) => benefit.placement === activeBenefitPlacement,
-  );
-  const selectedBenefit =
-    visibleBenefits.find((benefit) => benefit.id === selectedBenefitId) ??
-    visibleBenefits[0] ??
-    null;
-
-  function updateLibrary(next: SiteContentLibrary) {
-    setLibrary(next);
-    onChange?.(next);
+  function open(id: string) {
+    setSelectedId(id);
+    if (window.matchMedia("(max-width: 720px)").matches) {
+      requestAnimationFrame(() => { inspector.current?.focus({ preventScroll: true }); inspector.current?.scrollIntoView({ block: "start" }); });
+    }
   }
 
   function updateBanner(id: string, patch: Partial<SiteBanner>) {
-    dirtyIds.current.add(id); onDirty?.(id);
-    updateLibrary({
-      ...library,
-      banners: library.banners.map((banner) => (banner.id === id ? { ...banner, ...patch } : banner)),
-    });
+    if (!library.banners.some(item => item.id === id)) return;
+    onDirty(id);
+    onChange(current => ({ ...current, banners: current.banners.map(item => item.id === id ? { ...item, ...patch } : item) }));
   }
 
   function updateBenefit(id: string, patch: Partial<SiteBenefit>) {
-    dirtyIds.current.add(id); onDirty?.(id);
-    updateLibrary({
-      ...library,
-      benefits: library.benefits.map((benefit) => (benefit.id === id ? { ...benefit, ...patch } : benefit)),
-    });
+    if (!library.benefits.some(item => item.id === id)) return;
+    onDirty(id);
+    onChange(current => ({ ...current, benefits: current.benefits.map(item => item.id === id ? { ...item, ...patch } : item) }));
   }
 
-  async function refreshLibrary() {
-    const [bannersResponse, benefitsResponse] = await Promise.all([
-      fetch("/api/admin/site-banners", { cache: "no-store" }),
-      fetch("/api/admin/site-benefits", { cache: "no-store" }),
-    ]);
-
-    const bannersPayload = bannersResponse.ok ? await bannersResponse.json() : { banners: library.banners };
-    const benefitsPayload = benefitsResponse.ok ? await benefitsResponse.json() : { benefits: library.benefits };
-    const next = {
-      banners: Array.isArray(bannersPayload.banners) ? bannersPayload.banners : [],
-      benefits: Array.isArray(benefitsPayload.benefits) ? benefitsPayload.benefits : [],
-    };
-
-    next.banners = next.banners.map((item: SiteBanner) => dirtyIds.current.has(item.id) ? library.banners.find(local => local.id === item.id) ?? item : item);
-    next.benefits = next.benefits.map((item: SiteBenefit) => dirtyIds.current.has(item.id) ? library.benefits.find(local => local.id === item.id) ?? item : item);
-    updateLibrary(next);
-    if (!selectedBannerId && next.banners[0]) setSelectedBannerId(next.banners[0].id);
-    if (!selectedBenefitId && next.benefits[0]) setSelectedBenefitId(next.benefits[0].id);
-  }
-
-  async function createBanner() {
-    setState("saving");
-    const response = await fetch("/api/admin/site-banners", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(emptyBanner),
-    }).catch(() => null);
-
-    if (!response?.ok) {
-      setState("error");
-      return;
+  async function create() {
+    onBusyChange(true);
+    setError("");
+    try {
+      const isBanner = tab === "banners";
+      const response = await fetch(isBanner ? "/api/admin/site-banners" : "/api/admin/site-benefits", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(isBanner ? { ...emptyBanner, enabled: false } : { ...emptyBenefit, enabled: false, placement: tab }),
+      });
+      if (!response.ok) throw new Error();
+      const payload = await response.json() as { banner?: SiteBanner; benefit?: SiteBenefit };
+      const banner = payload.banner;
+      const benefit = payload.benefit;
+      if (banner) {
+        onChange(current => ({ ...current, banners: [...current.banners, { ...banner, enabled: true }] }));
+        onDirty(banner.id);
+        open(banner.id);
+      } else if (benefit) {
+        onChange(current => ({ ...current, benefits: [...current.benefits, { ...benefit, enabled: true }] }));
+        onDirty(benefit.id);
+        open(benefit.id);
+      } else throw new Error();
+    } catch {
+      setError("Не удалось создать запись. Попробуйте ещё раз.");
+    } finally {
+      onBusyChange(false);
     }
-
-    const payload = (await response.json()) as { banner?: SiteBanner };
-    await refreshLibrary();
-    if (payload.banner) setSelectedBannerId(payload.banner.id);
-    setState("saved");
-    window.setTimeout(() => setState("idle"), 1800);
   }
 
-  async function createBenefit() {
-    setState("saving");
-    const response = await fetch("/api/admin/site-benefits", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        ...emptyBenefit,
-        placement: activeBenefitPlacement,
-      }),
-    }).catch(() => null);
-
-    if (!response?.ok) {
-      setState("error");
-      return;
+  async function remove(item: SiteBanner | SiteBenefit) {
+    if (!window.confirm(`Удалить «${"adminTitle" in item ? item.adminTitle : item.title}»?`)) return;
+    onBusyChange(true);
+    setError("");
+    const isBanner = "adminTitle" in item;
+    try {
+      const response = await fetch(`/api/admin/${isBanner ? "site-banners" : "site-benefits"}/${encodeURIComponent(item.id)}`, { method: "DELETE" });
+      if (!response.ok) throw new Error();
+      onRemoveDraft(item.id);
+      onChange(current => isBanner
+        ? { ...current, banners: current.banners.filter(other => other.id !== item.id) }
+        : { ...current, benefits: current.benefits.filter(other => other.id !== item.id) });
+      setSelectedId("");
+    } catch {
+      setError("Не удалось удалить запись. Попробуйте ещё раз.");
+    } finally {
+      onBusyChange(false);
     }
-
-    const payload = (await response.json()) as { benefit?: SiteBenefit };
-    await refreshLibrary();
-    if (payload.benefit) setSelectedBenefitId(payload.benefit.id);
-    setState("saved");
-    window.setTimeout(() => setState("idle"), 1800);
-  }
-
-  async function saveBanner(banner: SiteBanner) {
-    setState("saving");
-    if (onSave) { setState(await onSave() ? "saved" : "error"); return; }
-    const response = await fetch(`/api/admin/site-banners/${banner.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(banner),
-    }).catch(() => null);
-
-    if (!response?.ok) {
-      setState("error");
-      return;
-    }
-
-    dirtyIds.current.delete(banner.id);
-    await refreshLibrary();
-    setState("saved");
-    window.setTimeout(() => setState("idle"), 1800);
-  }
-
-  async function saveBenefit(benefit: SiteBenefit) {
-    setState("saving");
-    if (onSave) { setState(await onSave() ? "saved" : "error"); return; }
-    const response = await fetch(`/api/admin/site-benefits/${benefit.id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(benefit),
-    }).catch(() => null);
-
-    if (!response?.ok) {
-      setState("error");
-      return;
-    }
-
-    dirtyIds.current.delete(benefit.id);
-    await refreshLibrary();
-    setState("saved");
-    window.setTimeout(() => setState("idle"), 1800);
-  }
-
-  async function deleteBanner(banner: SiteBanner) {
-    if (!window.confirm(`Удалить баннер “${banner.adminTitle}”?`)) return;
-    setState("saving");
-    const response = await fetch(`/api/admin/site-banners/${banner.id}`, { method: "DELETE" }).catch(() => null);
-
-    if (!response?.ok) {
-      setState("error");
-      return;
-    }
-
-    dirtyIds.current.delete(banner.id);
-    await refreshLibrary();
-    setSelectedBannerId("");
-    setState("saved");
-    window.setTimeout(() => setState("idle"), 1800);
-  }
-
-  async function deleteBenefit(benefit: SiteBenefit) {
-    if (!window.confirm(`Удалить преимущество “${benefit.title}”?`)) return;
-    setState("saving");
-    const response = await fetch(`/api/admin/site-benefits/${benefit.id}`, { method: "DELETE" }).catch(() => null);
-
-    if (!response?.ok) {
-      setState("error");
-      return;
-    }
-
-    dirtyIds.current.delete(benefit.id);
-    await refreshLibrary();
-    setSelectedBenefitId("");
-    setState("saved");
-    window.setTimeout(() => setState("idle"), 1800);
   }
 
   return (
-    <section className="mt-6 rounded-[34px] border border-white/10 bg-white/[0.035] p-5 sm:p-8">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div className="text-xs font-medium uppercase tracking-[0.18em] text-blue-400">
-            Библиотека контента
-          </div>
-          <h2 className="mt-2 text-3xl font-bold tracking-[-0.045em]">
-            Баннеры и преимущества
-          </h2>
-          <p className="mt-3 max-w-[760px] text-sm leading-relaxed text-white/50">
-            Все группы находятся здесь и больше не повторяются под каждой страницей редактора.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-black/20 p-1">
-          {[
-            { key: "banners", label: "Баннеры" },
-            { key: "store", label: "Главная" },
-            { key: "product", label: "Карточка товара" },
-            { key: "service", label: "Сервис и поддержка" },
-          ].map((item) => (
-            <button
-              key={item.key}
-              type="button"
-              onPointerDown={() => {
-                const nextTab = item.key as LibraryTab;
-                setTab(nextTab);
-                if (nextTab === "store" || nextTab === "product") {
-                  const placement = nextTab === "product" ? "product" : "store";
-                  setSelectedBenefitId(
-                    library.benefits.find((benefit) => benefit.placement === placement)?.id ?? "",
-                  );
-                }
-              }}
-              onClick={() => {
-                const nextTab = item.key as LibraryTab;
-                setTab(nextTab);
-                if (nextTab === "store" || nextTab === "product") {
-                  const placement = nextTab === "product" ? "product" : "store";
-                  setSelectedBenefitId(
-                    library.benefits.find((benefit) => benefit.placement === placement)?.id ?? "",
-                  );
-                }
-              }}
-              className={`rounded-xl px-4 py-3 text-sm font-semibold ${
-                tab === item.key ? "bg-blue-600 text-white" : "text-white/55 hover:text-white"
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
-        </div>
+    <div className="content-studio-library">
+      <div className="content-studio-library-nav">
+        <nav className="content-studio-segments" aria-label="Библиотека">
+          {tabs.map(item => <button key={item.key} type="button" aria-pressed={tab === item.key} onClick={() => { setTab(item.key); setSelectedId(""); setError(""); }}>{item.label}</button>)}
+        </nav>
+        <Link href="/nz-console/support-content" className="admin-secondary-button" target="_blank" rel="noopener noreferrer">Сервис и поддержка <StoreIcon name="external" /></Link>
       </div>
-
-      {state === "saved" && <LibraryAlert tone="success">Сохранено.</LibraryAlert>}
-      {state === "error" && <LibraryAlert tone="error">Не удалось сохранить.</LibraryAlert>}
-
-      {tab === "banners" ? (
-        <div className="mt-6 grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
-          <LibraryList title="Баннеры" onCreate={createBanner} createText="+ Создать баннер">
-            {library.banners.map((banner) => (
-              <button
-                key={banner.id}
-                type="button"
-                onClick={() => setSelectedBannerId(banner.id)}
-                className={`rounded-2xl border p-4 text-left transition-all ${
-                  selectedBanner?.id === banner.id
-                    ? "border-blue-500/50 bg-blue-500/15"
-                    : "border-white/10 bg-black/20 hover:border-blue-500/35"
-                }`}
-              >
-                <div className="text-sm font-bold">{banner.adminTitle}</div>
-                <div className="mt-1 line-clamp-1 text-xs text-white/45">{banner.title}</div>
-                <div className={`mt-3 inline-flex rounded-full border px-2.5 py-1 text-[11px] ${
-                  banner.enabled
-                    ? "border-green-500/30 bg-green-500/10 text-green-300"
-                    : "border-red-500/30 bg-red-500/10 text-red-300"
-                }`}>
-                  {banner.enabled ? "Активен" : "Скрыт"}
-                </div>
-              </button>
-            ))}
-          </LibraryList>
-
-          {selectedBanner ? (
-            <BannerEditor
-              banner={selectedBanner}
-              disabled={state === "saving"}
-              updateBanner={updateBanner}
-              saveBanner={saveBanner}
-              deleteBanner={deleteBanner}
-            />
-          ) : (
-            <EmptyState>Создай или выбери баннер.</EmptyState>
-          )}
-        </div>
-      ) : tab === "store" || tab === "product" ? (
-        <div className="mt-6">
-          <div className="mb-5 rounded-2xl border border-blue-500/20 bg-blue-500/10 p-4">
-            <div className="text-sm font-bold text-blue-200">
-              {tab === "product" ? "Преимущества в карточке товара" : "Преимущества на главной"}
+      {error && <div className="admin-alert admin-alert-error" role="alert">{error}</div>}
+      <div className="content-studio-split">
+        <aside className="content-studio-panel content-studio-sidebar">
+          <div className="content-studio-panel-head"><h2>{tab === "banners" ? "Баннеры" : "Преимущества"}</h2><span className="content-studio-counter">{items.length}</span></div>
+          <div className="content-studio-tools">
+            <button type="button" className="admin-primary-button" disabled={busy} onClick={create}><StoreIcon name="plus" />{tab === "banners" ? "Создать баннер" : "Создать преимущество"}</button>
+          </div>
+          <div className="content-studio-list">
+            {items.map(item => <button type="button" className="content-studio-row" key={item.id} aria-pressed={selected?.id === item.id} onClick={() => open(item.id)}>
+              <StoreIcon name={tab === "banners" ? "sparkles" : "shield"} />
+              <span><strong>{"adminTitle" in item ? item.adminTitle : item.title}</strong><small>{dirtyIds.has(item.id) ? "Есть изменения" : item.enabled ? "На сайте" : "Скрыто"}</small></span>
+              <StoreIcon name="chevron" />
+            </button>)}
+            {!items.length && <p className="content-studio-empty">В этой группе пока нет записей.</p>}
+          </div>
+        </aside>
+        <section className="content-studio-panel content-studio-inspector" ref={inspector} tabIndex={-1} aria-label="Настройки материала">
+          {selected ? <>
+            <div className="content-studio-inspector-head">
+              <h2>{"adminTitle" in selected ? selected.adminTitle : selected.title}</h2>
+              <span className="content-studio-state" data-dirty={dirtyIds.has(selected.id) || undefined}>{dirtyIds.has(selected.id) ? "Есть изменения" : "Сохранено"}</span>
             </div>
-            <p className="mt-1 text-sm leading-relaxed text-white/50">
-              {tab === "product"
-                ? "Эта группа выводится во вкладке преимуществ на странице товара."
-                : "Эта группа выводится полосой под главным баннером на главной странице."}
-            </p>
-          </div>
-
-          <div className="grid gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
-            <LibraryList
-              title={tab === "product" ? "Преимущества товара" : "Преимущества главной"}
-              onCreate={createBenefit}
-              createText="+ Создать преимущество"
-            >
-              {visibleBenefits.map((benefit) => (
-                <button
-                  key={benefit.id}
-                  type="button"
-                  onClick={() => setSelectedBenefitId(benefit.id)}
-                  className={`rounded-2xl border p-4 text-left transition-all ${
-                    selectedBenefit?.id === benefit.id
-                      ? "border-blue-500/50 bg-blue-500/15"
-                      : "border-white/10 bg-black/20 hover:border-blue-500/35"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-300">
-                      {benefit.image ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={benefit.image} alt="" className="h-9 w-9 object-contain" />
-                      ) : (
-                        benefit.icon || "✓"
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-bold">{benefit.title}</div>
-                      <div className="mt-1 line-clamp-1 text-xs text-white/45">{benefit.description}</div>
-                    </div>
-                  </div>
-                </button>
-              ))}
-            </LibraryList>
-
-            {selectedBenefit ? (
-              <BenefitEditor
-                benefit={selectedBenefit}
-                disabled={state === "saving"}
-                updateBenefit={updateBenefit}
-                saveBenefit={saveBenefit}
-                deleteBenefit={deleteBenefit}
-              />
-            ) : (
-              <EmptyState>Создай первое преимущество для этой группы.</EmptyState>
-            )}
-          </div>
-        </div>
-      ) : (
-        <div className="mt-6">
-          <div className="mb-5 rounded-2xl border border-blue-500/20 bg-blue-500/10 p-4">
-            <div className="text-sm font-bold text-blue-200">
-              Редактор блока «Сервис и поддержка»
-            </div>
-            <p className="mt-1 text-sm leading-relaxed text-white/50">
-              Здесь редактируются обе части блока: преимущества слева и вопросы с ответами справа.
-            </p>
-          </div>
-          <SupportContentAdminClient />
-        </div>
-      )}
-    </section>
+            {"adminTitle" in selected
+              ? <BannerEditor key={selected.id} banner={selected} disabled={busy} updateBanner={updateBanner} deleteBanner={remove} />
+              : <BenefitEditor key={selected.id} benefit={selected} disabled={busy} updateBenefit={updateBenefit} deleteBenefit={remove} />}
+          </> : <p className="content-studio-empty">Добавьте материал или выберите его из списка.</p>}
+        </section>
+      </div>
+    </div>
   );
 }
 
-function LibraryList({ title, createText, onCreate, children }: { title: string; createText: string; onCreate: () => void; children: ReactNode }) {
+function BannerEditor({ banner, disabled, updateBanner, deleteBanner }: { banner: SiteBanner; disabled: boolean; updateBanner: (id: string, patch: Partial<SiteBanner>) => void; deleteBanner: (banner: SiteBanner) => void }) {
   return (
-    <aside className="rounded-3xl border border-white/10 bg-black/20 p-4">
-      <div className="flex items-center justify-between gap-3">
-        <div className="text-sm font-bold">{title}</div>
-        <button type="button" onClick={onCreate} className="rounded-xl bg-blue-600 px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-blue-500">{createText}</button>
-      </div>
-      <div className="mt-4 grid gap-3">{children}</div>
-    </aside>
-  );
-}
-
-function BannerEditor({ banner, disabled, updateBanner, saveBanner, deleteBanner }: { banner: SiteBanner; disabled: boolean; updateBanner: (id: string, patch: Partial<SiteBanner>) => void; saveBanner: (banner: SiteBanner) => void; deleteBanner: (banner: SiteBanner) => void }) {
-  return (
-    <div className="rounded-3xl border border-white/10 bg-black/20 p-5 sm:p-6">
+    <div className="content-studio-fields">
       <div className="grid gap-4 md:grid-cols-2">
         <LibraryField label="Название в админке"><input value={banner.adminTitle} onChange={(event) => updateBanner(banner.id, { adminTitle: event.target.value })} className="admin-input" /></LibraryField>
         <LibraryField label="Метка"><input value={banner.label} onChange={(event) => updateBanner(banner.id, { label: event.target.value })} className="admin-input" /></LibraryField>
@@ -463,16 +221,15 @@ function BannerEditor({ banner, disabled, updateBanner, saveBanner, deleteBanner
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
         <button type="button" onClick={() => updateBanner(banner.id, { enabled: !banner.enabled })} className={`rounded-xl border px-5 py-3 text-sm font-semibold ${banner.enabled ? "border-green-500/30 bg-green-500/10 text-green-300" : "border-red-500/30 bg-red-500/10 text-red-300"}`}>{banner.enabled ? "Активен" : "Скрыт"}</button>
-        <button type="button" disabled={disabled} onClick={() => saveBanner(banner)} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:opacity-50">Сохранить баннер</button>
         <button type="button" disabled={disabled} onClick={() => deleteBanner(banner)} className="rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-sm font-semibold text-red-300 transition-colors hover:bg-red-500/15 disabled:opacity-50">Удалить</button>
       </div>
     </div>
   );
 }
 
-function BenefitEditor({ benefit, disabled, updateBenefit, saveBenefit, deleteBenefit }: { benefit: SiteBenefit; disabled: boolean; updateBenefit: (id: string, patch: Partial<SiteBenefit>) => void; saveBenefit: (benefit: SiteBenefit) => void; deleteBenefit: (benefit: SiteBenefit) => void }) {
+function BenefitEditor({ benefit, disabled, updateBenefit, deleteBenefit }: { benefit: SiteBenefit; disabled: boolean; updateBenefit: (id: string, patch: Partial<SiteBenefit>) => void; deleteBenefit: (benefit: SiteBenefit) => void }) {
   return (
-    <div className="rounded-3xl border border-white/10 bg-black/20 p-5 sm:p-6">
+    <div className="content-studio-fields">
       <div className="grid gap-4 md:grid-cols-2">
         <LibraryField label="Название"><input value={benefit.title} onChange={(event) => updateBenefit(benefit.id, { title: event.target.value })} className="admin-input" /></LibraryField>
         <LibraryField label="Иконка"><input value={benefit.icon} onChange={(event) => updateBenefit(benefit.id, { icon: event.target.value })} className="admin-input" placeholder="✓ / 🚚 / 🛡️" /></LibraryField>
@@ -492,7 +249,6 @@ function BenefitEditor({ benefit, disabled, updateBenefit, saveBenefit, deleteBe
       </div>
       <div className="mt-5 flex flex-wrap gap-3">
         <button type="button" onClick={() => updateBenefit(benefit.id, { enabled: !benefit.enabled })} className={`rounded-xl border px-5 py-3 text-sm font-semibold ${benefit.enabled ? "border-green-500/30 bg-green-500/10 text-green-300" : "border-red-500/30 bg-red-500/10 text-red-300"}`}>{benefit.enabled ? "Активно" : "Скрыто"}</button>
-        <button type="button" disabled={disabled} onClick={() => saveBenefit(benefit)} className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-blue-500 disabled:opacity-50">Сохранить преимущество</button>
         <button type="button" disabled={disabled} onClick={() => deleteBenefit(benefit)} className="rounded-xl border border-red-500/30 bg-red-500/10 px-5 py-3 text-sm font-semibold text-red-300 transition-colors hover:bg-red-500/15 disabled:opacity-50">Удалить</button>
       </div>
     </div>
@@ -501,12 +257,4 @@ function BenefitEditor({ benefit, disabled, updateBenefit, saveBenefit, deleteBe
 
 function LibraryField({ label, children }: { label: string; children: ReactNode }) {
   return <label className="block"><div className="mb-2 text-sm font-medium text-white/70">{label}</div>{children}</label>;
-}
-
-function EmptyState({ children }: { children: ReactNode }) {
-  return <div className="rounded-3xl border border-dashed border-white/15 bg-black/20 p-8 text-sm text-white/45">{children}</div>;
-}
-
-function LibraryAlert({ tone, children }: { tone: "success" | "error"; children: ReactNode }) {
-  return <div className={`mt-5 rounded-2xl border px-5 py-4 text-sm ${tone === "success" ? "border-green-500/30 bg-green-500/10 text-green-300" : "border-red-500/30 bg-red-500/10 text-red-300"}`}>{children}</div>;
 }

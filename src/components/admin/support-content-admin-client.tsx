@@ -1,584 +1,321 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ImageDropZone } from "@/components/admin/image-drop-zone";
+import { StoreIcon, type StoreIconName } from "@/components/store-icon";
+import type { SupportContent } from "@/lib/support-content-db";
 
-type Feature = {
-  id: string;
-  title: string;
-  text: string;
-  icon: string;
-  image: string;
-  isActive: boolean;
-  sortOrder: number;
-};
+type Feature = SupportContent["features"][number] & { entity: "feature" };
+type Question = SupportContent["questions"][number] & { entity: "question" };
+type Topic = SupportContent["topics"][number] & { entity: "topic" };
+type Entry = Feature | Question | Topic;
+type Entity = Entry["entity"];
 
-type Question = {
-  id: string;
-  question: string;
-  answer: string;
-  isActive: boolean;
-  sortOrder: number;
-};
+const sections: { key: Entity; label: string; icon: StoreIconName; add?: string; empty: string }[] = [
+  { key: "feature", label: "Преимущества", icon: "shield", add: "Добавить преимущество", empty: "Преимуществ пока нет." },
+  { key: "question", label: "Вопросы и ответы", icon: "menu", add: "Добавить вопрос", empty: "Вопросов пока нет." },
+  { key: "topic", label: "Темы чата", icon: "help", empty: "Темы пока не загружены." },
+];
 
-type ChatTopic = {
-  id: string;
-  title: string;
-  shortTitle: string;
-  icon: string;
-  intro: string;
-  placeholder: string;
-  quickMessages: string[];
-};
+function fromContent(content: SupportContent | null): Entry[] {
+  return [
+    ...(content?.features ?? []).map(item => ({ ...item, entity: "feature" as const })),
+    ...(content?.questions ?? []).map(item => ({ ...item, entity: "question" as const })),
+    ...(content?.topics ?? []).map(item => ({ ...item, entity: "topic" as const })),
+  ];
+}
 
-const fieldClass =
-  "w-full rounded-xl border border-white/10 bg-black/25 px-4 py-3 text-sm text-white outline-none focus:border-blue-500/60";
+function keyOf(item: Entry) {
+  return `${item.entity}/${item.id}`;
+}
 
-export function SupportContentAdminClient({
-  mode = "all",
-}: {
-  mode?: "all" | "features" | "questions";
-}) {
-  const [activeEditor, setActiveEditor] = useState<"features" | "questions" | "chat">(
-    mode === "questions" ? "questions" : "features",
-  );
-  const [features, setFeatures] = useState<Feature[]>([]);
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const [topics, setTopics] = useState<ChatTopic[]>([]);
+function titleOf(item: Entry) {
+  return item.entity === "question" ? item.question : item.title;
+}
+
+function descriptionOf(item: Entry) {
+  if (item.entity === "topic") return item.intro;
+  return item.entity === "question" ? item.answer : item.text;
+}
+
+export function SupportContentAdminClient({ initialContent }: { initialContent: SupportContent | null }) {
+  const [items, setItems] = useState(() => fromContent(initialContent));
+  const [drafts, setDrafts] = useState<Record<string, Entry>>({});
+  const [entity, setEntity] = useState<Entity>("feature");
+  const [selectedKey, setSelectedKey] = useState("");
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState("all");
   const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState("");
+  const [loadError, setLoadError] = useState(!initialContent);
+  const [loading, setLoading] = useState(false);
+  const [feedback, setFeedback] = useState<{ text: string; error?: boolean } | null>(null);
+  const editor = useRef<HTMLElement>(null);
 
-  async function load() {
-    const response = await fetch("/api/admin/support-content", { cache: "no-store" });
-    const payload = await response.json();
-    setFeatures(Array.isArray(payload.features) ? payload.features : []);
-    setQuestions(Array.isArray(payload.questions) ? payload.questions : []);
-    setTopics(Array.isArray(payload.topics) ? payload.topics : []);
+  const draftCount = Object.keys(drafts).length;
+  useEffect(() => {
+    if (!draftCount) return;
+    const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [draftCount]);
+
+  const allEntries = [
+    ...items.map(item => drafts[keyOf(item)] ?? item),
+    ...Object.values(drafts).filter(item => item.id.startsWith("local-")),
+  ];
+  const section = sections.find(item => item.key === entity)!;
+  const entries = allEntries.filter(item => item.entity === entity);
+  const search = query.trim().toLocaleLowerCase("ru");
+  const visible = entries.filter(item =>
+    (item.entity === "topic" || filter === "all" || item.isActive === (filter === "active")) &&
+    (!search || `${titleOf(item)} ${descriptionOf(item)}`.toLocaleLowerCase("ru").includes(search))
+  );
+  const selected = entries.find(item => keyOf(item) === selectedKey) ?? visible[0];
+  const selectedId = selected ? keyOf(selected) : "";
+  const dirty = Boolean(drafts[selectedId]);
+
+  function jumpToEditor() {
+    if (window.matchMedia("(max-width: 720px)").matches) {
+      requestAnimationFrame(() => { editor.current?.focus({ preventScroll: true }); editor.current?.scrollIntoView({ block: "start" }); });
+    }
   }
 
-  useEffect(() => {
-    void load();
-  }, []);
+  function openEntry(item: Entry) {
+    setSelectedKey(keyOf(item));
+    setFeedback(null);
+    jumpToEditor();
+  }
 
-  async function save(method: "POST" | "PATCH", body: Record<string, unknown>) {
+  async function retry() {
+    setLoading(true);
+    try {
+      const response = await fetch("/api/admin/support-content", { cache: "no-store" });
+      if (!response.ok) throw new Error();
+      setItems(fromContent(await response.json() as SupportContent));
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function update(item: Entry) {
+    setSelectedKey(keyOf(item));
+    setDrafts(current => ({ ...current, [keyOf(item)]: item }));
+    setFeedback(null);
+  }
+
+  function add() {
+    if (entity === "topic") return;
+    const id = `local-${crypto.randomUUID()}`;
+    const sortOrder = Math.max(0, ...entries.map(item => item.entity === "topic" ? 0 : item.sortOrder)) + 10;
+    const defaults = { id, sortOrder, isActive: true };
+    const item: Entry = entity === "feature"
+      ? { ...defaults, entity, title: "", text: "", icon: "✓", image: "" }
+      : { ...defaults, entity, question: "", answer: "" };
+    setQuery("");
+    setFilter("all");
+    update(item);
+    openEntry(item);
+  }
+
+  function clearDraft(key: string) {
+    setDrafts(current => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    });
+  }
+
+  async function save(event: FormEvent<HTMLFormElement>, item: Entry) {
+    event.preventDefault();
+    if (saving || !drafts[keyOf(item)]) return;
+    if (item.entity !== "topic" && (!titleOf(item).trim() || (item.entity === "question" && !item.answer.trim()))) {
+      setFeedback({ text: "Заполните обязательные поля.", error: true });
+      return;
+    }
     setSaving(true);
-    setMessage("");
-
+    setFeedback(null);
+    const isNew = item.id.startsWith("local-");
     try {
       const response = await fetch("/api/admin/support-content", {
-        method,
+        method: isNew ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(item),
       });
-      const payload = await response.json();
-
-      if (!response.ok) throw new Error(payload.error || "Не удалось сохранить.");
-
-      setMessage("Сохранено.");
-      await load();
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.item?.id) throw new Error(result?.error || "Не удалось сохранить. Попробуйте ещё раз.");
+      const saved = { ...result.item, entity: item.entity } as Entry;
+      setItems(current => isNew
+        ? [...current, saved]
+        : current.map(other => keyOf(other) === keyOf(item) ? saved : other));
+      clearDraft(keyOf(item));
+      setSelectedKey(keyOf(saved));
+      setFeedback({ text: "Изменения сохранены." });
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Ошибка.");
+      setFeedback({ text: error instanceof Error ? error.message : "Не удалось сохранить.", error: true });
     } finally {
       setSaving(false);
     }
   }
 
-  async function remove(entity: "feature" | "question", id: string) {
-    if (!window.confirm("Удалить этот элемент?")) return;
-
-    const response = await fetch(
-      `/api/admin/support-content?entity=${entity}&id=${encodeURIComponent(id)}`,
-      { method: "DELETE" },
-    );
-
-    if (response.ok) {
-      setMessage("Удалено.");
-      await load();
+  async function remove(item: Feature | Question) {
+    if (!window.confirm(`Удалить «${titleOf(item)}»?`)) return;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const response = await fetch(`/api/admin/support-content?entity=${item.entity}&id=${encodeURIComponent(item.id)}`, { method: "DELETE" });
+      if (!response.ok) throw new Error("Не удалось удалить запись. Попробуйте ещё раз.");
+      setItems(current => current.filter(other => keyOf(other) !== keyOf(item)));
+      clearDraft(keyOf(item));
+      setSelectedKey("");
+      setFeedback({ text: "Запись удалена." });
+    } catch (error) {
+      setFeedback({ text: error instanceof Error ? error.message : "Не удалось удалить.", error: true });
+    } finally {
+      setSaving(false);
     }
   }
 
-  const showFeatures = mode === "features" || (mode === "all" && activeEditor === "features");
-  const showQuestions = mode === "questions" || (mode === "all" && activeEditor === "questions");
-  const showChat = mode === "all" && activeEditor === "chat";
-
   return (
-    <div className="grid gap-6">
-      {mode === "all" ? (
-        <div className="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-black/20 p-2">
-          <button
-            type="button"
-            onPointerDown={() => setActiveEditor("features")}
-            onClick={() => setActiveEditor("features")}
-            className={`rounded-xl px-5 py-3 text-sm font-semibold transition-colors ${
-              activeEditor === "features"
-                ? "bg-blue-600 text-white"
-                : "text-white/55 hover:bg-white/5 hover:text-white"
-            }`}
-          >
-            Преимущества слева
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => setActiveEditor("questions")}
-            onClick={() => setActiveEditor("questions")}
-            className={`rounded-xl px-5 py-3 text-sm font-semibold transition-colors ${
-              activeEditor === "questions"
-                ? "bg-blue-600 text-white"
-                : "text-white/55 hover:bg-white/5 hover:text-white"
-            }`}
-          >
-            Вопросы справа
-          </button>
-          <button
-            type="button"
-            onPointerDown={() => setActiveEditor("chat")}
-            onClick={() => setActiveEditor("chat")}
-            className={`rounded-xl px-5 py-3 text-sm font-semibold transition-colors ${
-              activeEditor === "chat"
-                ? "bg-blue-600 text-white"
-                : "text-white/55 hover:bg-white/5 hover:text-white"
-            }`}
-          >
-            Чат поддержки
-          </button>
+    <main className="content-studio">
+      <div className="content-studio-heading">
+        <div>
+          <h1>Сервис и поддержка</h1>
+          <p>Преимущества магазина, ответы покупателям и начало диалога в чате.</p>
         </div>
-      ) : null}
-
-      {showFeatures ? (
-      <AdminSection
-        title="Преимущества слева"
-        buttonLabel="Добавить преимущество"
-        onAdd={() =>
-          void save("POST", {
-            entity: "feature",
-            title: "Новое преимущество",
-            text: "",
-            icon: "✓",
-            image: "",
-            isActive: true,
-            sortOrder: (features.at(-1)?.sortOrder ?? 0) + 10,
-          })
-        }
-      >
-        {features.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/10 bg-black/10 p-6 text-sm text-white/45">
-            Преимуществ пока нет. Нажмите «Добавить преимущество».
-          </div>
-        ) : null}
-        {features.map((item) => (
-          <div key={item.id} className="rounded-2xl border border-white/10 bg-black/20 p-4">
-            <div className="grid gap-3 md:grid-cols-[90px_1fr_130px_150px]">
-              <input
-                value={item.icon}
-                onChange={(event) =>
-                  setFeatures((current) =>
-                    current.map((value) =>
-                      value.id === item.id ? { ...value, icon: event.target.value } : value,
-                    ),
-                  )
-                }
-                className={fieldClass}
-                placeholder="Иконка"
-              />
-              <input
-                value={item.title}
-                onChange={(event) =>
-                  setFeatures((current) =>
-                    current.map((value) =>
-                      value.id === item.id ? { ...value, title: event.target.value } : value,
-                    ),
-                  )
-                }
-                className={fieldClass}
-                placeholder="Название"
-              />
-              <input
-                type="number"
-                value={item.sortOrder}
-                onChange={(event) =>
-                  setFeatures((current) =>
-                    current.map((value) =>
-                      value.id === item.id
-                        ? { ...value, sortOrder: Number(event.target.value) }
-                        : value,
-                    ),
-                  )
-                }
-                className={fieldClass}
-              />
-              <select
-                value={item.isActive ? "active" : "hidden"}
-                onChange={(event) =>
-                  setFeatures((current) =>
-                    current.map((value) =>
-                      value.id === item.id
-                        ? { ...value, isActive: event.target.value === "active" }
-                        : value,
-                    ),
-                  )
-                }
-                className={fieldClass}
-              >
-                <option value="active">Показывать</option>
-                <option value="hidden">Скрыть</option>
-              </select>
-            </div>
-
-            <div className="mt-3 rounded-2xl border border-white/10 bg-black/15 p-4">
-              <div className="text-xs font-semibold uppercase tracking-[0.14em] text-white/40">
-                Фото / иконка преимущества
-              </div>
-              <div className="mt-2 inline-flex rounded-full border border-blue-500/25 bg-blue-500/10 px-2.5 py-1 text-[11px] font-semibold text-blue-300">
-                Рекомендуемый размер: 256×256 px · PNG / SVG / WEBP · прозрачный фон
-              </div>
-
-              <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white">
-                  {item.image ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.image} alt="" className="h-full w-full object-contain p-2" />
-                  ) : (
-                    <span className="text-xl text-blue-500">{item.icon || "✓"}</span>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                  <label className="cursor-pointer rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-500">
-                    Загрузить фото
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(event) => {
-                        const file = event.target.files?.[0];
-                        if (!file) return;
-                        if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) {
-                          setMessage("Фото должно быть изображением до 2 МБ.");
-                          event.currentTarget.value = "";
-                          return;
-                        }
-                        const reader = new FileReader();
-                        reader.onload = () => {
-                          if (typeof reader.result !== "string") return;
-                          setFeatures((current) =>
-                            current.map((value) =>
-                              value.id === item.id ? { ...value, image: reader.result as string } : value,
-                            ),
-                          );
-                        };
-                        reader.readAsDataURL(file);
-                        event.currentTarget.value = "";
-                      }}
-                    />
-                  </label>
-
-                  {item.image ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setFeatures((current) =>
-                          current.map((value) =>
-                            value.id === item.id ? { ...value, image: "" } : value,
-                          ),
-                        )
-                      }
-                      className="rounded-xl border border-white/10 px-4 py-2.5 text-sm"
-                    >
-                      Удалить фото
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            </div>
-
-            <textarea
-              value={item.text}
-              onChange={(event) =>
-                setFeatures((current) =>
-                  current.map((value) =>
-                    value.id === item.id ? { ...value, text: event.target.value } : value,
-                  ),
-                )
-              }
-              rows={3}
-              className={`${fieldClass} mt-3`}
-              placeholder="Описание"
-            />
-
-            <div className="mt-3 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void save("PATCH", { entity: "feature", ...item })}
-                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold hover:bg-blue-500 disabled:opacity-50"
-              >
-                Сохранить
-              </button>
-              <button
-                type="button"
-                onClick={() => void remove("feature", item.id)}
-                className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-200"
-              >
-                Удалить
-              </button>
-            </div>
-          </div>
-        ))}
-      </AdminSection>
-      ) : null}
-
-      {showQuestions ? (
-      <AdminSection
-        title="Вопросы справа"
-        buttonLabel="Добавить вопрос"
-        onAdd={() =>
-          void save("POST", {
-            entity: "question",
-            question: "Новый вопрос",
-            answer: "Введите ответ.",
-            isActive: true,
-            sortOrder: (questions.at(-1)?.sortOrder ?? 0) + 10,
-          })
-        }
-      >
-        {questions.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-white/10 bg-black/10 p-6 text-sm text-white/45">
-            Вопросов пока нет. Нажмите «Добавить вопрос».
-          </div>
-        ) : null}
-        {questions.map((item) => (
-          <div key={item.id} className="rounded-2xl border border-white/10 bg-black/20 p-4">
-            <div className="grid gap-3 md:grid-cols-[1fr_130px_150px]">
-              <input
-                value={item.question}
-                onChange={(event) =>
-                  setQuestions((current) =>
-                    current.map((value) =>
-                      value.id === item.id ? { ...value, question: event.target.value } : value,
-                    ),
-                  )
-                }
-                className={fieldClass}
-                placeholder="Вопрос"
-              />
-              <input
-                type="number"
-                value={item.sortOrder}
-                onChange={(event) =>
-                  setQuestions((current) =>
-                    current.map((value) =>
-                      value.id === item.id
-                        ? { ...value, sortOrder: Number(event.target.value) }
-                        : value,
-                    ),
-                  )
-                }
-                className={fieldClass}
-              />
-              <select
-                value={item.isActive ? "active" : "hidden"}
-                onChange={(event) =>
-                  setQuestions((current) =>
-                    current.map((value) =>
-                      value.id === item.id
-                        ? { ...value, isActive: event.target.value === "active" }
-                        : value,
-                    ),
-                  )
-                }
-                className={fieldClass}
-              >
-                <option value="active">Показывать</option>
-                <option value="hidden">Скрыть</option>
-              </select>
-            </div>
-
-            <textarea
-              value={item.answer}
-              onChange={(event) =>
-                setQuestions((current) =>
-                  current.map((value) =>
-                    value.id === item.id ? { ...value, answer: event.target.value } : value,
-                  ),
-                )
-              }
-              rows={4}
-              className={`${fieldClass} mt-3`}
-              placeholder="Ответ"
-            />
-
-            <div className="mt-3 flex justify-end gap-2">
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => void save("PATCH", { entity: "question", ...item })}
-                className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold hover:bg-blue-500 disabled:opacity-50"
-              >
-                Сохранить
-              </button>
-              <button
-                type="button"
-                onClick={() => void remove("question", item.id)}
-                className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-200"
-              >
-                Удалить
-              </button>
-            </div>
-          </div>
-        ))}
-      </AdminSection>
-      ) : null}
-
-
-      {showChat ? (
-        <section className="rounded-[28px] border border-white/10 bg-white/[0.035] p-5 sm:p-6">
-          <div>
-            <h2 className="text-2xl font-bold">Чат поддержки</h2>
-            <p className="mt-2 max-w-3xl text-sm leading-relaxed text-white/50">
-              Здесь меняются стартовое сообщение, подсказка поля ввода и быстрые кнопки для каждой темы.
-            </p>
-          </div>
-
-          <div className="mt-5 grid gap-4">
-            {topics.map((topic) => (
-              <details key={topic.id} className="rounded-2xl border border-white/10 bg-black/20" open={topic.id === topics[0]?.id}>
-                <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-4">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-600 text-white">{topic.icon}</span>
-                  <div>
-                    <div className="font-bold">{topic.title}</div>
-                    <div className="mt-0.5 text-xs text-white/45">Настроить начало диалога</div>
-                  </div>
-                </summary>
-
-                <div className="grid gap-4 border-t border-white/10 p-4">
-                  <label className="grid gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-[0.12em] text-white/45">Начальное сообщение</span>
-                    <textarea
-                      value={topic.intro}
-                      onChange={(event) =>
-                        setTopics((current) => current.map((item) => item.id === topic.id ? { ...item, intro: event.target.value } : item))
-                      }
-                      rows={4}
-                      className={fieldClass}
-                    />
-                  </label>
-
-                  <label className="grid gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-[0.12em] text-white/45">Подсказка поля сообщения</span>
-                    <input
-                      value={topic.placeholder}
-                      onChange={(event) =>
-                        setTopics((current) => current.map((item) => item.id === topic.id ? { ...item, placeholder: event.target.value } : item))
-                      }
-                      className={fieldClass}
-                    />
-                  </label>
-
-                  <div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="text-xs font-semibold uppercase tracking-[0.12em] text-white/45">Быстрые кнопки</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setTopics((current) => current.map((item) =>
-                            item.id === topic.id && item.quickMessages.length < 6
-                              ? { ...item, quickMessages: [...item.quickMessages, "Новый быстрый вопрос"] }
-                              : item,
-                          ))
-                        }
-                        className="rounded-lg border border-white/10 px-3 py-1.5 text-xs hover:bg-white/5"
-                      >
-                        Добавить
-                      </button>
-                    </div>
-
-                    <div className="mt-3 grid gap-2">
-                      {topic.quickMessages.map((quickMessage, index) => (
-                        <div key={`${topic.id}-${index}`} className="flex gap-2">
-                          <input
-                            value={quickMessage}
-                            onChange={(event) =>
-                              setTopics((current) => current.map((item) =>
-                                item.id === topic.id
-                                  ? { ...item, quickMessages: item.quickMessages.map((value, valueIndex) => valueIndex === index ? event.target.value : value) }
-                                  : item,
-                              ))
-                            }
-                            className={fieldClass}
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setTopics((current) => current.map((item) =>
-                                item.id === topic.id
-                                  ? { ...item, quickMessages: item.quickMessages.filter((_, valueIndex) => valueIndex !== index) }
-                                  : item,
-                              ))
-                            }
-                            className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 text-sm text-red-200"
-                          >
-                            Удалить
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={saving}
-                      onClick={() => void save("PATCH", {
-                        entity: "topic",
-                        id: topic.id,
-                        intro: topic.intro,
-                        placeholder: topic.placeholder,
-                        quickMessages: topic.quickMessages,
-                      })}
-                      className="rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-500 disabled:opacity-50"
-                    >
-                      Сохранить тему
-                    </button>
-                  </div>
-                </div>
-              </details>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      {message ? (
-        <div className="rounded-2xl border border-blue-500/25 bg-blue-500/10 px-4 py-3 text-sm text-blue-200">
-          {message}
+        <div className="content-studio-actions">
+          <Link className="admin-secondary-button" href="/nz-console/support">Обращения</Link>
+          <Link className="admin-secondary-button" href="/help" target="_blank" rel="noopener noreferrer">Открыть помощь <StoreIcon name="external" /></Link>
         </div>
-      ) : null}
-    </div>
+      </div>
+      <nav className="content-studio-tabs" aria-label="Разделы поддержки">
+        {sections.map(item => (
+          <button key={item.key} type="button" aria-pressed={entity === item.key} disabled={saving} onClick={() => {
+            setEntity(item.key); setSelectedKey(""); setQuery(""); setFilter("all"); setFeedback(null);
+          }}>
+            <StoreIcon name={item.icon} /><span>{item.label}</span>
+            {!loadError && <small>{allEntries.filter(entry => entry.entity === item.key).length}</small>}
+          </button>
+        ))}
+      </nav>
+      {loadError ? (
+        <div className="content-studio-panel content-studio-empty">
+          <p role="alert">Не удалось загрузить содержимое поддержки.</p>
+          <button type="button" disabled={loading} onClick={retry} className="admin-secondary-button">{loading ? "Загрузка…" : "Повторить"}</button>
+        </div>
+      ) : (
+        <div className="content-studio-split">
+          <aside className="content-studio-panel content-studio-sidebar" aria-label={section.label}>
+            <div className="content-studio-panel-head"><h2>{section.label}</h2><span className="content-studio-counter">{visible.length}</span></div>
+            <div className="content-studio-tools">
+              {section.add && <button className="admin-primary-button" type="button" disabled={saving} onClick={add}><StoreIcon name="plus" />{section.add}</button>}
+              <label className="content-studio-search">
+                <StoreIcon name="search" /><input value={query} disabled={saving} onChange={event => { setQuery(event.target.value); setSelectedKey(""); }} placeholder="Поиск по тексту" aria-label="Поиск по тексту" />
+              </label>
+              {entity !== "topic" && <select value={filter} disabled={saving} onChange={event => { setFilter(event.target.value); setSelectedKey(""); }} aria-label="Видимость записи">
+                <option value="all">Все записи</option><option value="active">На сайте</option><option value="hidden">Скрытые</option>
+              </select>}
+            </div>
+            <div className="content-studio-list">
+              {visible.map(item => {
+                const modified = Boolean(drafts[keyOf(item)]);
+                return (
+                  <button className="content-studio-row" type="button" key={keyOf(item)} aria-pressed={selectedId === keyOf(item)} disabled={saving} onClick={() => openEntry(item)}>
+                    <StoreIcon name={section.icon} />
+                    <span><strong>{titleOf(item).trim() || (item.entity === "feature" ? "Новое преимущество" : "Новый вопрос")}</strong><small>{modified ? "Черновик" : item.entity === "topic" ? "Настройки чата" : item.isActive ? "На сайте" : "Скрыто"}</small></span>
+                    <StoreIcon name="chevron" />
+                  </button>
+                );
+              })}
+              {!visible.length && <p className="content-studio-empty">{entries.length ? "Записи не найдены." : section.empty}</p>}
+            </div>
+          </aside>
+
+          <section className="content-studio-panel content-studio-inspector" ref={editor} tabIndex={-1} aria-label="Редактирование записи">
+            {selected ? (
+              <form key={selectedId} onSubmit={event => void save(event, selected)}>
+                <div className="content-studio-inspector-head">
+                  <div><h2>{titleOf(selected).trim() || (selected.entity === "feature" ? "Новое преимущество" : "Новый вопрос")}</h2><p>{selected.entity === "topic" ? "Первые сообщения и подсказки для покупателя" : "Содержимое страницы помощи"}</p></div>
+                  <span className="content-studio-state" data-dirty={dirty || undefined}>{dirty ? "Черновик" : "Сохранено"}</span>
+                </div>
+                <fieldset disabled={saving} className="content-studio-fields">
+                  {selected.entity === "feature" && <FeatureFields item={selected} onChange={update} />}
+                  {selected.entity === "question" && <QuestionFields item={selected} onChange={update} />}
+                  {selected.entity === "topic" && <TopicFields item={selected} onChange={update} />}
+                  {selected.entity !== "topic" && <div className="content-studio-field-grid">
+                    <Field label="Порядок на странице"><input type="number" step={1} value={selected.sortOrder} onChange={event => update({ ...selected, sortOrder: Number(event.target.value) })} /></Field>
+                    <label className="content-studio-toggle"><input type="checkbox" checked={selected.isActive} onChange={event => update({ ...selected, isActive: event.target.checked })} /><span>Показывать на сайте</span></label>
+                  </div>}
+                </fieldset>
+                <div className={dirty ? "content-studio-footer content-studio-savebar" : "content-studio-footer"}>
+                  <p role={feedback?.error ? "alert" : "status"} data-error={feedback?.error || undefined}>{feedback?.text || (draftCount ? `Записей с изменениями · ${draftCount}` : "Нет несохранённых изменений")}</p>
+                  <div className="content-studio-actions">
+                    {dirty && <button type="button" className="admin-secondary-button" disabled={saving} onClick={() => { clearDraft(selectedId); setFeedback(null); }}>Отменить правки</button>}
+                    {!selected.id.startsWith("local-") && selected.entity !== "topic" && <button type="button" className="admin-secondary-button content-studio-danger" disabled={saving} onClick={() => void remove(selected)}>Удалить</button>}
+                    <button className="admin-primary-button" type="submit" disabled={saving || !dirty}>{saving ? "Сохраняем…" : "Сохранить запись"}</button>
+                  </div>
+                </div>
+              </form>
+            ) : <p className="content-studio-empty" role="status">{feedback?.text || "Выберите запись из списка."}</p>}
+          </section>
+        </div>
+      )}
+    </main>
   );
 }
 
-function AdminSection({
-  title,
-  buttonLabel,
-  onAdd,
-  children,
-}: {
-  title: string;
-  buttonLabel: string;
-  onAdd: () => void;
-  children: React.ReactNode;
-}) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return <label className="admin-field"><span>{label}</span>{children}</label>;
+}
+
+function FeatureFields({ item, onChange }: { item: Feature; onChange: (item: Feature) => void }) {
   return (
-    <section className="rounded-[28px] border border-white/10 bg-white/[0.035] p-5 sm:p-6">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-2xl font-bold">{title}</h2>
-        <button
-          type="button"
-          onClick={onAdd}
-          className="rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold hover:bg-blue-500"
-        >
-          {buttonLabel}
-        </button>
+    <>
+      <div className="content-studio-field-grid">
+        <Field label="Название"><input required maxLength={160} value={item.title} onChange={event => onChange({ ...item, title: event.target.value })} /></Field>
+        <Field label="Символ"><input maxLength={10} value={item.icon} onChange={event => onChange({ ...item, icon: event.target.value })} /></Field>
       </div>
-      <div className="mt-5 grid gap-4">{children}</div>
-    </section>
+      <Field label="Описание"><textarea rows={3} maxLength={500} value={item.text} onChange={event => onChange({ ...item, text: event.target.value })} /></Field>
+      <ImageDropZone label="Изображение" value={item.image} onChange={image => onChange({ ...item, image })} recommendedSize="256 × 256 px" />
+      <Field label="Или ссылка на изображение"><input value={item.image.startsWith("data:") ? "" : item.image} onChange={event => onChange({ ...item, image: event.target.value })} /></Field>
+    </>
+  );
+}
+
+function QuestionFields({ item, onChange }: { item: Question; onChange: (item: Question) => void }) {
+  return (
+    <>
+      <Field label="Вопрос"><input required maxLength={500} value={item.question} onChange={event => onChange({ ...item, question: event.target.value })} /></Field>
+      <Field label="Ответ"><textarea required rows={7} maxLength={4000} value={item.answer} onChange={event => onChange({ ...item, answer: event.target.value })} /></Field>
+    </>
+  );
+}
+
+function TopicFields({ item, onChange }: { item: Topic; onChange: (item: Topic) => void }) {
+  return (
+    <>
+      <Field label="Приветствие"><textarea rows={4} maxLength={2000} value={item.intro} onChange={event => onChange({ ...item, intro: event.target.value })} /></Field>
+      <Field label="Подсказка в поле сообщения"><input maxLength={240} value={item.placeholder} onChange={event => onChange({ ...item, placeholder: event.target.value })} /></Field>
+      <div className="content-studio-quick">
+        <div className="content-studio-panel-head"><h3>Быстрые вопросы <small>{item.quickMessages.length} / 6</small></h3>
+          <button type="button" className="admin-secondary-button" disabled={item.quickMessages.length >= 6} onClick={() => onChange({ ...item, quickMessages: [...item.quickMessages, ""] })}>Добавить</button>
+        </div>
+        {item.quickMessages.map((message, index) => (
+          <div className="content-studio-quick-row" key={index}>
+            <input maxLength={180} value={message} aria-label={`Быстрый вопрос ${index + 1}`} onChange={event => onChange({ ...item, quickMessages: item.quickMessages.map((value, position) => position === index ? event.target.value : value) })} />
+            <button type="button" className="content-studio-icon content-studio-danger" aria-label={`Убрать быстрый вопрос ${index + 1}`} onClick={() => onChange({ ...item, quickMessages: item.quickMessages.filter((_, position) => position !== index) })}><StoreIcon name="trash" /></button>
+          </div>
+        ))}
+      </div>
+      <div className="content-studio-chat-preview">
+        <h3>Предпросмотр чата</h3>
+        <p>{item.intro}</p>
+        <div>{item.quickMessages.filter(message => message.trim()).map((message, index) => <span key={index}>{message}</span>)}</div>
+        <footer>{item.placeholder}</footer>
+      </div>
+    </>
   );
 }

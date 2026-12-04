@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const block = await createPageBlock({ pageKey, type });
+    const block = await createPageBlock({ pageKey, type, enabled: body?.enabled !== false });
     return NextResponse.json({ ok: true, block });
   } catch (error) {
     return NextResponse.json(
