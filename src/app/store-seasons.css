@@ -35,18 +35,14 @@
 }
 
 [data-particle-kind="snow"] i {
-  border-radius: 50%;
-  background: radial-gradient(circle at 38% 36%, #fff 0 24%, #e1f4ff 49%, #a8cfe899 100%);
+  border-radius: 52% 48% 47% 53%;
+  background: radial-gradient(ellipse at 38% 36%, #fff 0 22%, #ebf8ff 46%, #b4d7ed70 77%, transparent 92%);
   filter: blur(var(--particle-blur));
   animation-name: store-season-snow;
 }
 
-[data-particle-kind="snow"] i:nth-child(9n) {
-  box-shadow: 0 0 5px #c5e8ff80;
-}
-
 html:not(.dark) [data-particle-kind="snow"] i {
-  background: radial-gradient(circle at 38% 36%, #ebf7ff, #90bbd8 74%);
+  background: radial-gradient(ellipse at 40% 42%, #f6fcff, #9ec9e6aa 68%, transparent 91%);
 }
 
 @keyframes store-season-snow {
@@ -81,34 +77,27 @@ html:not(.dark) [data-particle-kind="snow"] i {
   --season-atmosphere: #d68f5722;
 }
 
-[data-particle-kind="petal"] {
-  opacity: .67;
+[data-particle-kind="petal"],
+[data-particle-kind="leaf"] {
+  opacity: .84;
+}
+
+[data-particle-kind="petal"] i,
+[data-particle-kind="leaf"] i {
+  top: -32px;
+  background-position: center;
+  background-repeat: no-repeat;
+  background-size: contain;
 }
 
 [data-particle-kind="petal"] i {
-  width: calc(var(--particle-size) + 3px);
-  height: calc(var(--particle-size) + 2px);
-  border-radius: 65% 20% 65% 42%;
-  background: radial-gradient(ellipse at 20% 27%, #fff4f7, #f6c6d6 45%, #cd6d98);
-}
-
-[data-particle-kind="petal"] i:nth-child(3n) {
-  background: linear-gradient(130deg, #fff5f2, #c99fd9);
-}
-
-[data-particle-kind="leaf"] {
-  opacity: .64;
+  width: calc(8px + var(--particle-size) * 1.9);
+  height: calc(8px + var(--particle-size) * 1.9);
 }
 
 [data-particle-kind="leaf"] i {
-  width: calc(var(--particle-size) + 6px);
-  height: calc(var(--particle-size) + 3px);
-  border-radius: 5% 88% 18% 82%;
-  background: linear-gradient(28deg, #a54f27, #c9853c 47%, #f8c784 49% 53%, #dd974d 54%, #f0ad57);
-}
-
-[data-particle-kind="leaf"] i:nth-child(2n) {
-  background: linear-gradient(24deg, #a54b43 46%, #f1a270 47% 54%, #ce7951 55%);
+  width: calc(12px + var(--particle-size) * 2.4);
+  height: calc(12px + var(--particle-size) * 2.4);
 }
 
 [data-particle-kind="rain"] {
@@ -296,148 +285,14 @@ html:not(.dark) [data-particle-kind="snow"] i {
 .store-season-tree,
 .store-season-beach {
   position: absolute;
-  inset-inline-end: clamp(12px, 1.8vw, 29px);
-  bottom: calc(var(--store-bottom-nav-height, 0px) + 13px + env(safe-area-inset-bottom, 0px));
-  opacity: .84;
+  inset-inline-end: clamp(14px, 1.8vw, 29px);
+  bottom: calc(var(--store-bottom-nav-height, 0px) + 14px + env(safe-area-inset-bottom, 0px));
+  height: auto;
+  user-select: none;
 }
 
-.store-season-tree {
-  width: 39px;
-  height: 52px;
-}
-
-.store-season-tree::before {
-  content: "";
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  top: 0;
-  left: 16px;
-  background: #f1cb85;
-  transform: rotate(45deg) scale(.72);
-}
-
-.store-season-tree i {
-  position: absolute;
-  inset: 7px 0 5px;
-  clip-path: polygon(50% 0, 75% 32%, 64% 32%, 87% 60%, 73% 60%, 100% 100%, 0 100%, 27% 60%, 13% 60%, 36% 32%, 25% 32%);
-  background:
-    radial-gradient(circle at 54% 27%, #efcc86 0 1px, transparent 1.4px),
-    radial-gradient(circle at 34% 55%, #cde7fa 0 1px, transparent 1.4px),
-    radial-gradient(circle at 62% 69%, #efcc86 0 1px, transparent 1.4px),
-    radial-gradient(circle at 39% 85%, #f1b3a5 0 1px, transparent 1.4px),
-    linear-gradient(135deg, #8cbf9b, #3c775c);
-}
-
-.store-season-tree b {
-  position: absolute;
-  bottom: 0;
-  left: 17px;
-  width: 6px;
-  height: 5px;
-  border-radius: 0 0 2px 2px;
-  background: #957857;
-}
-
-.store-season-beach {
-  width: 104px;
-  height: 68px;
-}
-
-.store-season-beach::before {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 18px;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at 85% 70%, #70bdb978, transparent 68%),
-    radial-gradient(ellipse at 48% 42%, #e1b877a6, transparent 72%);
-}
-
-.store-season-beach::after {
-  content: "";
-  position: absolute;
-  top: 7px;
-  right: 12px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 44% 38%, #fff0c3, #eab876 53%, #d59153a6 72%, transparent 75%);
-  box-shadow: 0 0 14px #f4bf7455;
-}
-
-.store-season-palm {
-  position: absolute;
-  left: 12px;
-  bottom: 9px;
-  width: 39px;
-  height: 54px;
-  transform: rotate(-9deg);
-  transform-origin: bottom center;
-}
-
-.store-season-palm::before,
-.store-season-palm::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.store-season-palm::before {
-  clip-path: polygon(53% 24%, 59% 24%, 57% 51%, 59% 73%, 66% 100%, 51% 100%, 49% 73%, 49% 55%);
-  background:
-    repeating-linear-gradient(15deg, #74503b45 0 1px, transparent 1px 5px),
-    linear-gradient(90deg, #edcea1, #a87450);
-}
-
-.store-season-palm::after {
-  bottom: 45%;
-  clip-path: polygon(50% 33%, 34% 7%, 14% 10%, 0 40%, 23% 29%, 42% 42%, 20% 46%, 10% 79%, 31% 66%, 50% 52%, 60% 61%, 76% 88%, 78% 59%, 66% 43%, 99% 54%, 85% 30%, 64% 29%, 82% 8%, 62% 7%);
-  background: linear-gradient(154deg, #b2d7a4, #589675 53%, #295e4d);
-}
-
-.store-season-palm-small {
-  left: 1px;
-  bottom: 8px;
-  opacity: .8;
-  transform: scale(.72) rotate(-23deg);
-}
-
-.store-season-lounger {
-  position: absolute;
-  bottom: 9px;
-  left: 52px;
-  width: 32px;
-  height: 17px;
-  transform: rotate(-4deg);
-  transform-origin: bottom left;
-}
-
-.store-season-lounger::before,
-.store-season-lounger::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-}
-
-.store-season-lounger::before {
-  clip-path: polygon(0 0, 10% 0, 43% 62%, 100% 62%, 100% 80%, 35% 80%);
-  background: repeating-linear-gradient(90deg, #f8e5bd 0 3px, #d29d70 3px 6px);
-}
-
-.store-season-lounger::after {
-  inset: 7px 3px 0 10px;
-  clip-path: polygon(0 0, 22% 0, 13% 100%, 0 100%, 0 0, 78% 0, 91% 100%, 100% 100%, 94% 0);
-  background: #8e6d5f;
-}
-
-.store-season-lounger-small {
-  left: 69px;
-  bottom: 4px;
-  opacity: .72;
-  transform: scale(.76);
-}
+.store-season-tree { width: clamp(92px, 9.5vw, 141px); }
+.store-season-beach { width: clamp(108px, 11vw, 163px); }
 
 @media (max-width: 700px) {
   .store-season-particles:not([data-particle-kind="snow"]) i:nth-child(n + 11),
@@ -448,8 +303,9 @@ html:not(.dark) [data-particle-kind="snow"] i {
     --bulb-width: 5px;
     --bulb-height: 7px;
   }
-  .store-season-tree,
-  .store-season-beach { transform: scale(.8); transform-origin: bottom right; }
+  .store-season-tree { width: 65px; }
+  .store-season-beach { width: 74px; }
+  :is(.store-cart-studio, .store-product-studio) :is(.store-season-tree, .store-season-beach) { display: none; }
 }
 
 @media (min-width: 701px) and (max-width: 1100px) {

@@ -5,6 +5,10 @@ import { seasonForDate, type SeasonalMode, type StoreSeason } from "@/lib/store-
 
 type ParticleKind = "snow" | "petal" | "glint" | "leaf" | "rain";
 
+const artworkPath = "/images/seasons";
+const autumnLeaves = ["maple", "oak", "birch", "ginkgo"];
+const sakuraPetals = ["sakura-petal", "sakura-petal-folded", "sakura-petal-curl"];
+
 const particles: Record<StoreSeason, readonly { kind: ParticleKind; count: number }[]> = {
   winter: [{ kind: "snow", count: 52 }],
   spring: [{ kind: "petal", count: 21 }],
@@ -21,14 +25,19 @@ function particleStyle(kind: ParticleKind, index: number): CSSProperties {
   };
   const depth = fraction(2);
   const duration = kind === "rain" ? 1.5 + depth * 2 : 25 - depth * 13 + fraction(19) * 5;
+  const sprite = kind === "leaf" ? autumnLeaves[index % autumnLeaves.length]
+    : kind === "petal" ? index % 7 === 0 ? "sakura-blossom" : sakuraPetals[index % sakuraPetals.length]
+    : undefined;
+  const size = kind === "snow" ? 1.2 + depth ** 2 * 7.4 : 1.4 + depth * 4.4;
   return {
     "--particle-left": `${2 + fraction(kind === "rain" ? 11 : 5) * 96}%`,
     "--particle-drift": `${(fraction(7) - 0.5) * (64 + 78 * depth)}px`,
     "--particle-delay": `-${fraction(13) * duration}s`,
     "--particle-duration": `${duration}s`,
-    "--particle-size": `${1.4 + depth * 4.4}px`,
+    "--particle-size": `${size}px`,
     "--particle-opacity": 0.3 + depth * 0.67,
-    "--particle-blur": `${depth > 0.87 ? 1.1 + (depth - 0.87) * 8 : 0}px`,
+    "--particle-blur": `${depth > 0.82 ? (depth - 0.82) * 13 : 0.23 + (1 - depth) * 0.32}px`,
+    ...(sprite && { backgroundImage: `url("${artworkPath}/${sprite}.webp")` }),
   } as CSSProperties;
 }
 
@@ -88,11 +97,10 @@ export function SeasonalDecor({ season }: { season: StoreSeason | null }) {
   return <>
     <div className="store-season-effects" data-store-season={season} aria-hidden="true">
       {particles[season].map(({ kind, count }) => <SeasonalParticles key={kind} kind={kind} count={count} />)}
-      {season === "winter" && <span className="store-season-tree"><i /><b /></span>}
-      {season === "summer" && <span className="store-season-beach">
-        <i className="store-season-palm" /><i className="store-season-palm store-season-palm-small" />
-        <b className="store-season-lounger" /><b className="store-season-lounger store-season-lounger-small" />
-      </span>}
+      {season === "winter" && <img className="store-season-tree" src={`${artworkPath}/decorated-fir.webp`}
+        width={256} height={384} alt="" loading="lazy" decoding="async" draggable={false} />}
+      {season === "summer" && <img className="store-season-beach" src={`${artworkPath}/palm-and-lounger.webp`}
+        width={324} height={354} alt="" loading="lazy" decoding="async" draggable={false} />}
     </div>
     {season === "winter" && <Garland placement="header" />}
   </>;
