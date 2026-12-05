@@ -41,11 +41,12 @@ type DragSession = {
 
 const cardsPerColumn = 20;
 
-export function OrderBoard({ orders, workflow, standardWorkflow, deliveryKind, funnels }: {
+export function OrderBoard({ orders, workflow, standardWorkflow, deliveryKind, funnelId, funnels }: {
   orders: OrderBoardCard[];
   workflow: OrderWorkflowSettings;
   standardWorkflow: OrderWorkflowSettings;
   deliveryKind?: "courier" | "pickup";
+  funnelId: string;
   funnels: OrderFunnelChoice[];
 }) {
   const router = useRouter();
@@ -53,6 +54,7 @@ export function OrderBoard({ orders, workflow, standardWorkflow, deliveryKind, f
   const [refreshing, startTransition] = useTransition();
   const saving = useRef(false);
   const [pending, setPending] = useState(false);
+  const [showDone, setShowDone] = useState(false);
   const [ghost, setGhost] = useState<{ order: OrderBoardCard; x: number; y: number } | null>(null);
   const [target, setTarget] = useState("");
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
@@ -62,11 +64,17 @@ export function OrderBoard({ orders, workflow, standardWorkflow, deliveryKind, f
   const frame = useRef<number | null>(null);
   const busy = pending || refreshing;
 
+  const selectedFunnel = funnels.find(funnel => funnel.id === funnelId);
+  const completedStages = new Set(selectedFunnel
+    ? selectedFunnel.stages.filter(stage => stage.orderStatus === "completed").map(stage => stage.id)
+    : ["completed"]);
+  const visibleStatusLabel = (status: string, label: string) => !selectedFunnel && status === "completed" ? "Готово" : label;
+
   const statuses = deliveryKind ? getOrderStatusOptions(deliveryKind, workflow) : getCombinedOrderStatuses(workflow);
   const columns = new Map(statuses.map(({ value, label }) => {
     const lists = deliveryKind === "pickup" ? [workflow.pickupStatuses] : deliveryKind === "courier" ? [workflow.courierStatuses] : [workflow.courierStatuses, workflow.pickupStatuses];
     const stages = lists.flatMap(stages => stages.filter(stage => stage.active && stage.id === value));
-    return [value, { label: [...new Set(stages.map(stage => stage.label))].join(" / ") || label, color: stages[0]?.color ?? "gray", cards: [] as OrderBoardCard[] }];
+    return [value, { label: visibleStatusLabel(value, [...new Set(stages.map(stage => stage.label))].join(" / ") || label), color: stages[0]?.color ?? "gray", cards: [] as OrderBoardCard[] }];
   }));
 
   for (const order of orders) {
@@ -74,9 +82,16 @@ export function OrderBoard({ orders, workflow, standardWorkflow, deliveryKind, f
     if (changed?.leaving) continue;
     const status = changed?.to ?? order.status;
     if (!columns.has(status)) {
-      columns.set(status, { label: getOrderStatusLabel(status, order.deliveryType, workflow), color: "gray", cards: [] });
+      columns.set(status, { label: visibleStatusLabel(status, getOrderStatusLabel(status, order.deliveryType, workflow)), color: "gray", cards: [] });
     }
     columns.get(status)?.cards.push({ ...order, status });
+  }
+
+  let doneCount = 0;
+  let activeCount = 0;
+  for (const [status, column] of columns) {
+    if (completedStages.has(status)) doneCount += column.cards.length;
+    else activeCount += column.cards.length;
   }
 
   function canMove(order: OrderBoardCard, status: string) {
@@ -103,7 +118,9 @@ export function OrderBoard({ orders, workflow, standardWorkflow, deliveryKind, f
       if (destination) setOptimistic({ id: order.id, from: order.status, to: status, leaving: true });
       const label = destination
         ? `Заказ ${order.number} перемещён в другую воронку.`
-        : `${order.number} · ${getOrderStatusLabel(status, order.deliveryType, workflow)}`;
+        : completedStages.has(status) && !showDone
+          ? `${order.number} · заказ в готовых`
+          : `${order.number} · ${visibleStatusLabel(status, getOrderStatusLabel(status, order.deliveryType, workflow))}`;
       setMessage({ text: label, error: false });
       startTransition(() => router.refresh());
       return true;
@@ -193,14 +210,25 @@ export function OrderBoard({ orders, workflow, standardWorkflow, deliveryKind, f
 
   return (
     <section aria-label="Доска заявок">
-      <div className="admin-board-feedback" aria-live="polite" data-error={message?.error || undefined}>
-        {message?.text || (pending ? "Сохраняем изменения…" : `Заказов по фильтрам · ${orders.length}`)}
+      <div className="admin-board-toolbar">
+        <div className="admin-board-feedback" aria-live="polite" data-error={message?.error || undefined}>
+          {pending ? "Сохраняем изменения…" : message?.text || `Заказов на рабочей доске · ${activeCount}`}
+        </div>
+        {completedStages.size > 0 && <button type="button" className="admin-secondary-button admin-board-archive"
+          aria-pressed={showDone} onClick={() => setShowDone(value => !value)}>
+          {showDone ? "Скрыть готовые" : "Показать готовые"} <span className="admin-count">{doneCount}</span>
+        </button>}
       </div>
-      {orders.length > 0 && <p className="admin-board-hint">Перетащите карточку в другой столбец. На телефоне потяните за ⠿ или выберите этап в списке.</p>}
+      {activeCount > 0 && <p className="admin-board-hint">Перетащите карточку в другой столбец. На телефоне потяните за ⠿ или выберите этап в списке.</p>}
       <div className="admin-order-board" ref={board} data-board-dragging={!!ghost || undefined} tabIndex={0} role="region" aria-label="Столбцы статусов">
         {[...columns].map(([status, column]) => {
           const canDrop = !!ghost && canMove(ghost.order, status);
           const limit = limits[status] ?? cardsPerColumn;
+          const completed = completedStages.has(status);
+          const hideCards = completed && !showDone;
+          const emptyText = canDrop ? (completed ? "Перетащите сюда, чтобы завершить заказ" : "Переместить сюда")
+            : hideCards ? (column.cards.length ? "Заказы скрыты с рабочей доски" : "Сюда перемещают завершённые заказы")
+            : "Заказов нет";
           return (
             <section key={status} className="admin-board-column" aria-label={column.label} data-board-column={status} data-target={canDrop && target === status || undefined}>
               <header className="admin-board-column-head">
@@ -208,8 +236,8 @@ export function OrderBoard({ orders, workflow, standardWorkflow, deliveryKind, f
                 <h2>{column.label}</h2>
                 <span className="admin-board-count">{column.cards.length}</span>
               </header>
-              {column.cards.length === 0 && <p className="admin-board-empty">{canDrop ? "Переместить сюда" : "Заказов нет"}</p>}
-              {column.cards.slice(0, limit).map(order => (
+              {(hideCards || column.cards.length === 0) && <p className="admin-board-empty">{emptyText}</p>}
+              {!hideCards && column.cards.slice(0, limit).map(order => (
                 <article className="admin-board-card" key={order.id} data-dragging={ghost?.order.id === order.id || undefined}
                   onPointerDown={event => begin(event, order)} onPointerMove={update} onPointerUp={drop}
                   onPointerCancel={clearDrag} onLostPointerCapture={clearDrag}>
@@ -222,14 +250,14 @@ export function OrderBoard({ orders, workflow, standardWorkflow, deliveryKind, f
                   <div className="admin-board-card-meta"><strong>{order.total}</strong><time>{order.date}</time></div>
                   <div className="admin-board-card-details"><span>{order.delivery}</span><span>{order.assignedTo || "Без ответственного"}</span></div>
                   <select aria-label={`Статус заявки ${order.number}`} value={order.status} disabled={busy} onChange={event => void move(order, event.target.value)}>
-                    {getOrderStatusOptions(order.deliveryType, workflow).every(option => option.value !== order.status) && <option value={order.status}>{getOrderStatusLabel(order.status, order.deliveryType, workflow)}</option>}
-                    {getOrderStatusOptions(order.deliveryType, workflow).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                    {getOrderStatusOptions(order.deliveryType, workflow).every(option => option.value !== order.status) && <option value={order.status}>{visibleStatusLabel(order.status, getOrderStatusLabel(order.status, order.deliveryType, workflow))}</option>}
+                    {getOrderStatusOptions(order.deliveryType, workflow).map(option => <option key={option.value} value={option.value}>{visibleStatusLabel(option.value, option.label)}</option>)}
                   </select>
                   <OrderFunnelTransfer order={order} funnels={funnels} standardWorkflow={standardWorkflow} disabled={busy}
                     onTransfer={(destination, stage) => move(order, stage, destination)} />
                 </article>
               ))}
-              {column.cards.length > limit && <button className="admin-secondary-button admin-board-more" type="button" onClick={() => setLimits(values => ({ ...values, [status]: limit + cardsPerColumn }))}>Показать ещё {Math.min(cardsPerColumn, column.cards.length - limit)}</button>}
+              {!hideCards && column.cards.length > limit && <button className="admin-secondary-button admin-board-more" type="button" onClick={() => setLimits(values => ({ ...values, [status]: limit + cardsPerColumn }))}>Показать ещё {Math.min(cardsPerColumn, column.cards.length - limit)}</button>}
             </section>
           );
         })}

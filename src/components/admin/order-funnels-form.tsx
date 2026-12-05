@@ -10,7 +10,7 @@ function newFunnel(): OrderFunnel {
     id: "", name: "", updatedAt: "",
     stages: [
       ["Новый заказ", "blue", "new"], ["В работе", "purple", "in_work"],
-      ["Завершён", "green", "completed"], ["Отменён", "red", "cancelled"],
+      ["Готово", "green", "completed"], ["Отменён", "red", "cancelled"],
     ].map(([label, color, orderStatus], index) => ({ id: `draft-${index}`, label, color, orderStatus, sortOrder: (index + 1) * 10, active: true })),
   };
 }

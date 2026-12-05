@@ -190,7 +190,9 @@ export default async function AdminOrdersPage({
   const configuredStatuses = deliveryKind
     ? getOrderStatusOptions(deliveryKind, boardWorkflow)
     : getCombinedOrderStatuses(boardWorkflow);
-  const statusTabs = [{ label: "Все", value: "all" }, ...configuredStatuses];
+  const statusTabs = [{ label: "Все", value: "all" }, ...configuredStatuses.map(status =>
+    !customFunnel && status.value === "completed" ? { ...status, label: "Готово" } : status,
+  )];
   const requestedStatus = view === "board" ? "all" : readParam(rawParams.status);
   const selectedStatus = configuredStatuses.some(status => status.value === requestedStatus) ? requestedStatus : "all";
   const funnelChoices = [
@@ -300,7 +302,7 @@ export default async function AdminOrdersPage({
         </section>
 
         {view === "board" ? (
-          <OrderBoard key={selectedFunnel} workflow={boardWorkflow} standardWorkflow={workflow} deliveryKind={deliveryKind} funnels={funnels} orders={orders.map(order => ({
+          <OrderBoard key={selectedFunnel} workflow={boardWorkflow} standardWorkflow={workflow} deliveryKind={deliveryKind} funnelId={selectedFunnel} funnels={funnels} orders={orders.map(order => ({
             id: order.id,
             number: order.publicId,
             date: formatAdminDate(order.createdAt),

@@ -20,3 +20,6 @@
 .admin-funnel-stage-fields { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr) minmax(0,1fr); gap:8px; }
 .admin-funnel-stage-fields :is(input,select) { width:100%; min-width:0; }
 @media (max-width:980px) { .admin-funnel-stage-fields { grid-template-columns:minmax(0,1fr); } }
+.admin-board-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:7px; margin-bottom:8px; }
+.admin-board-toolbar .admin-board-feedback { padding:0; }
+.admin-board-archive[aria-pressed="true"] { border-color:var(--adm-accent); color:var(--adm-accent); background:var(--adm-accent-soft); }
