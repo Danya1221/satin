@@ -6,7 +6,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { BrandProductGrid } from "@/components/catalog-studio";
 import { getPublicBrandProducts } from "@/lib/public-catalog-db";
-import { brandPath, brandSlug } from "@/lib/route-paths";
+import { brandPath, brandSlug, decodeRouteSegment } from "@/lib/route-paths";
 import { noIndex, pageMetadata, seoQueryString } from "@/lib/store-seo";
 
 type Props = {
@@ -36,7 +36,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
   const name = products[0]?.brand;
   if (!name) notFound();
   const path = brandPath(name);
-  if (brand !== brandSlug(name)) {
+  if (decodeRouteSegment(brand) !== brandSlug(name)) {
     const query = seoQueryString(await searchParams);
     permanentRedirect(`${path}${query.size ? `?${query}` : ""}`);
   }

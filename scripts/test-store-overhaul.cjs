@@ -375,6 +375,15 @@ test('Order attribution keeps the first source and the latest campaign through c
  assert(!JSON.stringify(ad).includes('123'));
 });
 
+test('A percent-encoded Cyrillic brand opens without redirecting to its own address', async () => {
+ const BrandPage = require('../src/app/catalog/brand/[brand]/page.tsx').default;
+ state.products = [{ slug: 'station', name: 'Станция', brand: 'Яндекс', categorySlug: 'home', status: 'active', variants: [], images: [], colors: [] }];
+ const page = await BrandPage({ params: Promise.resolve({ brand: encodeURIComponent('яндекс') }), searchParams: Promise.resolve({}) });
+ const html = render(page);
+ assert.match(html, /<h1>Яндекс<\/h1>/);
+ assert.match(html, /href="\/product\/station"/);
+});
+
 test('Product markup links to real configurations and contains only actual offers', () => {
  const { productStructuredData } = require('../src/lib/product-structured-data.ts');
  const product = { slug: 'device', name: 'Device', brand: 'Brand', shortDescription: '', description: '', image: '/device.webp', images: [] };

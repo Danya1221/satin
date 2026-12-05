@@ -8,7 +8,7 @@ import {
   getPublicCategorySlugs,
 } from "@/lib/public-categories-db";
 import { BreadcrumbData } from "@/components/json-ld";
-import { categoryPath } from "@/lib/route-paths";
+import { categoryPath, decodeRouteSegment } from "@/lib/route-paths";
 import { catalogHasFilters, noIndex, pageMetadata, seoQueryString } from "@/lib/store-seo";
 
 export const dynamic = "force-dynamic";
@@ -70,7 +70,7 @@ export default async function CatalogCategoryPage({
   }
 
   const path = categoryPath(activeCategory.slug);
-  if (category !== activeCategory.slug) {
+  if (decodeRouteSegment(category) !== activeCategory.slug) {
     const filters = seoQueryString(query);
     permanentRedirect(`${path}${filters.size ? `?${filters}` : ""}`);
   }

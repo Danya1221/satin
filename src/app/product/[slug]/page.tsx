@@ -61,7 +61,7 @@ export default async function ProductPage({
   const target = data ?? (alias ? await getProduct(alias) : null);
   if (!target) notFound();
   const path = productPath(target.product.slug);
-  if (slug !== target.product.slug || target.resolvedSku) {
+  if (decodeRouteSegment(slug) !== target.product.slug || target.resolvedSku) {
     if (!query.has("sku") && target.resolvedSku) query.set("sku", target.resolvedSku);
     permanentRedirect(`${path}${query.size ? `?${query}` : ""}`);
   }
