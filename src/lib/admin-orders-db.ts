@@ -31,6 +31,7 @@ export async function getAdminOrders() {
       id: true, publicId: true, customerName: true, phone: true, email: true,
       createdAt: true, status: true, total: true, deliveryType: true, address: true, pickupPoint: true,
       assignedToId: true, assignedToName: true,
+      funnelStage: { select: { id: true, label: true, color: true, funnelId: true, funnel: { select: { name: true } } } },
       items: {
         select: {
           title: true, productTitle: true, sku: true, brand: true, memory: true, color: true, sim: true, quantity: true,
@@ -47,6 +48,7 @@ export async function getAdminOrder(idOrPublicId: string) {
     },
     include: {
       customer: true,
+      funnelStage: { include: { funnel: { select: { name: true } } } },
       items: {
         include: {
           product: true,

@@ -621,7 +621,7 @@ test('Moving an order checks its prior status and records the change without rew
   assert.equal((await move('invalid', 'new')).status, 400);
   assert.equal(writes.length, 0);
   assert.equal((await move('confirming', 'new')).status, 200);
-  assert.deepEqual(writes[0].where, { id: 'order', status: 'new', deliveryType: 'pickup' });
+  assert.deepEqual(writes[0].where, { id: 'order', status: 'new', deliveryType: 'pickup', funnelStageId: null });
   assert.deepEqual(Object.keys(writes[0].data), ['status', 'changes']);
   assert.match(writes[0].data.changes.create.details, /Новая заявка → Ожидает подтверждения/);
  } finally {

@@ -57,6 +57,7 @@ type InitialOrder = {
   deliveryCarrier?: string;
   deliveryZone?: string;
   status: string;
+  funnelStageId?: string | null;
   comment: string;
   managerComment: string;
   assignedToId: string;
@@ -86,6 +87,7 @@ export function OrderEditorForm({
   defaultAssigneeId = "",
   defaultAssigneeName = "",
   workflow,
+  funnelId,
 }: {
   mode: "create" | "edit";
   customers: OrderCustomerOption[];
@@ -95,6 +97,7 @@ export function OrderEditorForm({
   defaultAssigneeId?: string;
   defaultAssigneeName?: string;
   workflow: OrderWorkflowSettings;
+  funnelId?: string;
 }) {
   const router = useRouter();
   const [customerId, setCustomerId] = useState(initialOrder?.customerId || "");
@@ -230,6 +233,7 @@ export function OrderEditorForm({
             pickupPoint,
             paymentMethod,
             status,
+            ...(mode === "create" ? { funnelId } : { expectedFunnelStageId: initialOrder?.funnelStageId ?? null }),
             comment,
             managerComment,
             items,

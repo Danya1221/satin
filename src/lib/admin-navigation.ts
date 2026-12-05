@@ -2,7 +2,7 @@ import type { AdminRole } from "@/lib/auth";
 
 export const adminNavigation = [
   { group: "Работа", title: "Обзор", summary: "Сводка и последние события", keywords: "главная dashboard статистика", href: "/nz-console", icon: "home", roles: ["owner", "admin", "manager", "content", "support"] },
-  { group: "Работа", title: "Заказы", summary: "Заявки, статусы и доставка", keywords: "закупка заявки доска канбан корзина", href: "/nz-console/orders", icon: "bag", roles: ["owner", "admin", "manager"] },
+  { group: "Работа", title: "Заказы", summary: "Заявки, статусы и доставка", keywords: "закупка заявки доска канбан корзина воронки этапы", href: "/nz-console/orders", icon: "bag", roles: ["owner", "admin", "manager"] },
   { group: "Работа", title: "Обращения", summary: "Диалоги с покупателями", keywords: "чат сообщения тикеты поддержка", href: "/nz-console/support", icon: "help", roles: ["owner", "admin", "manager", "support"] },
   { group: "Каталог", title: "Товары", summary: "Карточки моделей и их описание", keywords: "модели фото карточка продукция", href: "/nz-console/products", icon: "grid", roles: ["owner", "admin", "content"] },
   { group: "Каталог", title: "Цены и остатки", summary: "Цена и наличие по комплектациям", keywords: "sku артикул прайс позиции варианты наличие склад импорт excel xlsx", href: "/nz-console/positions", icon: "tag", roles: ["owner", "admin", "manager", "content"] },

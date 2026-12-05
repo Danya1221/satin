@@ -264,6 +264,7 @@ model Order {
   discountTotal  Int          @default(0)
   total          Int
   status         String       @default("new")
+  funnelStageId  String?
   comment        String       @default("")
   managerComment String       @default("")
   assignedToId   String?
@@ -271,6 +272,7 @@ model Order {
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
 
+  funnelStage    OrderFunnelStage? @relation(fields: [funnelStageId], references: [id], onDelete: Restrict)
   customer       Customer?    @relation(fields: [customerId], references: [id], onDelete: SetNull)
   assignedTo     AdminUser?   @relation("OrderAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
   items          OrderItem[]
@@ -279,9 +281,32 @@ model Order {
   promoUsage      PromoCodeUsage?
 
   @@index([status, createdAt])
+  @@index([funnelStageId])
   @@index([phone])
   @@index([customerId])
   @@index([assignedToId, status])
+}
+
+model OrderFunnel {
+  id        String             @id @default(cuid())
+  name      String
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+  stages    OrderFunnelStage[]
+}
+
+model OrderFunnelStage {
+  id          String      @id @default(cuid())
+  funnelId    String
+  label       String
+  color       String
+  orderStatus String
+  sortOrder   Int
+  active      Boolean     @default(true)
+  funnel      OrderFunnel @relation(fields: [funnelId], references: [id], onDelete: Cascade)
+  orders      Order[]
+
+  @@index([funnelId, sortOrder])
 }
 
 model OrderItem {

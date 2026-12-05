@@ -3,6 +3,10 @@ import { notFound } from "next/navigation";
 
 import { getAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { OrderFunnelTransfer } from "@/components/admin/order-funnel-transfer";
+import { getOrderFunnels } from "@/lib/order-funnels-db";
+import { workflowForFunnel, standardFunnel } from "@/lib/order-funnels";
+import "../order-funnels.css";
 import { getOrderWorkflowSettings } from "@/lib/order-workflow-db";
 
 import { OrderChatButton } from "@/components/admin/order-chat-button";
@@ -21,13 +25,17 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminOrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const [order, options, workflow, session] = await Promise.all([
+  const [order, options, workflow, session, funnels] = await Promise.all([
     getAdminOrder(id),
     getOrderEditorOptions(),
     getOrderWorkflowSettings(),
     getAuthSession(),
+    getOrderFunnels(),
   ]);
   if (!order) notFound();
+  const funnel = funnels.find(item => item.id === order.funnelStage?.funnelId);
+  const currentWorkflow = funnel ? workflowForFunnel(funnel) : workflow;
+  const currentStage = order.funnelStageId ?? order.status;
 
   const currentAdmin = session?.login
     ? await prisma.adminUser.findUnique({
@@ -66,9 +74,10 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                 <div className="text-xs font-semibold uppercase tracking-[0.22em] text-blue-400">Заявка</div>
                 <h1 className="mt-2 text-4xl font-bold sm:text-5xl">{order.publicId}</h1>
                 <p className="mt-2 text-sm text-white/45">Создана: {formatAdminDate(order.createdAt)}</p>
+                <p className="mt-1 text-sm text-white/55">Воронка · {funnel?.name ?? "Основная"}</p>
               </div>
-              <span className={`rounded-full border px-4 py-2 text-sm ${getOrderStatusClass(order.status, workflow, order.deliveryType)}`}>
-                {getOrderStatusLabel(order.status, order.deliveryType, workflow)}
+              <span className={`rounded-full border px-4 py-2 text-sm ${getOrderStatusClass(currentStage, currentWorkflow, order.deliveryType)}`}>
+                {getOrderStatusLabel(currentStage, order.deliveryType, currentWorkflow)}
               </span>
             </div>
 
@@ -113,6 +122,8 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
                 Открыть существующий чат {order.supportRequests[0].publicId}
               </Link>
             ) : null}
+            <div className="mt-4"><OrderFunnelTransfer key={currentStage} order={{ id: order.id, status: currentStage, orderStatus: order.status, deliveryType: order.deliveryType, funnelId: funnel?.id ?? standardFunnel }}
+              funnels={funnels} standardWorkflow={workflow} /></div>
           </div>
         </section>
 
@@ -122,7 +133,7 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
             customers={options.customers}
             positions={options.positions}
             staff={options.staff}
-            workflow={workflow}
+            workflow={currentWorkflow}
             defaultAssigneeId={currentAdmin?.id || ""}
             defaultAssigneeName={currentAdmin?.name || currentAdmin?.login || session?.name || session?.login || ""}
             initialOrder={{
@@ -136,7 +147,8 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
               pickupPoint: order.pickupPoint,
               paymentMethod: order.paymentMethod,
               deliveryFee: order.deliveryFee, deliveryCarrier: order.deliveryCarrier, deliveryZone: order.deliveryZone,
-              status: order.status,
+              status: currentStage,
+              funnelStageId: order.funnelStageId,
               comment: order.comment,
               managerComment: order.managerComment,
               assignedToId: order.assignedToId || "",

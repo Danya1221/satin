@@ -103,9 +103,18 @@ export async function POST(request: Request) {
     const workflow = await getOrderWorkflowSettings();
     const requestedStatus = normalizeText(body.status);
     const availableStatuses = getStatusesForDelivery(deliveryType, workflow);
-    const status = availableStatuses.some((item) => item.id === requestedStatus && item.active)
+    const legacyStatus = availableStatuses.some((item) => item.id === requestedStatus && item.active)
       ? requestedStatus
       : getDefaultOrderStatus(deliveryType, workflow);
+    const funnelId = normalizeText(body.funnelId);
+    const stage = funnelId ? await prisma.orderFunnelStage.findFirst({
+      where: { id: requestedStatus, funnelId, active: true },
+      select: { id: true, orderStatus: true, label: true },
+    }) : null;
+    if (funnelId && !stage) {
+      return NextResponse.json({ error: "Выберите активный этап воронки." }, { status: 400 });
+    }
+    const status = stage?.orderStatus ?? legacyStatus;
     const address = normalizeText(body.address);
     const pickupPoint = normalizeText(body.pickupPoint);
     const paymentMethod = normalizeText(body.paymentMethod) || "cash";
@@ -176,6 +185,7 @@ export async function POST(request: Request) {
         discountTotal: 0,
         total: total + (deliveryFee ?? 0),
         status,
+        ...(stage && { funnelStageId: stage.id }),
         comment,
         managerComment,
         assignedToId: assignee?.id,

@@ -6,6 +6,8 @@ import { OrderEditorForm } from "@/components/admin/order-editor-form";
 import { getAdminOrder, getOrderEditorOptions } from "@/lib/admin-orders-db";
 import { getAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { getOrderFunnel } from "@/lib/order-funnels-db";
+import { workflowForFunnel } from "@/lib/order-funnels";
 import { getOrderWorkflowSettings } from "@/lib/order-workflow-db";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +26,7 @@ export default async function EditAdminOrderPage({
   ]);
 
   if (!order) notFound();
+  const funnel = order.funnelStage ? await getOrderFunnel(order.funnelStage.funnelId) : null;
 
   const currentAdmin = session?.login
     ? await prisma.adminUser.findUnique({
@@ -41,7 +44,7 @@ export default async function EditAdminOrderPage({
             customers={options.customers}
             positions={options.positions}
             staff={options.staff}
-            workflow={workflow}
+            workflow={funnel ? workflowForFunnel(funnel) : workflow}
             initialOrder={{
               publicId: order.publicId,
               customerId: order.customerId || "",
@@ -53,7 +56,8 @@ export default async function EditAdminOrderPage({
               pickupPoint: order.pickupPoint,
               paymentMethod: order.paymentMethod,
               deliveryFee: order.deliveryFee, deliveryCarrier: order.deliveryCarrier, deliveryZone: order.deliveryZone,
-              status: order.status,
+              status: order.funnelStageId ?? order.status,
+              funnelStageId: order.funnelStageId,
               comment: order.comment,
               managerComment: order.managerComment,
               assignedToId: order.assignedToId || "",

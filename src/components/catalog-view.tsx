@@ -214,6 +214,10 @@ function getProductSortOrder(product: ProductModel) {
  return Number.isFinite(order) ? order : 100;
 }
 
+const smartphoneBrandOrder = new Map([
+ ["apple", 0], ["samsung", 1], ["xiaomi", 2], ["poco", 3],
+]);
+
 function sortProductModels(items: ProductModel[], sortMode: SortMode) {
  return [...items].sort((a, b) => {
  if (sortMode === "price_asc") {
@@ -979,13 +983,27 @@ export function CatalogView({
  brand,
  sortProductModels(brandProducts, sortMode),
  ] as [string, ProductModel[]])
- .sort(([, aProducts], [, bProducts]) => {
+ .sort(([aBrand, aProducts], [bBrand, bProducts]) => {
+ if (selectedCategoryId === "smartphones") {
+ const priority = (brand: string) => smartphoneBrandOrder.get(brand.trim().toLowerCase()) ?? smartphoneBrandOrder.size;
+ const priorityDifference = priority(aBrand) - priority(bBrand);
+ if (priorityDifference) return priorityDifference;
+ }
+
  const aOrder = Math.min(...aProducts.map(getProductSortOrder));
  const bOrder = Math.min(...bProducts.map(getProductSortOrder));
 
  return aOrder - bOrder;
  });
- }, [sortMode, visibleModelProducts]);
+ }, [selectedCategoryId, sortMode, visibleModelProducts]);
+
+ const brandPageSlugs = useMemo(() => {
+ const products = selectedCategoryId === "smartphones"
+ ? productsByBrand.flatMap(([, brandProducts]) => brandProducts)
+ : sortedVisibleModelProducts;
+ const limit = site?.catalog?.showLoadMore === false ? undefined : pageLimit;
+ return new Set(products.slice(0, limit).map(product => product.slug));
+ }, [selectedCategoryId, productsByBrand, sortedVisibleModelProducts, site?.catalog?.showLoadMore, pageLimit]);
 
  const hasSpecificationFilters = Boolean(
  selectedModelSlug ||
@@ -1467,7 +1485,7 @@ export function CatalogView({
  ) : sortedVisibleModelProducts.length > 0 ? (
  <div style={{ "--catalog-columns": Math.max(2, Math.min(5, Number(content.settings("catalog-grid").columns) || 4)) } as CSSProperties}>
  {site?.catalog?.showBrandRows !== false ? productsByBrand.map(([brand, brandProducts]) => {
- const visible = brandProducts.filter(product => sortedVisibleModelProducts.slice(0, site?.catalog?.showLoadMore === false ? undefined : pageLimit).some(item => item.slug === product.slug));
+ const visible = brandProducts.filter(product => brandPageSlugs.has(product.slug));
  return visible.length ? (
  <section className="store-section studio-catalog-brand-group" key={brand}>
  {!selectedBrand && <h2 className="studio-catalog-brand-heading text-2xl font-bold mb-5">

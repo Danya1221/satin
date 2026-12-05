@@ -4,6 +4,9 @@ import Form from "next/form";
 import { OrderBoard } from "@/components/admin/order-board";
 import { StoreIcon } from "@/components/store-icon";
 import "./orders-workspace.css";
+import "./order-funnels.css";
+import { getOrderFunnels } from "@/lib/order-funnels-db";
+import { standardFunnel, workflowForFunnel } from "@/lib/order-funnels";
 import { canAccessAdminSection } from "@/lib/admin-access";
 import { getAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -19,6 +22,7 @@ import {
   getCombinedOrderStatuses,
   getOrderStatusClass,
   getOrderStatusLabel,
+  getOrderStatusOptions,
   type OrderWorkflowSettings,
 } from "@/lib/order-status";
 
@@ -35,6 +39,7 @@ type SearchParams = {
   date?: string | string[];
   responsible?: string | string[];
   view?: string | string[];
+  funnel?: string | string[];
 };
 
 type AdminOrdersPageProps = {
@@ -106,7 +111,8 @@ function orderMatchesBaseFilters(
       order.pickupPoint,
       order.assignedToName,
       getDeliveryLabel(order.deliveryType),
-      getOrderStatusLabel(order.status, order.deliveryType, workflow),
+      order.funnelStage?.label ?? getOrderStatusLabel(order.status, order.deliveryType, workflow),
+      order.funnelStage?.funnel.name,
       itemsText,
     ]
       .join(" ")
@@ -126,34 +132,13 @@ function orderMatchesBaseFilters(
   return true;
 }
 
-function orderMatchesStatus(
-  order: Awaited<ReturnType<typeof getAdminOrders>>[number],
-  status: OrderStatusFilter,
-) {
-  if (status === "all") {
-    return true;
-  }
-
-  return order.status === status;
-}
-
-function getTabCount(
-  orders: Awaited<ReturnType<typeof getAdminOrders>>,
-  status: OrderStatusFilter,
-) {
-  if (status === "all") {
-    return orders.length;
-  }
-
-  return orders.filter((order) => order.status === status).length;
-}
-
 function createOrdersHref(params: {
   query: string;
   status: OrderStatusFilter;
   date: DateFilter;
   responsible: ResponsibleFilter;
   view?: OrderView;
+  funnel?: string;
 }) {
   const queryParams = new URLSearchParams();
 
@@ -162,6 +147,7 @@ function createOrdersHref(params: {
   }
 
   if (params.view === "board") queryParams.set("view", "board");
+  if (params.funnel) queryParams.set("funnel", params.funnel);
   if (params.status !== "all" && params.view !== "board") {
     queryParams.set("status", params.status);
   }
@@ -180,11 +166,12 @@ export default async function AdminOrdersPage({
   searchParams,
 }: AdminOrdersPageProps) {
   const rawParams = (await searchParams) ?? {};
-  const [allOrders, metrics, session, workflow] = await Promise.all([
+  const [allOrders, metrics, session, workflow, funnels] = await Promise.all([
     getAdminOrders(),
     getOrderMetrics(),
     getAuthSession(),
     getOrderWorkflowSettings(),
+    getOrderFunnels(),
   ]);
   const currentAdmin = session?.login
     ? await prisma.adminUser.findUnique({
@@ -193,18 +180,27 @@ export default async function AdminOrdersPage({
       })
     : null;
 
-  const configuredStatuses = getCombinedOrderStatuses(workflow);
-  const statusTabs: Array<{ label: string; value: string }> = [
-    { label: "Все", value: "all" },
-    ...configuredStatuses,
-  ];
   const view: OrderView = readParam(rawParams.view) === "board" ? "board" : "list";
+  const requestedFunnel = readParam(rawParams.funnel);
+  const legacyFunnel = [standardFunnel, "courier", "pickup"].find(value => value === requestedFunnel);
+  const customFunnel = funnels.find(funnel => funnel.id === requestedFunnel);
+  const selectedFunnel = customFunnel?.id ?? legacyFunnel ?? (view === "board" ? standardFunnel : "");
+  const deliveryKind = legacyFunnel === "pickup" || legacyFunnel === "courier" ? legacyFunnel : undefined;
+  const boardWorkflow = customFunnel ? workflowForFunnel(customFunnel) : workflow;
+  const configuredStatuses = deliveryKind
+    ? getOrderStatusOptions(deliveryKind, boardWorkflow)
+    : getCombinedOrderStatuses(boardWorkflow);
+  const statusTabs = [{ label: "Все", value: "all" }, ...configuredStatuses];
   const requestedStatus = view === "board" ? "all" : readParam(rawParams.status);
-  const selectedStatus = configuredStatuses.some(
-    (status) => status.value === requestedStatus,
-  )
-    ? requestedStatus
-    : "all";
+  const selectedStatus = configuredStatuses.some(status => status.value === requestedStatus) ? requestedStatus : "all";
+  const funnelChoices = [
+    ...(view === "list" ? [{ id: "", name: "Все заказы" }] : []),
+    { id: standardFunnel, name: "Основная" },
+    { id: "courier", name: "Курьер" },
+    { id: "pickup", name: "Самовывоз" },
+    ...funnels,
+  ];
+  const statusForFilter = (order: (typeof allOrders)[number]) => customFunnel ? order.funnelStage?.id : order.status;
   const canManageOrderSettings = canAccessAdminSection(
     session,
     "order-settings",
@@ -228,6 +224,10 @@ export default async function AdminOrdersPage({
   );
 
   const responsibleOrders = baseFilteredOrders.filter((order) => {
+    if (customFunnel && order.funnelStage?.funnelId !== customFunnel.id) return false;
+    if (legacyFunnel || (view === "board" && !customFunnel)) {
+      if (order.funnelStage || (deliveryKind && deliveryKind !== order.deliveryType)) return false;
+    }
     if (selectedResponsible === "unassigned") return !order.assignedToId;
     if (selectedResponsible === "mine")
       return Boolean(
@@ -236,10 +236,10 @@ export default async function AdminOrdersPage({
     return true;
   });
   const orders = responsibleOrders.filter((order) =>
-    orderMatchesStatus(order, selectedStatus),
+    selectedStatus === "all" || statusForFilter(order) === selectedStatus,
   );
 
-  const filters = { query: searchQuery, status: selectedStatus, date: selectedDate, responsible: selectedResponsible };
+  const filters = { query: searchQuery, status: selectedStatus, date: selectedDate, responsible: selectedResponsible, funnel: selectedFunnel };
   const listColumns = ["Заявка", "Клиент", "Товары", "Сумма", "Получение", "Статус", "Ответственный"];
 
   return (
@@ -248,9 +248,9 @@ export default async function AdminOrdersPage({
         <section className="admin-page-heading admin-orders-heading" aria-labelledby="orders-title">
           <div><h1 id="orders-title">Заказы</h1><p>Найдите заказ, назначьте ответственного или поменяйте статус на доске.</p></div>
           <div className="admin-orders-heading-actions">
-            {canManageOrderSettings && <Link href="/nz-console/orders/settings" className="admin-secondary-button">Статусы заказов</Link>}
+            {canManageOrderSettings && <Link href="/nz-console/orders/settings" className="admin-secondary-button">Воронки и этапы</Link>}
             <Link href="/catalog" className="admin-secondary-button">Создать через витрину</Link>
-            <Link href="/nz-console/orders/new" className="admin-primary-button"><StoreIcon name="plus" />Создать заказ</Link>
+            <Link href={customFunnel ? `/nz-console/orders/new?funnel=${customFunnel.id}` : "/nz-console/orders/new"} className="admin-primary-button"><StoreIcon name="plus" />Создать заказ</Link>
           </div>
         </section>
 
@@ -270,7 +270,14 @@ export default async function AdminOrdersPage({
             <span className="admin-orders-result-count">Найдено {orders.length}</span>
           </div>
 
+          <nav className="admin-funnel-switch" aria-label="Воронки заказов">
+            {funnelChoices.map(funnel => (
+              <Link key={funnel.id} href={createOrdersHref({ ...filters, view, funnel: funnel.id, status: "all" })}
+                aria-current={funnel.id === selectedFunnel ? "page" : undefined} prefetch={false}>{funnel.name}</Link>
+            ))}
+          </nav>
           <Form className="admin-orders-filter" action="/nz-console/orders" prefetch={false} key={createOrdersHref({ ...filters, view })}>
+            {selectedFunnel && <input type="hidden" name="funnel" value={selectedFunnel} />}
             {view === "board" ? <input type="hidden" name="view" value="board" /> : <input type="hidden" name="status" value={selectedStatus} />}
             <label className="admin-orders-search">
               <span className="sr-only">Поиск по заявкам</span>
@@ -287,13 +294,13 @@ export default async function AdminOrdersPage({
             </select>
             <button type="submit" className="admin-primary-button">Применить</button>
             {(searchQuery || selectedStatus !== "all" || selectedDate !== "all" || selectedResponsible !== "all") && (
-              <Link href={createOrdersHref({ query: "", status: "all", date: "all", responsible: "all", view })} className="admin-orders-reset" prefetch={false}>Сбросить</Link>
+              <Link href={createOrdersHref({ query: "", status: "all", date: "all", responsible: "all", view, funnel: selectedFunnel })} className="admin-orders-reset" prefetch={false}>Сбросить</Link>
             )}
           </Form>
         </section>
 
         {view === "board" ? (
-          <OrderBoard workflow={workflow} orders={orders.map(order => ({
+          <OrderBoard key={selectedFunnel} workflow={boardWorkflow} standardWorkflow={workflow} deliveryKind={deliveryKind} funnels={funnels} orders={orders.map(order => ({
             id: order.id,
             number: order.publicId,
             date: formatAdminDate(order.createdAt),
@@ -304,14 +311,16 @@ export default async function AdminOrdersPage({
             delivery: getDeliveryLabel(order.deliveryType),
             deliveryType: order.deliveryType,
             assignedTo: order.assignedToName,
-            status: order.status,
+            status: order.funnelStage?.id ?? order.status,
+            orderStatus: order.status,
+            funnelId: order.funnelStage?.funnelId ?? standardFunnel,
           }))} />
         ) : (
           <>
             <nav className="admin-order-filters" aria-label="Фильтр по статусу">
               {statusTabs.map(tab => (
                 <Link key={tab.value} href={createOrdersHref({ ...filters, status: tab.value })} prefetch={false} aria-current={tab.value === selectedStatus ? "page" : undefined}>
-                  {tab.label}<span>{getTabCount(responsibleOrders, tab.value)}</span>
+                  {tab.label}<span>{tab.value === "all" ? responsibleOrders.length : responsibleOrders.filter(order => statusForFilter(order) === tab.value).length}</span>
                 </Link>
               ))}
             </nav>
@@ -325,7 +334,7 @@ export default async function AdminOrdersPage({
                   <div><strong>{order.items.map(item => `${item.title} × ${item.quantity}`).join(", ") || "Без товаров"}</strong>{order.items[0]?.sku && <small>{order.items[0].sku}</small>}</div>
                   <div><span className="admin-narrow-label">Сумма</span><strong>{formatAdminPrice(order.total)}</strong></div>
                   <div><span className="admin-narrow-label">Получение</span>{getDeliveryLabel(order.deliveryType)}</div>
-                  <div><span className={`inline-flex rounded-full border px-3 py-1 text-xs ${getOrderStatusClass(order.status, workflow, order.deliveryType)}`}>{getOrderStatusLabel(order.status, order.deliveryType, workflow)}</span></div>
+                  <div><span className={`inline-flex rounded-full border px-3 py-1 text-xs ${getOrderStatusClass(order.status, workflow, order.deliveryType)}`}>{order.funnelStage?.label ?? getOrderStatusLabel(order.status, order.deliveryType, workflow)}</span>{order.funnelStage && <small>{order.funnelStage.funnel.name}</small>}</div>
                   <div><span className="admin-narrow-label">Ответственный</span>{order.assignedToName || "Не назначен"}</div>
                 </article>
               ))}

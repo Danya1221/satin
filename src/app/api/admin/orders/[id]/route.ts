@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { canAccessAdminSection } from "@/lib/admin-access";
 import { getAuthSession } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { standardFunnel } from "@/lib/order-funnels";
 import { getOrderWorkflowSettings } from "@/lib/order-workflow-db";
 import {
   getDefaultOrderStatus,
@@ -30,6 +31,8 @@ type UpdateBody = {
   paymentMethod?: unknown;
   status?: unknown;
   expectedStatus?: unknown;
+  expectedFunnelStageId?: unknown;
+  moveToFunnel?: unknown;
   comment?: unknown;
   managerComment?: unknown;
   items?: unknown;
@@ -107,41 +110,69 @@ export async function PATCH(
     const body = (await request.json()) as UpdateBody;
     const isFullEdit = Array.isArray(body.items);
 
-    const order = await prisma.order.findFirst({
+    const foundOrder = await prisma.order.findFirst({
       where: { OR: [{ id }, { publicId: id }] },
+      include: { funnelStage: { include: { funnel: { select: { name: true } } } } },
     });
 
-    if (!order) {
+    if (!foundOrder) {
       return NextResponse.json({ ok: false, error: "Заявка не найдена." }, { status: 404 });
     }
+    const order = foundOrder;
 
     const workflow = await getOrderWorkflowSettings();
     const adminName = currentAdmin?.name || currentAdmin?.login || session.name || session.login || "Менеджер";
-    if (body.expectedStatus !== undefined) {
-      const requestedStatus = normalizeText(body.status);
-      if (body.expectedStatus !== order.status) {
-        return NextResponse.json({ error: "Статус уже изменился. Доска будет обновлена." }, { status: 409 });
-      }
-      const options = getStatusesForDelivery(order.deliveryType, workflow);
-      if (!options.some(option => option.id === requestedStatus && option.active)) {
-        return NextResponse.json({ error: "Этот статус недоступен для способа получения заявки." }, { status: 400 });
-      }
-      if (requestedStatus === order.status) return NextResponse.json({ ok: true, status: order.status });
+    const previousStage = order.funnelStage;
+    const previousStatus = previousStage?.id ?? order.status;
+    const previousLabel = previousStage?.label ?? getOrderStatusLabel(order.status, order.deliveryType, workflow);
+    const orderVersion = { id: order.id, status: order.status, deliveryType: order.deliveryType, funnelStageId: order.funnelStageId ?? null };
 
-      const updated = await prisma.order.update({
-        where: { id: order.id, status: order.status, deliveryType: order.deliveryType },
+    if (body.expectedStatus !== undefined || body.moveToFunnel !== undefined) {
+      if (body.expectedStatus !== previousStatus) {
+        return NextResponse.json({ error: "Заказ уже перемещён. Доска будет обновлена." }, { status: 409 });
+      }
+
+      const requestedStatus = normalizeText(body.status);
+      const sourceFunnel = previousStage?.funnelId ?? standardFunnel;
+      const targetFunnel = body.moveToFunnel === undefined ? sourceFunnel : normalizeText(body.moveToFunnel);
+      if (requestedStatus === previousStatus && targetFunnel === sourceFunnel) {
+        return NextResponse.json({ ok: true, status: previousStatus });
+      }
+
+      const target = targetFunnel === standardFunnel ? null : await prisma.orderFunnelStage.findFirst({
+        where: { id: requestedStatus, funnelId: targetFunnel, active: true },
+        include: { funnel: { select: { name: true } } },
+      });
+      const standardAvailable = targetFunnel === standardFunnel &&
+        getStatusesForDelivery(order.deliveryType, workflow).some(option => option.id === requestedStatus && option.active);
+      if (!target && !standardAvailable) {
+        return NextResponse.json({ error: "Этот этап недоступен. Выберите другой." }, { status: 400 });
+      }
+
+      const nextLabel = target?.label ?? getOrderStatusLabel(requestedStatus, order.deliveryType, workflow);
+      const movedToOtherFunnel = targetFunnel !== sourceFunnel;
+      const from = movedToOtherFunnel ? `${previousStage?.funnel.name ?? "Основная"} / ${previousLabel}` : previousLabel;
+      const to = movedToOtherFunnel ? `${target?.funnel.name ?? "Основная"} / ${nextLabel}` : nextLabel;
+
+      await prisma.order.update({
+        where: orderVersion,
         data: {
-          status: requestedStatus,
+          status: target?.orderStatus ?? requestedStatus,
+          ...(previousStage || target ? { funnelStageId: target?.id ?? null } : {}),
           changes: { create: {
             adminId: currentAdmin?.id,
             adminName,
-            action: "Изменён статус заявки",
-            details: `Статус: ${getOrderStatusLabel(order.status, order.deliveryType, workflow)} → ${getOrderStatusLabel(requestedStatus, order.deliveryType, workflow)}`,
+            action: movedToOtherFunnel ? "Заказ перемещён в другую воронку" : "Изменён статус заявки",
+            details: `Статус: ${from} → ${to}`,
           } },
         },
-        select: { status: true },
+        select: { id: true },
       });
-      return NextResponse.json({ ok: true, status: updated.status });
+      return NextResponse.json({ ok: true, status: requestedStatus });
+    }
+
+    if (body.expectedFunnelStageId !== undefined && body.expectedFunnelStageId !== (order.funnelStageId ?? null)) {
+      return NextResponse.json({ error: "Этап заказа изменился. Обновите страницу перед сохранением." }, { status: 409 });
     }
 
     const deliveryType =
@@ -153,18 +184,24 @@ export async function PATCH(
     const deliveryChanged = deliveryType !== order.deliveryType;
 
     const requestedStatus = normalizeText(body.status);
-    const availableStatuses = getStatusesForDelivery(deliveryType, workflow);
-    const requestedStatusExists = availableStatuses.some(
-      (status) => status.id === requestedStatus && status.active,
-    );
-
-    let nextStatus = requestedStatusExists ? requestedStatus : order.status;
-    const currentStatusExists = availableStatuses.some(
-      (status) => status.id === nextStatus && (status.active || status.id === order.status),
-    );
-
-    if ((deliveryChanged && workflow.resetStatusOnDeliveryChange) || !currentStatusExists) {
-      nextStatus = getDefaultOrderStatus(deliveryType, workflow);
+    let nextStatus = order.status;
+    let nextStage = previousStage;
+    if (previousStage) {
+      if (requestedStatus && requestedStatus !== previousStage.id) {
+        nextStage = await prisma.orderFunnelStage.findFirst({
+          where: { id: requestedStatus, funnelId: previousStage.funnelId, active: true },
+          include: { funnel: { select: { name: true } } },
+        });
+        if (!nextStage) return NextResponse.json({ error: "Этот этап больше недоступен. Обновите заказ." }, { status: 409 });
+        nextStatus = nextStage.orderStatus;
+      }
+    } else {
+      const available = getStatusesForDelivery(deliveryType, workflow);
+      if (available.some(status => status.id === requestedStatus && status.active)) nextStatus = requestedStatus;
+      const currentExists = available.some(status => status.id === nextStatus && (status.active || status.id === order.status));
+      if ((deliveryChanged && workflow.resetStatusOnDeliveryChange) || !currentExists) {
+        nextStatus = getDefaultOrderStatus(deliveryType, workflow);
+      }
     }
 
     const nextAddress =
@@ -197,35 +234,6 @@ export async function PATCH(
       );
     }
 
-    let customerId = order.customerId;
-    if (isFullEdit) {
-      const requestedCustomerId = normalizeText(body.customerId);
-      const existingCustomer = requestedCustomerId
-        ? await prisma.customer.findUnique({ where: { id: requestedCustomerId } })
-        : await prisma.customer.findFirst({ where: { phone } });
-      const nameParts = customerName.split(/\s+/).filter(Boolean);
-
-      const savedCustomer = existingCustomer
-        ? await prisma.customer.update({
-            where: { id: existingCustomer.id },
-            data: {
-              name: nameParts[0] || customerName,
-              lastName: nameParts.slice(1).join(" "),
-              phone,
-              email,
-            },
-          })
-        : await prisma.customer.create({
-            data: {
-              name: nameParts[0] || customerName,
-              lastName: nameParts.slice(1).join(" "),
-              phone,
-              email,
-            },
-          });
-
-      customerId = savedCustomer.id;
-    }
 
     const preparedItems = isFullEdit ? await prepareItems(body.items as DraftItem[]) : null;
     const subtotal = preparedItems
@@ -235,7 +243,7 @@ export async function PATCH(
     const deliveryFee = deliveryType === "pickup" ? 0 : isFullEdit && body.deliveryFee !== undefined ? body.deliveryFee === null || body.deliveryFee === "" ? null : Number(body.deliveryFee) : order.deliveryFee;
     if(deliveryFee !== null && (!Number.isSafeInteger(deliveryFee) || deliveryFee < 0 || deliveryFee > 1000000)) return NextResponse.json({error:"Проверьте стоимость доставки."},{status:400});
     const deliveryCarrier = deliveryType === "pickup" ? "pickup" : isFullEdit && body.deliveryCarrier !== undefined ? body.deliveryCarrier === "cdek" ? "cdek" : "courier" : order.deliveryCarrier === "cdek" ? "cdek" : "courier";
-    const statusChanged = nextStatus !== order.status;
+    const statusChanged = nextStatus !== order.status || nextStage?.id !== previousStage?.id;
     const details: string[] = [];
 
     if (deliveryChanged) {
@@ -246,77 +254,108 @@ export async function PATCH(
       );
     }
     if (statusChanged) {
-      details.push(
-        `Статус: ${getOrderStatusLabel(order.status, order.deliveryType, workflow)} → ${getOrderStatusLabel(
-          nextStatus,
-          deliveryType,
-          workflow,
-        )}`,
-      );
+      const nextLabel = nextStage?.label ?? getOrderStatusLabel(nextStatus, deliveryType, workflow);
+      details.push(`Статус: ${previousLabel} → ${nextLabel}`);
     }
     if (isFullEdit) {
       details.push(`Обновлены данные заявки и товары: ${preparedItems?.length ?? 0} поз.`);
     }
 
-    const updatedOrder = await prisma.order.update({
-      where: { id: order.id, ...(!isFullEdit && { status: order.status, deliveryType: order.deliveryType }) },
-      data: {
-        customerId,
-        customerName,
-        phone,
-        email,
-        status: nextStatus,
-        deliveryType,
-        deliveryFee, deliveryCarrier,
-        deliveryZone: deliveryType === "pickup" || deliveryCarrier !== order.deliveryCarrier ? "" : order.deliveryZone,
-        total: preparedItems ? subtotal + (deliveryFee ?? 0) : order.total - (order.deliveryFee ?? 0) + (deliveryFee ?? 0),
-        address: nextAddress,
-        pickupPoint: nextPickupPoint,
-        paymentMethod:
-          isFullEdit && normalizeText(body.paymentMethod)
-            ? normalizeText(body.paymentMethod)
-            : order.paymentMethod,
-        comment: typeof body.comment === "string" ? body.comment.trim() : order.comment,
-        managerComment:
-          isFullEdit && typeof body.managerComment === "string"
-            ? body.managerComment.trim()
-            : order.managerComment,
-        ...(preparedItems
-          ? {
-              subtotal,
-              statusDiscount: 0,
-              promoDiscount: 0,
-              promoCode: "",
-              discountTotal: 0,
-              total: subtotal + (deliveryFee ?? 0),
-              items: {
-                deleteMany: {},
-                create: preparedItems,
+    async function saveOrder(tx: Prisma.TransactionClient) {
+      let customerId = order.customerId;
+      if (isFullEdit) {
+        const requestedCustomerId = normalizeText(body.customerId);
+        const existingCustomer = requestedCustomerId
+          ? await tx.customer.findUnique({ where: { id: requestedCustomerId } })
+          : await tx.customer.findFirst({ where: { phone } });
+        const nameParts = customerName.split(/\s+/).filter(Boolean);
+
+        const savedCustomer = existingCustomer
+          ? await tx.customer.update({
+              where: { id: existingCustomer.id },
+              data: {
+                name: nameParts[0] || customerName,
+                lastName: nameParts.slice(1).join(" "),
+                phone,
+                email,
               },
-            }
-          : {}),
-        ...(statusChanged
-          ? {
-              assignedToId: currentAdmin?.id ?? order.assignedToId,
-              assignedToName: adminName,
-            }
-          : {}),
-        changes: {
-          create: {
-            adminId: currentAdmin?.id,
-            adminName,
-            action: statusChanged
-              ? "Изменён статус заявки"
-              : deliveryChanged
-                ? "Изменён способ получения"
-                : isFullEdit
-                  ? "Отредактирована заявка"
-                  : "Заявка обновлена",
-            details: details.join(". "),
+            })
+          : await tx.customer.create({
+              data: {
+                name: nameParts[0] || customerName,
+                lastName: nameParts.slice(1).join(" "),
+                phone,
+                email,
+              },
+            });
+
+        customerId = savedCustomer.id;
+      }
+
+
+      return tx.order.update({
+        where: orderVersion,
+        data: {
+          customerId,
+          customerName,
+          phone,
+          email,
+          status: nextStatus,
+          ...(nextStage && { funnelStageId: nextStage.id }),
+          deliveryType,
+          deliveryFee, deliveryCarrier,
+          deliveryZone: deliveryType === "pickup" || deliveryCarrier !== order.deliveryCarrier ? "" : order.deliveryZone,
+          total: preparedItems ? subtotal + (deliveryFee ?? 0) : order.total - (order.deliveryFee ?? 0) + (deliveryFee ?? 0),
+          address: nextAddress,
+          pickupPoint: nextPickupPoint,
+          paymentMethod:
+            isFullEdit && normalizeText(body.paymentMethod)
+              ? normalizeText(body.paymentMethod)
+              : order.paymentMethod,
+          comment: typeof body.comment === "string" ? body.comment.trim() : order.comment,
+          managerComment:
+            isFullEdit && typeof body.managerComment === "string"
+              ? body.managerComment.trim()
+              : order.managerComment,
+          ...(preparedItems
+            ? {
+                subtotal,
+                statusDiscount: 0,
+                promoDiscount: 0,
+                promoCode: "",
+                discountTotal: 0,
+                total: subtotal + (deliveryFee ?? 0),
+                items: {
+                  deleteMany: {},
+                  create: preparedItems,
+                },
+              }
+            : {}),
+          ...(statusChanged
+            ? {
+                assignedToId: currentAdmin?.id ?? order.assignedToId,
+                assignedToName: adminName,
+              }
+            : {}),
+          changes: {
+            create: {
+              adminId: currentAdmin?.id,
+              adminName,
+              action: statusChanged
+                ? "Изменён статус заявки"
+                : deliveryChanged
+                  ? "Изменён способ получения"
+                  : isFullEdit
+                    ? "Отредактирована заявка"
+                    : "Заявка обновлена",
+              details: details.join(". "),
+            },
           },
         },
-      },
-    });
+      });
+    }
+
+    const updatedOrder = isFullEdit ? await prisma.$transaction(saveOrder) : await saveOrder(prisma);
 
     return NextResponse.json({ ok: true, order: updatedOrder });
   } catch (error) {

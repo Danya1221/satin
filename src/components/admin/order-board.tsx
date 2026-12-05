@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { createPortal } from "react-dom";
+import { useCallback, useEffect, useRef, useState, useTransition, type PointerEvent } from "react";
+import { OrderFunnelTransfer } from "@/components/admin/order-funnel-transfer";
+import type { OrderFunnelChoice } from "@/lib/order-funnels";
 import {
   getCombinedOrderStatuses,
   getOrderStatusLabel,
@@ -22,29 +25,54 @@ export type OrderBoardCard = {
   deliveryType: string;
   assignedTo: string;
   status: string;
+  orderStatus: string;
+  funnelId: string;
+};
+
+type DragSession = {
+  pointerId: number;
+  order: OrderBoardCard;
+  startX: number;
+  startY: number;
+  x: number;
+  y: number;
+  started: boolean;
 };
 
 const cardsPerColumn = 20;
 
-export function OrderBoard({ orders, workflow }: { orders: OrderBoardCard[]; workflow: OrderWorkflowSettings }) {
+export function OrderBoard({ orders, workflow, standardWorkflow, deliveryKind, funnels }: {
+  orders: OrderBoardCard[];
+  workflow: OrderWorkflowSettings;
+  standardWorkflow: OrderWorkflowSettings;
+  deliveryKind?: "courier" | "pickup";
+  funnels: OrderFunnelChoice[];
+}) {
   const router = useRouter();
-  const [optimistic, setOptimistic] = useState<{ id: string; from: string; to: string } | null>(null);
+  const [optimistic, setOptimistic] = useState<{ id: string; from: string; to: string; leaving: boolean } | null>(null);
   const [refreshing, startTransition] = useTransition();
   const saving = useRef(false);
-  const [dragging, setDragging] = useState<OrderBoardCard | null>(null);
+  const [pending, setPending] = useState(false);
+  const [ghost, setGhost] = useState<{ order: OrderBoardCard; x: number; y: number } | null>(null);
   const [target, setTarget] = useState("");
   const [message, setMessage] = useState<{ text: string; error: boolean } | null>(null);
   const [limits, setLimits] = useState<Record<string, number>>({});
+  const board = useRef<HTMLDivElement>(null);
+  const drag = useRef<DragSession | null>(null);
+  const frame = useRef<number | null>(null);
+  const busy = pending || refreshing;
 
-  const columns = new Map(getCombinedOrderStatuses(workflow).map(({ value, label }) => {
-    const stages = [workflow.courierStatuses, workflow.pickupStatuses]
-      .map(statuses => statuses.find(status => status.active && status.id === value))
-      .filter(status => status !== undefined);
-    return [value, { label: [...new Set(stages.map(status => status.label))].join(" / ") || label, color: stages[0]?.color ?? "gray", cards: [] as OrderBoardCard[] }];
+  const statuses = deliveryKind ? getOrderStatusOptions(deliveryKind, workflow) : getCombinedOrderStatuses(workflow);
+  const columns = new Map(statuses.map(({ value, label }) => {
+    const lists = deliveryKind === "pickup" ? [workflow.pickupStatuses] : deliveryKind === "courier" ? [workflow.courierStatuses] : [workflow.courierStatuses, workflow.pickupStatuses];
+    const stages = lists.flatMap(stages => stages.filter(stage => stage.active && stage.id === value));
+    return [value, { label: [...new Set(stages.map(stage => stage.label))].join(" / ") || label, color: stages[0]?.color ?? "gray", cards: [] as OrderBoardCard[] }];
   }));
 
   for (const order of orders) {
-    const status = optimistic?.id === order.id && optimistic.from === order.status ? optimistic.to : order.status;
+    const changed = optimistic?.id === order.id && optimistic.from === order.status ? optimistic : null;
+    if (changed?.leaving) continue;
+    const status = changed?.to ?? order.status;
     if (!columns.has(status)) {
       columns.set(status, { label: getOrderStatusLabel(status, order.deliveryType, workflow), color: "gray", cards: [] });
     }
@@ -55,87 +83,150 @@ export function OrderBoard({ orders, workflow }: { orders: OrderBoardCard[]; wor
     return order.status !== status && getOrderStatusOptions(order.deliveryType, workflow).some(option => option.value === status);
   }
 
-  async function move(order: OrderBoardCard, status: string) {
-    if (saving.current || refreshing || !canMove(order, status)) return;
+  async function move(order: OrderBoardCard, status: string, destination?: string) {
+    if (saving.current || refreshing || (!destination && !canMove(order, status))) return false;
     saving.current = true;
-    setOptimistic({ id: order.id, from: order.status, to: status });
+    setPending(true);
+    if (!destination) setOptimistic({ id: order.id, from: order.status, to: status, leaving: false });
     setMessage(null);
     try {
       const response = await fetch(`/api/admin/orders/${encodeURIComponent(order.id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status, expectedStatus: order.status }),
+        body: JSON.stringify({ status, expectedStatus: order.status, ...(destination && { moveToFunnel: destination }) }),
       });
-      const result = await response.json() as { ok?: boolean; status?: string; error?: string };
-      if (!response.ok || !result.ok || result.status !== status) {
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result?.ok || result.status !== status) {
         if (response.status === 409) startTransition(() => router.refresh());
-        throw new Error(result.error || "Не удалось изменить статус.");
+        throw new Error(result?.error || "Не удалось изменить этап.");
       }
-      setMessage({ text: `${order.number} · ${getOrderStatusLabel(status, order.deliveryType, workflow)}`, error: false });
+      if (destination) setOptimistic({ id: order.id, from: order.status, to: status, leaving: true });
+      const label = destination
+        ? `Заказ ${order.number} перемещён в другую воронку.`
+        : `${order.number} · ${getOrderStatusLabel(status, order.deliveryType, workflow)}`;
+      setMessage({ text: label, error: false });
       startTransition(() => router.refresh());
+      return true;
     } catch (error) {
       setOptimistic(null);
-      setMessage({ text: error instanceof Error ? error.message : "Не удалось изменить статус.", error: true });
+      setMessage({ text: error instanceof Error ? error.message : "Не удалось изменить этап.", error: true });
+      return false;
     } finally {
       saving.current = false;
+      setPending(false);
     }
   }
 
-  // The freshly loaded server state takes over after the status has been confirmed.
-  if (optimistic && !saving.current && !refreshing && orders.find(order => order.id === optimistic.id)?.status !== optimistic.from) {
+  if (optimistic && !busy && orders.find(order => order.id === optimistic.id)?.status !== optimistic.from) {
     setOptimistic(null);
   }
+
+  function columnAt(x: number, y: number) {
+    const column = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-board-column]");
+    return column && board.current?.contains(column) ? column.dataset.boardColumn ?? "" : "";
+  }
+
+  const clearDrag = useCallback(() => {
+    drag.current = null;
+    if (frame.current !== null) cancelAnimationFrame(frame.current);
+    frame.current = null;
+    setTarget("");
+    setGhost(null);
+  }, []);
+
+  useEffect(() => {
+    function escape(event: KeyboardEvent) {
+      if (event.key === "Escape" && drag.current) clearDrag();
+    }
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      if (frame.current !== null) cancelAnimationFrame(frame.current);
+    };
+  }, [clearDrag]);
+
+  function scrollAtEdge() {
+    frame.current = null;
+    const active = drag.current;
+    const container = board.current;
+    if (!active?.started || !container) return;
+    const rect = container.getBoundingClientRect();
+    const edge = Math.min(56, rect.width / 5);
+    const shift = active.x > rect.right - edge ? 12 : active.x < rect.left + edge ? -12 : 0;
+    if (!shift || active.y < rect.top || active.y > rect.bottom) return;
+    const before = container.scrollLeft;
+    container.scrollLeft += shift;
+    if (before === container.scrollLeft) return;
+    setTarget(columnAt(active.x, active.y));
+    frame.current = requestAnimationFrame(scrollAtEdge);
+  }
+
+  function begin(event: PointerEvent<HTMLElement>, order: OrderBoardCard) {
+    if (busy || saving.current || drag.current || !event.isPrimary || event.button !== 0 || !(event.target instanceof Element)) return;
+    if (event.target.closest("a, button, select, input, summary, fieldset")) return;
+    if (event.pointerType === "touch" && !event.target.closest(".admin-board-grip")) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { order, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, x: event.clientX, y: event.clientY, started: false };
+  }
+
+  function update(event: PointerEvent<HTMLElement>) {
+    const active = drag.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    active.x = event.clientX;
+    active.y = event.clientY;
+    if (!active.started && Math.hypot(active.x - active.startX, active.y - active.startY) < 6) return;
+    active.started = true;
+    setGhost({ order: active.order, x: active.x, y: active.y });
+    setTarget(columnAt(active.x, active.y));
+    if (frame.current === null) frame.current = requestAnimationFrame(scrollAtEdge);
+  }
+
+  function drop(event: PointerEvent<HTMLElement>) {
+    const active = drag.current;
+    if (!active || active.pointerId !== event.pointerId) return;
+    const status = active.started ? columnAt(event.clientX, event.clientY) : "";
+    clearDrag();
+    if (status && canMove(active.order, status)) void move(active.order, status);
+  }
+
+  const previewHost = ghost ? board.current?.closest(".admin-app") : null;
 
   return (
     <section aria-label="Доска заявок">
       <div className="admin-board-feedback" aria-live="polite" data-error={message?.error || undefined}>
-        {message?.text || (optimistic && saving.current ? "Сохраняем статус…" : `${orders.length} заявок по фильтрам`)}
+        {message?.text || (pending ? "Сохраняем изменения…" : `Заказов по фильтрам · ${orders.length}`)}
       </div>
-      <div className="admin-order-board" tabIndex={0} role="region" aria-label="Столбцы статусов">
+      {orders.length > 0 && <p className="admin-board-hint">Перетащите карточку в другой столбец. На телефоне потяните за ⠿ или выберите этап в списке.</p>}
+      <div className="admin-order-board" ref={board} data-board-dragging={!!ghost || undefined} tabIndex={0} role="region" aria-label="Столбцы статусов">
         {[...columns].map(([status, column]) => {
-          const canDrop = dragging !== null && canMove(dragging, status);
+          const canDrop = !!ghost && canMove(ghost.order, status);
           const limit = limits[status] ?? cardsPerColumn;
           return (
-            <section key={status} className="admin-board-column" aria-label={column.label} data-target={canDrop && target === status || undefined} onDragOver={event => {
-              if (!canDrop || saving.current) return;
-              event.preventDefault();
-              event.dataTransfer.dropEffect = "move";
-              setTarget(status);
-            }} onDragLeave={event => {
-              if (!(event.relatedTarget instanceof Node) || !event.currentTarget.contains(event.relatedTarget)) setTarget(current => current === status ? "" : current);
-            }} onDrop={event => {
-              if (!canDrop) return;
-              event.preventDefault();
-              setDragging(null);
-              setTarget("");
-              if (dragging) void move(dragging, status);
-            }}>
+            <section key={status} className="admin-board-column" aria-label={column.label} data-board-column={status} data-target={canDrop && target === status || undefined}>
               <header className="admin-board-column-head">
                 <span className="admin-board-dot" data-color={column.color} />
                 <h2>{column.label}</h2>
                 <span className="admin-board-count">{column.cards.length}</span>
               </header>
-              {column.cards.length === 0 && <p className="admin-board-empty">{canDrop ? "Переместить сюда" : "Заявок нет"}</p>}
+              {column.cards.length === 0 && <p className="admin-board-empty">{canDrop ? "Переместить сюда" : "Заказов нет"}</p>}
               {column.cards.slice(0, limit).map(order => (
-                <article className="admin-board-card" key={order.id} data-dragging={dragging?.id === order.id || undefined}>
+                <article className="admin-board-card" key={order.id} data-dragging={ghost?.order.id === order.id || undefined}
+                  onPointerDown={event => begin(event, order)} onPointerMove={update} onPointerUp={drop}
+                  onPointerCancel={clearDrag} onLostPointerCapture={clearDrag}>
                   <div className="admin-board-card-top">
-                    <Link href={`/nz-console/orders/${encodeURIComponent(order.number)}`} prefetch={false}>{order.number}</Link>
-                    <span className="admin-board-grip" aria-hidden="true" draggable={!saving.current && !refreshing} onDragStart={event => {
-                      event.dataTransfer.setData("text/plain", order.id);
-                      event.dataTransfer.effectAllowed = "move";
-                      const card = event.currentTarget.closest("article");
-                      if (card) event.dataTransfer.setDragImage(card, 18, 18);
-                      setDragging(order);
-                    }} onDragEnd={() => { setDragging(null); setTarget(""); }}>⠿</span>
+                    <Link href={`/nz-console/orders/${encodeURIComponent(order.number)}`} prefetch={false} draggable={false}>{order.number}</Link>
+                    <span className="admin-board-grip" aria-hidden="true">⠿</span>
                   </div>
                   <strong className="admin-board-customer">{order.customer}</strong>
                   <p className="admin-board-item">{order.item}{order.additionalItems > 0 && <small>Ещё {order.additionalItems}</small>}</p>
                   <div className="admin-board-card-meta"><strong>{order.total}</strong><time>{order.date}</time></div>
                   <div className="admin-board-card-details"><span>{order.delivery}</span><span>{order.assignedTo || "Без ответственного"}</span></div>
-                  <select aria-label={`Статус заявки ${order.number}`} value={order.status} disabled={saving.current || refreshing} onChange={event => void move(order, event.target.value)}>
-                    {getOrderStatusOptions(order.deliveryType, workflow, order.status).every(option => option.value !== order.status) && <option value={order.status}>{getOrderStatusLabel(order.status, order.deliveryType, workflow)}</option>}
-                    {getOrderStatusOptions(order.deliveryType, workflow, order.status).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+                  <select aria-label={`Статус заявки ${order.number}`} value={order.status} disabled={busy} onChange={event => void move(order, event.target.value)}>
+                    {getOrderStatusOptions(order.deliveryType, workflow).every(option => option.value !== order.status) && <option value={order.status}>{getOrderStatusLabel(order.status, order.deliveryType, workflow)}</option>}
+                    {getOrderStatusOptions(order.deliveryType, workflow).map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
                   </select>
+                  <OrderFunnelTransfer order={order} funnels={funnels} standardWorkflow={standardWorkflow} disabled={busy}
+                    onTransfer={(destination, stage) => move(order, stage, destination)} />
                 </article>
               ))}
               {column.cards.length > limit && <button className="admin-secondary-button admin-board-more" type="button" onClick={() => setLimits(values => ({ ...values, [status]: limit + cardsPerColumn }))}>Показать ещё {Math.min(cardsPerColumn, column.cards.length - limit)}</button>}
@@ -143,6 +234,7 @@ export function OrderBoard({ orders, workflow }: { orders: OrderBoardCard[]; wor
           );
         })}
       </div>
+      {ghost && previewHost && createPortal(<div className="admin-board-drag-preview" aria-hidden="true" style={{ left: ghost.x + 12, top: ghost.y + 12 }}><strong>{ghost.order.number}</strong> · {ghost.order.customer}</div>, previewHost)}
     </section>
   );
 }
