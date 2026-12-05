@@ -335,6 +335,25 @@ test('Desktop catalog keeps categories in the navigation until filters are opene
  assert(html.includes('от 29 ₽ до 49 ₽'));
 });
 
+test('Catalog visits reshuffle model cards and keep an explicit price sort', () => {
+ const { CatalogView } = require('../src/components/catalog-view.tsx');
+ const items = Array.from({ length: 8 }, (_, index) => ({
+  slug: `shuffle-${index}`, name: `Модель ${index}`, brand: 'Apple',
+  price: `${1000 * (index + 1)} ₽`, colors: [], images: [], sortOrder: index,
+ }));
+ const readCards = (seed, sort) => {
+  const html = render(React.createElement(CatalogView, {
+   productsData: items, initialShuffleSeed: seed, initialSort: sort,
+  }));
+  return [...html.matchAll(/href="\/product\/(shuffle-\d+)"/g)].map(match => match[1]);
+ };
+ const first = readCards(1);
+ assert.deepEqual(first, readCards(1));
+ assert.notDeepEqual(first, readCards(2));
+ assert.deepEqual(first.toSorted(), items.map(item => item.slug));
+ assert.deepEqual(readCards(2, 'price_desc'), items.map(item => item.slug).reverse());
+});
+
 test('Every catalog brand links to the full brand assortment and deep links render only that brand', () => {
  const {CatalogView}=require('../src/components/catalog-view.tsx');
  const category={id:'smartphones',slug:'smartphones',name:'Смартфоны',description:'',href:'/catalog/smartphones'};

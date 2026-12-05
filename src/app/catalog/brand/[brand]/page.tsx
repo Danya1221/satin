@@ -8,6 +8,7 @@ import { BrandProductGrid } from "@/components/catalog-studio";
 import { getPublicBrandProducts } from "@/lib/public-catalog-db";
 import { brandPath, brandSlug, decodeRouteSegment } from "@/lib/route-paths";
 import { noIndex, pageMetadata, seoQueryString } from "@/lib/store-seo";
+import { newCatalogShuffleSeed, shuffleCatalogItems } from "@/lib/catalog-order";
 
 type Props = {
   params: Promise<{ brand: string }>;
@@ -50,7 +51,7 @@ export default async function BrandPage({ params, searchParams }: Props) {
           <Link href="/catalog">Каталог</Link><span aria-hidden="true"> / </span><span aria-current="page">{name}</span>
         </nav>
         <div className="studio-catalog-heading mb-6"><h1>{name}</h1></div>
-        <BrandProductGrid products={products.map(({ slug, name, price, colors, brand, image, images, isNew }) => ({
+        <BrandProductGrid products={shuffleCatalogItems(products, newCatalogShuffleSeed()).map(({ slug, name, price, colors, brand, image, images, isNew }) => ({
           slug, name, price, colors, brand, image, images, isNew,
         }))} />
       </section>

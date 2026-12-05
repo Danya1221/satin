@@ -18,6 +18,7 @@ import { CatalogCategoryRail, catalogResultLabel, DesktopCatalogFilters, StudioC
 import { StoreIcon } from "@/components/store-icon";
 import { groupCatalogModelMatches } from "@/lib/catalog-model-matches";
 import { brandPath, categoryPath, decodeRouteSegment } from "@/lib/route-paths";
+import { newCatalogShuffleSeed, readCatalogSort, shuffleCatalogItems, type CatalogSort } from "@/lib/catalog-order";
 import { productImageTones } from "@/lib/product-image-candidates";
 import type { CSSProperties } from "react";
 import { ArrowIcon } from "@/components/arrow-icon";
@@ -35,6 +36,9 @@ type CategoryItem = {
 type CatalogViewProps = {
  categoryId?: string;
  initialBrand?: string;
+ initialSort?: CatalogSort;
+ initialOnlyPopular?: boolean;
+ initialShuffleSeed?: number;
  productsData?: CatalogProductBase[];
  positionsData?: ProductPosition[];
  categoriesData?: CategoryItem[];
@@ -71,9 +75,10 @@ type ColorOption = {
  hex: string;
 };
 
-type SortMode = "popular" | "price_asc" | "price_desc" | "new";
+type SortMode = CatalogSort;
 
 const sortModeLabels: Record<SortMode, string> = {
+ random: "случайный порядок",
  popular: "популярные",
  price_asc: "сначала дешевле",
  price_desc: "сначала дороже",
@@ -81,6 +86,11 @@ const sortModeLabels: Record<SortMode, string> = {
 };
 
 const sortModeOptions: { value: SortMode; label: string; description: string }[] = [
+ {
+ value: "random",
+ label: "В случайном порядке",
+ description: "Новый порядок при открытии каталога",
+ },
  {
  value: "popular",
  label: "Популярные",
@@ -218,8 +228,12 @@ const smartphoneBrandOrder = new Map([
  ["apple", 0], ["samsung", 1], ["xiaomi", 2], ["poco", 3],
 ]);
 
-function sortProductModels(items: ProductModel[], sortMode: SortMode) {
+function sortProductModels(items: ProductModel[], sortMode: SortMode, randomRank: (slug: string) => number) {
  return [...items].sort((a, b) => {
+ if (sortMode === "random") {
+ return randomRank(a.slug) - randomRank(b.slug);
+ }
+
  if (sortMode === "price_asc") {
  return a.minPrice - b.minPrice || getProductSortOrder(a) - getProductSortOrder(b);
  }
@@ -237,7 +251,7 @@ function sortProductModels(items: ProductModel[], sortMode: SortMode) {
 }
 
 function sortCatalogPositions(items: CatalogPosition[], sortMode: SortMode) {
- if (sortMode === "popular") {
+ if (sortMode === "popular" || sortMode === "random") {
  return items;
  }
 
@@ -283,13 +297,9 @@ const defaultUrlFilters: CatalogUrlFilters = {
  priceFrom: "",
  priceTo: "",
  searchQuery: "",
- sortMode: "popular",
+ sortMode: "random",
  onlyPopular: false,
 };
-
-function isSortMode(value: string | null): value is SortMode {
- return value === "popular" || value === "price_asc" || value === "price_desc" || value === "new";
-}
 
 function getUrlValue(params: URLSearchParams, key: string) {
  const value = params.get(key);
@@ -297,7 +307,7 @@ function getUrlValue(params: URLSearchParams, key: string) {
 }
 
 function parseCatalogUrlFilters(params: URLSearchParams): CatalogUrlFilters {
- const sort = params.get("sort");
+ const onlyPopular = params.get("popular") === "1";
 
  return {
  selectedBrand: getUrlValue(params, "brand"),
@@ -309,8 +319,8 @@ function parseCatalogUrlFilters(params: URLSearchParams): CatalogUrlFilters {
  priceFrom: params.get("priceFrom") ?? "",
  priceTo: params.get("priceTo") ?? "",
  searchQuery: params.get("search") ?? params.get("q") ?? "",
- sortMode: isSortMode(sort) ? sort : "popular",
- onlyPopular: params.get("popular") === "1",
+ sortMode: readCatalogSort(params.get("sort"), onlyPopular),
+ onlyPopular,
  };
 }
 
@@ -355,7 +365,7 @@ function writeCatalogUrlFiltersToWindow(filters: CatalogUrlFilters) {
  if (filters.priceFrom) params.set("priceFrom", filters.priceFrom);
  if (filters.priceTo) params.set("priceTo", filters.priceTo);
  if (filters.searchQuery.trim()) params.set("search", filters.searchQuery.trim());
- if (filters.sortMode !== "popular") params.set("sort", filters.sortMode);
+ if (filters.sortMode !== readCatalogSort(null, filters.onlyPopular)) params.set("sort", filters.sortMode);
  if (filters.onlyPopular) params.set("popular", "1");
 
  const nextUrl = `${url.pathname}${params.toString() ? `?${params.toString()}` : ""}${url.hash}`;
@@ -498,12 +508,16 @@ function getDisabledOptions(
 export function CatalogView({
  categoryId,
  initialBrand,
+ initialSort = "random",
+ initialOnlyPopular = false,
+ initialShuffleSeed = 0,
  productsData = [],
  positionsData = [],
  categoriesData = [],
 }: CatalogViewProps) {
  const content = usePageContent("catalog");
  const site = useStoreSettings();
+ const [shuffleSeed, setShuffleSeed] = useState(initialShuffleSeed);
  const [pageLimit, setPageLimit] = useState(24);
  const configuredLimit = Math.max(1, Math.min(100, Number(content.settings("catalog-grid").limit) || 24));
  useEffect(() => { setPageLimit(configuredLimit); }, [configuredLimit, categoryId]);
@@ -573,8 +587,8 @@ export function CatalogView({
  const [priceFrom, setPriceFrom] = useState("");
  const [priceTo, setPriceTo] = useState("");
  const [searchQuery, setSearchQuery] = useState("");
- const [sortMode, setSortMode] = useState<SortMode>("popular");
- const [onlyPopular, setOnlyPopular] = useState(false);
+ const [sortMode, setSortMode] = useState<SortMode>(initialSort);
+ const [onlyPopular, setOnlyPopular] = useState(initialOnlyPopular);
  const [isSortOpen, setIsSortOpen] = useState(false);
 
  useEffect(() => {
@@ -942,9 +956,14 @@ export function CatalogView({
  selectedStatus,
  ]);
 
+ const randomRank = useMemo(() => {
+ const ranks = new Map(shuffleCatalogItems(allProducts, shuffleSeed).map((product, index) => [product.slug, index]));
+ return (slug: string) => ranks.get(slug) ?? ranks.size;
+ }, [allProducts, shuffleSeed]);
+
  const sortedVisibleModelProducts = useMemo(
- () => sortProductModels(visibleModelProducts, sortMode),
- [sortMode, visibleModelProducts]
+ () => sortProductModels(visibleModelProducts, sortMode, randomRank),
+ [sortMode, randomRank, visibleModelProducts]
  );
 
  const sortedPositionResults = useMemo(() => {
@@ -963,7 +982,13 @@ export function CatalogView({
  return sortCatalogPositions(positionResults, sortMode);
  }, [catalogSearch, positionResults, sortMode]);
 
- const matchedModels = useMemo(() => groupCatalogModelMatches(sortedPositionResults), [sortedPositionResults]);
+ const matchedModels = useMemo(() => {
+ const models = groupCatalogModelMatches(sortedPositionResults);
+ if (sortMode === "random" && !catalogSearch.hasQuery) {
+ models.sort((a, b) => randomRank(a.product.slug) - randomRank(b.product.slug));
+ }
+ return models;
+ }, [catalogSearch.hasQuery, randomRank, sortMode, sortedPositionResults]);
 
  const productsByBrand = useMemo(() => {
  const grouped = visibleModelProducts.reduce<Record<string, ProductModel[]>>(
@@ -981,7 +1006,7 @@ export function CatalogView({
  return Object.entries(grouped)
  .map(([brand, brandProducts]) => [
  brand,
- sortProductModels(brandProducts, sortMode),
+ sortProductModels(brandProducts, sortMode, randomRank),
  ] as [string, ProductModel[]])
  .sort(([aBrand, aProducts], [bBrand, bProducts]) => {
  if (selectedCategoryId === "smartphones") {
@@ -995,7 +1020,7 @@ export function CatalogView({
 
  return aOrder - bOrder;
  });
- }, [selectedCategoryId, sortMode, visibleModelProducts]);
+ }, [randomRank, selectedCategoryId, sortMode, visibleModelProducts]);
 
  const brandPageSlugs = useMemo(() => {
  const products = selectedCategoryId === "smartphones"
@@ -1094,13 +1119,17 @@ export function CatalogView({
  if (nextUrl !== currentUrl) window.history.pushState(null, "", nextUrl);
  }
 
- function navigateCatalogCategory(nextCategoryId: string | null) {
+ function navigateCatalogCategory(nextCategoryId: string | null, reopen = false) {
+ if (reopen || nextCategoryId !== selectedCategoryId) {
+ setShuffleSeed(newCatalogShuffleSeed());
+ setPageLimit(configuredLimit);
+ }
  setSelectedCategoryId(nextCategoryId);
  setOnlyPopular(false);
  setSelectedBrand(null);
  setSearchQuery("");
  resetSpecificationFilters();
- setSortMode("popular");
+ setSortMode("random");
  replaceCatalogUrl(nextCategoryId);
  }
 
@@ -1115,7 +1144,7 @@ export function CatalogView({
  function handleSidebarCatalogNavigate(href: string) {
  const category = categories.find(item => categoryPath(item.slug || item.id) === href);
  if (href !== "/catalog" && !category) return false;
- navigateCatalogCategory(category?.id ?? null);
+ navigateCatalogCategory(category?.id ?? null, true);
  setIsDesktopFilterOpen(false);
  window.scrollTo({ top: 0, behavior: "instant" });
  return true;

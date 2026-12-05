@@ -10,6 +10,7 @@ import {
 import { BreadcrumbData } from "@/components/json-ld";
 import { categoryPath, decodeRouteSegment } from "@/lib/route-paths";
 import { catalogHasFilters, noIndex, pageMetadata, seoQueryString } from "@/lib/store-seo";
+import { newCatalogShuffleSeed, readCatalogSort } from "@/lib/catalog-order";
 
 export const dynamic = "force-dynamic";
 
@@ -70,16 +71,21 @@ export default async function CatalogCategoryPage({
   }
 
   const path = categoryPath(activeCategory.slug);
+  const queryParams = seoQueryString(query);
   if (decodeRouteSegment(category) !== activeCategory.slug) {
-    const filters = seoQueryString(query);
-    permanentRedirect(`${path}${filters.size ? `?${filters}` : ""}`);
+    permanentRedirect(`${path}${queryParams.size ? `?${queryParams}` : ""}`);
   }
+  const shuffleSeed = newCatalogShuffleSeed();
+  const onlyPopular = queryParams.get("popular") === "1";
   return (
     <>
     <BreadcrumbData items={[{ name: "Главная", path: "/" }, { name: "Каталог", path: "/catalog" }, { name: activeCategory.name, path }]} />
     <CatalogView
-      key={initialBrand ?? ""}
+      key={shuffleSeed}
       initialBrand={initialBrand}
+      initialOnlyPopular={onlyPopular}
+      initialSort={readCatalogSort(queryParams.get("sort"), onlyPopular)}
+      initialShuffleSeed={shuffleSeed}
       categoryId={activeCategory.slug}
       {...catalogViewData(catalog)}
     />
