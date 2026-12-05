@@ -16,6 +16,8 @@ ADMIN_LOGIN="admin"
 ADMIN_PASSWORD="change-me"
 ```
 
+Set `NEXT_PUBLIC_SITE_URL` to the public storefront origin or use `SITE_URL` to override it on the server. Canonical URLs, link previews, `robots.txt`, and `sitemap.xml` use that origin. Update the value when switching to a custom domain.
+
 ## Local setup
 
 ```bash

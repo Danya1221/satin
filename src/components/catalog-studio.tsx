@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import Link from "next/link";
 import { CategoryGlyph } from "@/components/category-glyph";
 import { categoryArtwork } from "@/lib/category-artwork";
 import { StoreIcon } from "@/components/store-icon";
 import { StoreProductCard, type StoreProduct } from "@/components/store-product-card";
+import { categoryPath } from "@/lib/route-paths";
+import { useCollectionFavorites } from "@/components/use-collection-favorites";
 
 type RailCategory = { id: string; slug: string; name: string; image?: string };
 
@@ -85,7 +88,7 @@ export function CatalogCategoryRail({categories,selectedId,onSelect}:{categories
 
   useEffect(()=>{
     const rail=railRef.current;
-    const selected=rail?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    const selected=rail?.querySelector<HTMLElement>('[aria-current="page"]');
     if(rail&&selected){
       const box=selected.getBoundingClientRect(), viewport=rail.getBoundingClientRect();
       if(box.left<viewport.left)rail.scrollLeft+=box.left-viewport.left;
@@ -99,7 +102,7 @@ export function CatalogCategoryRail({categories,selectedId,onSelect}:{categories
   }
   return <section className="studio-catalog-directory" aria-label="Категории товаров">
     <div className="studio-catalog-rail-head"><div className="studio-catalog-rail-label">Выберите направление</div><div className="studio-catalog-rail-controls">
-      {selectedId&&<button type="button" className="studio-rail-all" onClick={()=>onSelect(null)}>Все категории</button>}
+      {selectedId&&<Link href="/catalog" className="studio-rail-all" onNavigate={event=>{event.preventDefault();onSelect(null);}}>Все категории</Link>}
       <button type="button" aria-label="Предыдущие категории" disabled={!scrollState.before} onClick={()=>scrollRail(-1)}><StoreIcon name="back"/></button>
       <button type="button" aria-label="Следующие категории" disabled={!scrollState.after} onClick={()=>scrollRail(1)}><StoreIcon name="arrow"/></button>
     </div></div>
@@ -117,9 +120,9 @@ export function CatalogCategoryRail({categories,selectedId,onSelect}:{categories
         if (!event.currentTarget.hasPointerCapture(event.pointerId)) endDrag();
       }}
     >
-      {categories.map(category=><button type="button" key={category.id} aria-pressed={category.id===selectedId} className="studio-catalog-rail-card" onClick={()=>onSelect(category.id)}>
+      {categories.map(category=><Link href={categoryPath(category.slug || category.id)} prefetch={false} draggable={false} key={category.id} aria-current={category.id===selectedId ? "page" : undefined} className="studio-catalog-rail-card" onNavigate={event=>{event.preventDefault();onSelect(category.id);}}>
         <span className="studio-rail-media"><CategoryRailArt category={category}/></span><span className="studio-rail-mobile-glyph"><CategoryGlyph slug={category.slug||category.id}/></span><span className="studio-rail-label">{category.name}</span>
-      </button>)}
+      </Link>)}
     </div>
   </section>;
 }
@@ -188,4 +191,12 @@ export function StudioCatalogCard({product,href,favorite,onToggleFavorite}:{prod
     <StoreProductCard product={product} href={href}/>
     <button className="studio-catalog-favorite" type="button" aria-label={favorite?`Убрать ${product.name} из избранного`:`Добавить ${product.name} в избранное`} aria-pressed={favorite} onClick={onToggleFavorite}><StoreIcon name="heart"/></button>
   </article>;
+}
+
+export function BrandProductGrid({ products }: { products: StoreProduct[] }) {
+  const { slugs, toggle } = useCollectionFavorites();
+  return <div className="store-catalog-grid">
+    {products.map(product => <StudioCatalogCard key={product.slug} product={product}
+      favorite={slugs.includes(product.slug)} onToggleFavorite={() => toggle(product.slug, product)} />)}
+  </div>;
 }

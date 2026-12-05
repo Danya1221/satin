@@ -8,6 +8,7 @@ import { getOrderFunnels } from "@/lib/order-funnels-db";
 import { workflowForFunnel, standardFunnel } from "@/lib/order-funnels";
 import "../order-funnels.css";
 import { getOrderWorkflowSettings } from "@/lib/order-workflow-db";
+import { describeOrderSource, readOrderAttribution } from "@/lib/order-attribution";
 
 import { OrderChatButton } from "@/components/admin/order-chat-button";
 import { OrderEditorForm } from "@/components/admin/order-editor-form";
@@ -33,6 +34,8 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
     getOrderFunnels(),
   ]);
   if (!order) notFound();
+  const attribution = readOrderAttribution(order.attribution);
+  const source = describeOrderSource(attribution);
   const funnel = funnels.find(item => item.id === order.funnelStage?.funnelId);
   const currentWorkflow = funnel ? workflowForFunnel(funnel) : workflow;
   const currentStage = order.funnelStageId ?? order.status;
@@ -125,6 +128,26 @@ export default async function AdminOrderDetailPage({ params }: { params: Promise
             <div className="mt-4"><OrderFunnelTransfer key={currentStage} order={{ id: order.id, status: currentStage, orderStatus: order.status, deliveryType: order.deliveryType, funnelId: funnel?.id ?? standardFunnel }}
               funnels={funnels} standardWorkflow={workflow} /></div>
           </div>
+        </section>
+
+        <section className="mt-6 rounded-[30px] border border-white/10 bg-white/[0.035] p-6 sm:p-7">
+          <h2 className="text-2xl font-bold">Откуда пришёл клиент</h2>
+          {attribution?.kind === "storefront" ? (
+            <div className="mt-4 grid gap-3 md:grid-cols-2">
+              {([["Первый переход", attribution.first], ["Последний переход", attribution.last]] as const).map(([label, visit]) => {
+                const visitSource = describeOrderSource({ kind: "storefront", first: visit, last: visit });
+                return <div key={label} className="min-w-0 rounded-2xl border border-white/10 bg-black/20 p-4">
+                  <h3 className="mb-2 text-sm text-white/60">{label}</h3>
+                  <p className="break-all font-semibold">{visitSource.label}</p>
+                  <dl className="mt-2 grid gap-1 break-all text-sm text-white/70">
+                    {[["Страница входа", visit.landing], ["Сайт перехода", visit.referrer], ["utm_source", visit.source], ["utm_medium", visit.medium], ["utm_campaign", visit.campaign], ["utm_content", visit.content], ["utm_term", visit.term]].filter(([, value]) => value).map(([key, value]) =>
+                      <div key={key}><dt className="inline text-white/55">{key} </dt><dd className="inline">{value}</dd></div>
+                    )}
+                  </dl>
+                </div>;
+              })}
+            </div>
+          ) : <p className="mt-2 text-white/60">{source.label}</p>}
         </section>
 
         <section className="mt-6">

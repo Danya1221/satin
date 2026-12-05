@@ -1,3 +1,4 @@
+import { categoryPath } from "@/lib/route-paths";
 import Link from "next/link";
 import Form from "next/form";
 import { StoreIcon } from "@/components/store-icon";
@@ -47,7 +48,7 @@ export default async function AdminCategoriesPage({ searchParams }: { searchPara
             <div><span className="admin-narrow-label">Порядок</span><SortOrderInput id={category.id} value={category.sortOrder} apiPath="/api/admin/categories" extraBody={{ name: category.name, slug: category.slug }} /></div>
             <div className="admin-record-actions">
               <Link href={`/nz-console/categories/${category.id}`} className="admin-secondary-button">Изменить</Link>
-              <Link href={`/catalog/${encodeURIComponent(category.slug)}`} className="admin-secondary-button" target="_blank" rel="noopener noreferrer">На витрине</Link>
+              <Link href={categoryPath(category.slug)} className="admin-secondary-button" target="_blank" rel="noopener noreferrer">На витрине</Link>
               <CategoryStatusToggle id={category.id} status={category.status} />
             </div>
           </article>

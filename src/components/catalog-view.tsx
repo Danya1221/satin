@@ -17,7 +17,7 @@ import { useStoreSettings } from "@/components/store-settings";
 import { CatalogCategoryRail, catalogResultLabel, DesktopCatalogFilters, StudioCatalogCard, type DesktopFilterGroup } from "@/components/catalog-studio";
 import { StoreIcon } from "@/components/store-icon";
 import { groupCatalogModelMatches } from "@/lib/catalog-model-matches";
-import { categoryPath, decodeRouteSegment } from "@/lib/route-paths";
+import { brandPath, categoryPath, decodeRouteSegment } from "@/lib/route-paths";
 import { productImageTones } from "@/lib/product-image-candidates";
 import type { CSSProperties } from "react";
 import { ArrowIcon } from "@/components/arrow-icon";
@@ -1489,7 +1489,7 @@ export function CatalogView({
  return visible.length ? (
  <section className="store-section studio-catalog-brand-group" key={brand}>
  {!selectedBrand && <h2 className="studio-catalog-brand-heading text-2xl font-bold mb-5">
- <Link className="studio-catalog-brand-link" href={`/catalog?${new URLSearchParams({ brand }).toString()}`} aria-label={`Все товары бренда ${brand}`}>
+ <Link className="studio-catalog-brand-link" href={brandPath(brand)} aria-label={`Все товары бренда ${brand}`}>
  <span>{brand}</span><StoreIcon name="arrow" />
  </Link>
  </h2>}

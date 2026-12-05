@@ -25,6 +25,10 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        source: "/:private(cart|checkout|favorites|profile|nz-console)/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, follow" }],
+      },
+      {
         source: "/api/:path*",
         headers: [
           { key: "Cache-Control", value: "private, no-store, max-age=0" },

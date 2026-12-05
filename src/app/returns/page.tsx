@@ -1,4 +1,5 @@
+import { standardPageMetadata } from "@/lib/store-seo";
 import { InformationPage } from "@/components/information-page";
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Возврат и гарантия" };
+export function generateMetadata() { return standardPageMetadata("/returns"); }
 export default function Page() { return <InformationPage kind="returns" />; }

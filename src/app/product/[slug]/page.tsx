@@ -1,4 +1,5 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
+import { cache } from "react";
 import {
   getPublicProductBySlug,
   getPublicProductSlugs,
@@ -6,8 +7,13 @@ import {
 import { ProductDetailView } from "@/components/product-detail-view";
 import { getSiteBenefits } from "@/lib/site-content-library-db";
 import { appleCatalogAlias } from "@/lib/apple-catalog-aliases";
+import { BreadcrumbData, JsonLd } from "@/components/json-ld";
+import { categoryPath, decodeRouteSegment, productPath } from "@/lib/route-paths";
+import { noIndex, pageMetadata, seoQueryString } from "@/lib/store-seo";
+import { productStructuredData } from "@/lib/product-structured-data";
 
 export const dynamic = "force-dynamic";
+const getProduct = cache(getPublicProductBySlug);
 
 export async function generateStaticParams() {
   try {
@@ -25,18 +31,20 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  const data = await getPublicProductBySlug(slug);
+  const data = await getProduct(slug);
 
   if (!data) {
-    return {
-      title: "Товар не найден",
-    };
+    return { title: "Товар не найден", ...noIndex };
   }
 
-  return {
+  return pageMetadata({
+    path: productPath(data.product.slug),
     title: `${data.product.name} — заказать`,
-    description: data.product.shortDescription || data.product.description,
-  };
+    description: data.product.shortDescription.trim() || data.product.description.trim() ||
+      `${data.product.name} в каталоге магазина. Фото, характеристики, комплектации, цены и наличие.`,
+    image: data.product.image,
+    imageAlt: data.product.name,
+  });
 }
 
 export default async function ProductPage({
@@ -44,25 +52,26 @@ export default async function ProductPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ sku?: string; memory?: string; color?: string; sim?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { slug } = await params;
-  const { sku, memory, color, sim } = await searchParams;
-
-  const data = await getPublicProductBySlug(slug);
-
-  if (!data) {
-    const alias = appleCatalogAlias(slug);
-    if (alias && (await getPublicProductBySlug(alias))) redirect(`/product/${alias}`);
-    notFound();
+  const query = seoQueryString(await searchParams);
+  const data = await getProduct(slug);
+  const alias = data ? undefined : appleCatalogAlias(decodeRouteSegment(slug));
+  const target = data ?? (alias ? await getProduct(alias) : null);
+  if (!target) notFound();
+  const path = productPath(target.product.slug);
+  if (slug !== target.product.slug || target.resolvedSku) {
+    if (!query.has("sku") && target.resolvedSku) query.set("sku", target.resolvedSku);
+    permanentRedirect(`${path}${query.size ? `?${query}` : ""}`);
   }
 
-  const requestedSku = sku || data.resolvedSku;
+  const requestedSku = query.get("sku") || "";
   const selectedPosition = requestedSku
-    ? data.positions.find((position) => position.sku === requestedSku)
+    ? target.positions.find((position) => position.sku === requestedSku)
     : undefined;
-  const requestedSelection = { memory, color, sim };
-  const initialSelection = data.positions.some(position => Object.entries(requestedSelection).every(([key, value]) => !value || position[key as "memory" | "color" | "sim"] === value)) ? requestedSelection : {};
+  const requestedSelection = { memory: query.get("memory") ?? undefined, color: query.get("color") ?? undefined, sim: query.get("sim") ?? undefined };
+  const initialSelection = target.positions.some(position => Object.entries(requestedSelection).every(([key, value]) => !value || position[key as "memory" | "color" | "sim"] === value)) ? requestedSelection : {};
   const benefits = await getSiteBenefits({
     activeOnly: true,
     placement: "product",
@@ -70,15 +79,23 @@ export default async function ProductPage({
   });
 
   return (
+    <>
+    <BreadcrumbData items={[
+      { name: "Главная", path: "/" }, { name: "Каталог", path: "/catalog" },
+      ...(target.categoryIsActive ? [{ name: target.product.categoryName, path: categoryPath(target.product.category) }] : []),
+      { name: target.product.name, path },
+    ]} />
+    <JsonLd value={productStructuredData(target.product, target.positions)} />
     <ProductDetailView
-      key={JSON.stringify([data.product.slug, requestedSku, initialSelection])}
+      key={JSON.stringify([target.product.slug, requestedSku, initialSelection])}
       initialSelection={initialSelection}
-      product={data.product}
-      positions={data.positions}
+      product={target.product}
+      positions={target.positions}
       selectedPosition={selectedPosition}
       benefits={benefits}
-      relatedProducts={data.relatedProducts}
-      similarProducts={data.similarProducts}
+      relatedProducts={target.relatedProducts}
+      similarProducts={target.similarProducts}
     />
+    </>
   );
 }

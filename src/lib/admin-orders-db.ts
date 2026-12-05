@@ -29,6 +29,7 @@ export async function getAdminOrders() {
     },
     select: {
       id: true, publicId: true, customerName: true, phone: true, email: true,
+      attribution: true,
       createdAt: true, status: true, total: true, deliveryType: true, address: true, pickupPoint: true,
       assignedToId: true, assignedToName: true,
       funnelStage: { select: { id: true, label: true, color: true, funnelId: true, funnel: { select: { name: true } } } },

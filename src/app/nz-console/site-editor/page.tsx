@@ -1,3 +1,4 @@
+import { productPath } from "@/lib/route-paths";
 import { SiteEditorForm } from "@/components/admin/site-editor-form";
 import { prisma } from "@/lib/db";
 import { getPageBuilderState } from "@/lib/page-builder-db";
@@ -23,7 +24,7 @@ export default async function AdminSiteEditorPage() {
       initialSettings={settings}
       initialPageBuilder={pageBuilder}
       initialContentLibrary={contentLibrary}
-      productHref={product ? `/product/${encodeURIComponent(product.slug)}` : "/catalog"}
+      productHref={product ? productPath(product.slug) : "/catalog"}
     />
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { categoryPath, productPath } from "@/lib/route-paths";
 import Link from "next/link";
 import { useDockHeight } from "@/components/use-dock-height";
 import { usePathname } from "next/navigation";
@@ -162,7 +163,7 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
       {catalogSidebar ?? <nav aria-label="Категории каталога" className="studio-sidebar-categories">
         <p>Категории</p>
         {categories.length ? categories.map(category => {
-          const href = category.href || `/catalog/${category.slug || category.id}`;
+          const href = category.href || categoryPath(category.slug || category.id);
           return <StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={category.id} href={href} title={category.name} aria-label={category.name} aria-current={isActive(href) ? "page" : undefined}><CategoryGlyph variant="navigation" slug={category.slug || category.id} /><span>{category.name}</span></StoreMenuLink>;
         }) : <Link href="/catalog"><StoreIcon name="grid" /><span>Все разделы</span></Link>}
       </nav>}
@@ -190,7 +191,7 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
               <Link href={accountHref} onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name="user"/><span>{authUser?.role==="admin"?"Админ-панель":"Личный кабинет"}</span><StoreIcon name="arrow"/></Link>
             </nav>
             <p>Категории</p>
-            <nav aria-label="Категории каталога">{categories.map(category=>{const href=category.href||`/catalog/${category.slug||category.id}`;return <StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={category.id} href={href} onClick={()=>mobileMenu.current?.removeAttribute("open")} aria-current={isActive(href)?"page":undefined}><CategoryGlyph variant="navigation" slug={category.slug||category.id}/><span>{category.name}</span><StoreIcon name="arrow"/></StoreMenuLink>})}</nav>
+            <nav aria-label="Категории каталога">{categories.map(category=>{const href=category.href||categoryPath(category.slug || category.id);return <StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={category.id} href={href} onClick={()=>mobileMenu.current?.removeAttribute("open")} aria-current={isActive(href)?"page":undefined}><CategoryGlyph variant="navigation" slug={category.slug||category.id}/><span>{category.name}</span><StoreIcon name="arrow"/></StoreMenuLink>})}</nav>
           </div>
         </details>
         <nav className="store-nav showroom-nav" aria-label="Разделы магазина">
@@ -200,7 +201,7 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
             <summary>Разделы <span aria-hidden="true">⌄</span></summary>
             <div className="showroom-nav-panel">
               <div className="showroom-nav-panel-label">Исследуйте каталог</div>
-              {categories.length ? categories.map(category => <Link key={category.id} href={category.href || `/catalog/${category.slug || category.id}`} onClick={() => navMenu.current?.removeAttribute("open")} aria-current={isActive(category.href || `/catalog/${category.slug || category.id}`) ? "page" : undefined}>{category.name}<StoreIcon name="arrow" /></Link>) : <Link href="/catalog">Все товары</Link>}
+              {categories.length ? categories.map(category => <Link key={category.id} href={category.href || categoryPath(category.slug || category.id)} onClick={() => navMenu.current?.removeAttribute("open")} aria-current={isActive(category.href || categoryPath(category.slug || category.id)) ? "page" : undefined}>{category.name}<StoreIcon name="arrow" /></Link>) : <Link href="/catalog">Все товары</Link>}
               <Link href="/faq" onClick={() => navMenu.current?.removeAttribute("open")}>Вопросы и ответы<StoreIcon name="arrow" /></Link>
             </div>
           </details>
@@ -225,7 +226,7 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
             <div role="status" aria-live="polite" className={loading || searchError || !results.length ? "store-search-status" : undefined}>
               {loading ? "Ищем товары…" : searchError ? "Не удалось загрузить подсказки. Попробуйте открыть каталог." : !results.length ? query.trim() ? "Пока ничего не нашли. Попробуйте другое название." : "Введите название модели или бренда." : null}
             </div>
-            {!loading && results.slice(0, 6).map(product => <Link key={product.slug} href={product.href || `/product/${product.slug}`} className="store-search-result" onClick={() => { if (query.trim()) saveQuery(query.trim()); setSearchOpen(false); }}>
+            {!loading && results.slice(0, 6).map(product => <Link key={product.slug} href={product.href || productPath(product.slug)} className="store-search-result" onClick={() => { if (query.trim()) saveQuery(query.trim()); setSearchOpen(false); }}>
               {product.image ? <img src={product.image} alt="" width={54} height={60} /> : product.colorHex ? <span className="store-search-color" style={{ backgroundColor: product.colorHex }} aria-hidden="true" /> : <StoreIcon name="grid" />}
               <div><strong>{product.name}</strong>{product.configuration && <small>{product.configuration}</small>}<small>{product.price}</small></div><StoreIcon name="arrow" />
             </Link>)}

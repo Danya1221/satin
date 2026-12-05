@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { deliveryQuote, normalizeDeliverySettings } from "@/lib/delivery-settings";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { validateConsent } from "@/lib/legal-db";
+import { readOrderAttribution } from "@/lib/order-attribution";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getAuthSession } from "@/lib/auth";
@@ -29,6 +30,7 @@ type IncomingOrderItem = {
 
 type IncomingOrderBody = {
   checkoutKey?: string;
+  attribution?: unknown;
   consent?: { accepted?: boolean; version?: string; offerAccepted?: boolean };
   customer?: {
     name?: string;
@@ -276,6 +278,7 @@ export async function POST(request: Request) {
 
     const workflow = await getOrderWorkflowSettings();
     const initialStatus = getDefaultOrderStatus(deliveryMethod, workflow);
+    const attribution = readOrderAttribution(body.attribution);
 
     const order = await prisma.$transaction(async (tx) => {
       const created = await tx.order.create({
@@ -290,6 +293,7 @@ export async function POST(request: Request) {
           deliveryZone: deliveryCost.zone,
           deliveryFee: deliveryCost.fee,
           checkoutKey,
+          attribution: attribution?.kind === "storefront" ? attribution : undefined,
           paymentMethod: "manager",
           address,
           pickupPoint,

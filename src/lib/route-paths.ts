@@ -6,6 +6,15 @@ export function decodeRouteSegment(value: string): string {
 export function categoryPath(slug: string): string {
   return `/catalog/${encodeURIComponent(decodeRouteSegment(slug))}`;
 }
+export function productPath(slug: string): string {
+  return `/product/${encodeURIComponent(decodeRouteSegment(slug))}`;
+}
+export function brandSlug(brand: string): string {
+  return decodeRouteSegment(brand).toLowerCase().replace(/\s+/g, "-");
+}
+export function brandPath(brand: string): string {
+  return `/catalog/brand/${encodeURIComponent(brandSlug(brand))}`;
+}
 export function safeStoreHref(value: unknown, fallback = "/catalog"): string {
   if (typeof value !== "string") return fallback;
   const href = value.trim();

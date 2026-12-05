@@ -1,4 +1,4 @@
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 
 import { CatalogView } from "@/components/catalog-view";
@@ -7,6 +7,9 @@ import {
   getPublicCategoryBySlug,
   getPublicCategorySlugs,
 } from "@/lib/public-categories-db";
+import { BreadcrumbData } from "@/components/json-ld";
+import { categoryPath } from "@/lib/route-paths";
+import { catalogHasFilters, noIndex, pageMetadata, seoQueryString } from "@/lib/store-seo";
 
 export const dynamic = "force-dynamic";
 
@@ -24,22 +27,27 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({
   params,
+  searchParams,
 }: {
   params: Promise<{ category: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { category } = await params;
   const activeCategory = await getCategory(category);
 
   if (!activeCategory) {
-    return {
-      title: "Категория не найдена — Quantumm",
-    };
+    return { title: "Категория не найдена", ...noIndex };
   }
 
-  return {
-    title: activeCategory.seoTitle || `${activeCategory.name} — каталог Quantumm`,
-    description: activeCategory.seoDescription || activeCategory.description,
-  };
+  return pageMetadata({
+    path: categoryPath(activeCategory.slug),
+    title: activeCategory.seoTitle.trim() || `${activeCategory.name} — модели и цены`,
+    description: activeCategory.seoDescription.trim() || activeCategory.description.trim() ||
+      `${activeCategory.name} в каталоге техники. Сравните популярные модели, доступные комплектации, цены и наличие.`,
+    image: activeCategory.image,
+    imageAlt: activeCategory.name,
+    index: !catalogHasFilters(await searchParams),
+  });
 }
 
 export default async function CatalogCategoryPage({
@@ -47,7 +55,7 @@ export default async function CatalogCategoryPage({
   searchParams,
 }: {
   params: Promise<{ category: string }>;
-  searchParams: Promise<{ brand?: string | string[] }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [{ category }, query] = await Promise.all([params, searchParams]);
   const initialBrand = typeof query.brand === "string" ? query.brand : query.brand?.[0];
@@ -61,12 +69,20 @@ export default async function CatalogCategoryPage({
     notFound();
   }
 
+  const path = categoryPath(activeCategory.slug);
+  if (category !== activeCategory.slug) {
+    const filters = seoQueryString(query);
+    permanentRedirect(`${path}${filters.size ? `?${filters}` : ""}`);
+  }
   return (
+    <>
+    <BreadcrumbData items={[{ name: "Главная", path: "/" }, { name: "Каталог", path: "/catalog" }, { name: activeCategory.name, path }]} />
     <CatalogView
       key={initialBrand ?? ""}
       initialBrand={initialBrand}
       categoryId={activeCategory.slug}
       {...catalogViewData(catalog)}
     />
+    </>
   );
 }

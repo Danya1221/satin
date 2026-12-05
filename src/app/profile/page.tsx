@@ -1,5 +1,6 @@
 "use client";
 
+import { productPath } from "@/lib/route-paths";
 import { BackLink } from "@/components/back-link";
 import Link from "next/link";
 import { usePageContent, PageExtras } from "@/components/page-content";
@@ -780,7 +781,7 @@ export default function ProfilePage() {
  {recentFavorites.map((favorite) => (
  <Link
  key={favorite.id}
- href={`/product/${favorite.product.slug}`}
+ href={productPath(favorite.product.slug)}
  className="flex min-w-0 items-center gap-3 rounded-2xl border border-theme bg-blue-soft p-3 transition-colors hover:border-blue-500/35"
  >
  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-card">

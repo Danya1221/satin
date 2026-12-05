@@ -1,5 +1,6 @@
 import { formatPrice, getPriceNumber } from "@/lib/product-pricing";
 import { productImageCandidates, productImageTones } from "@/lib/product-image-candidates";
+import { productPath } from "@/lib/route-paths";
 
 type MatchingPosition = {
   sku: string;
@@ -28,7 +29,7 @@ export function getMatchedConfiguration<T extends MatchingPosition>(group: reado
   const images = selection.color ? productImageCandidates({ images: group.flatMap(position => position.images ?? []) }) : [];
   const image = images[0] ?? "";
   const suffix = query.toString();
-  return { selection, image, images, colorHex: selection.color ? first.colorHex : undefined, href: `/product/${encodeURIComponent(first.modelSlug)}${suffix ? `?${suffix}` : ""}` };
+  return { selection, image, images, colorHex: selection.color ? first.colorHex : undefined, href: `${productPath(first.modelSlug)}${suffix ? `?${suffix}` : ""}` };
 }
 
 // Keep the search/filter ranking of the first matching position, but render each model only once.

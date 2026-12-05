@@ -50,8 +50,8 @@
   .studio-rail-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center}
   .studio-rail-label{color:var(--main);font-size:12px;font-weight:650;line-height:1.2;overflow-wrap:anywhere}
   .studio-catalog-rail-card:hover .studio-rail-label,
-  .studio-catalog-rail-card[aria-pressed=true] .studio-rail-label{color:var(--accent-link)}
-  .studio-catalog-rail-card[aria-pressed=true] .studio-rail-label{text-decoration:underline;text-underline-offset:3px}
+  .studio-catalog-rail-card[aria-current=page] .studio-rail-label{color:var(--accent-link)}
+  .studio-catalog-rail-card[aria-current=page] .studio-rail-label{text-decoration:underline;text-underline-offset:3px}
   .studio-rail-glyph{display:grid;place-items:center;color:var(--accent-link)}
   .studio-catalog-rail[data-dragging=true],.studio-catalog-rail[data-dragging=true] .studio-catalog-rail-card{cursor:grabbing}
   .studio-rail-glyph svg{width:52px!important;height:52px!important;max-width:85%}

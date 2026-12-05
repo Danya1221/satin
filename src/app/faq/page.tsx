@@ -1,3 +1,4 @@
+import { standardPageMetadata } from "@/lib/store-seo";
 import { getPageBlocks } from "@/lib/page-builder-db";
 import { getPublicFaq } from "@/lib/public-faq-db";
 import { getLegalSettings } from "@/lib/legal-db";
@@ -5,6 +6,8 @@ import { FaqClient } from "./faq-client";
 import "./faq-studio.css";
 
 export const dynamic = "force-dynamic";
+
+export function generateMetadata() { return standardPageMetadata("/faq"); }
 
 export default async function FaqPage() {
   const [faq, pageBlocks, legal] = await Promise.allSettled([

@@ -1,5 +1,5 @@
 import "server-only";
-import { decodeRouteSegment } from "@/lib/route-paths";
+import { brandSlug, decodeRouteSegment } from "@/lib/route-paths";
 
 import { prisma } from "@/lib/db";
 import { formatPrice } from "@/lib/product-pricing";
@@ -244,10 +244,11 @@ function toPublicPosition(
   };
 }
 
-async function getDbProductsForPublicCatalog() {
+async function getDbProductsForPublicCatalog(brands?: string[]) {
   return prisma.product.findMany({
     where: {
       status: "active",
+      ...(brands && { brand: { in: brands }, slug: { not: "catalog" } }),
     },
     include: {
       category: true,
@@ -264,6 +265,16 @@ async function getDbProductsForPublicCatalog() {
   });
 }
 
+export async function getPublicBrandProducts(slug: string) {
+  const names = await prisma.product.findMany({
+    where: { status: "active", slug: { not: "catalog" } },
+    distinct: ["brand"],
+    select: { brand: true },
+  });
+  const matchingNames = names.filter(({ brand }) => brand.trim() && brandSlug(brand) === slug).map(({ brand }) => brand);
+  if (!matchingNames.length) return [];
+  return (await getDbProductsForPublicCatalog(matchingNames)).map(toPublicProduct);
+}
 export async function getPublicCatalogData(): Promise<PublicCatalogData> {
   const [dbProducts, categories] = await Promise.all([
     getDbProductsForPublicCatalog(),
@@ -462,6 +473,7 @@ export async function getPublicProductBySlug(slug: string) {
 
   return {
     resolvedSku,
+    categoryIsActive: product.category?.status === "active" && product.category.slug === product.categorySlug,
     product: toPublicProduct(product),
     positions,
     relatedProducts: relatedIds

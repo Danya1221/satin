@@ -18,6 +18,7 @@ import {
   getOrderMetrics,
 } from "@/lib/admin-orders-db";
 import { getOrderWorkflowSettings } from "@/lib/order-workflow-db";
+import { describeOrderSource } from "@/lib/order-attribution";
 import {
   getCombinedOrderStatuses,
   getOrderStatusClass,
@@ -88,6 +89,7 @@ function orderMatchesBaseFilters(
   const normalizedQuery = filters.query.trim().toLowerCase();
 
   if (normalizedQuery) {
+    const source = describeOrderSource(order.attribution);
     const itemsText = order.items
       .map((item) =>
         [
@@ -113,6 +115,8 @@ function orderMatchesBaseFilters(
       getDeliveryLabel(order.deliveryType),
       order.funnelStage?.label ?? getOrderStatusLabel(order.status, order.deliveryType, workflow),
       order.funnelStage?.funnel.name,
+      source.label,
+      source.campaign,
       itemsText,
     ]
       .join(" ")
@@ -243,6 +247,14 @@ export default async function AdminOrdersPage({
 
   const filters = { query: searchQuery, status: selectedStatus, date: selectedDate, responsible: selectedResponsible, funnel: selectedFunnel };
   const listColumns = ["Заявка", "Клиент", "Товары", "Сумма", "Получение", "Статус", "Ответственный"];
+  const sources = new Map<string, { label: string; campaign: string; count: number }>();
+  for (const order of orders) {
+    const source = describeOrderSource(order.attribution);
+    const key = JSON.stringify([source.label, source.campaign]);
+    const existing = sources.get(key);
+    if (existing) existing.count += 1;
+    else sources.set(key, { ...source, count: 1 });
+  }
 
   return (
     <main className="admin-orders-workspace">
@@ -284,7 +296,7 @@ export default async function AdminOrdersPage({
             <label className="admin-orders-search">
               <span className="sr-only">Поиск по заявкам</span>
               <StoreIcon name="search" />
-              <input name="q" defaultValue={searchQuery} placeholder="Клиент, номер заказа или артикул" />
+              <input name="q" defaultValue={searchQuery} placeholder="Клиент, номер, артикул или источник" />
             </label>
             <select name="date" aria-label="Период" defaultValue={selectedDate}>
               {dateOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -300,6 +312,25 @@ export default async function AdminOrdersPage({
             )}
           </Form>
         </section>
+
+        <details className="admin-orders-controls">
+          <summary className="cursor-pointer p-1 font-semibold">Источники заказов</summary>
+          <p className="mb-3 mt-2 text-sm text-muted">По текущим фильтрам. Источник определяется по последнему размеченному или внешнему переходу.</p>
+          {sources.size ? (
+            <table className="w-full text-left text-sm">
+              <thead><tr><th scope="col" className="py-2">Источник</th><th scope="col" className="py-2">Кампания</th><th scope="col" className="py-2 text-right">Заказы</th></tr></thead>
+              <tbody>
+                {[...sources.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, "ru")).map(source =>
+                  <tr key={JSON.stringify([source.label, source.campaign])} className="border-t border-theme">
+                    <td className="break-all py-2 pr-3">{source.label}</td>
+                    <td className="break-all py-2 pr-3">{source.campaign || "—"}</td>
+                    <td className="py-2 text-right">{source.count}</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          ) : <p className="py-2 text-sm">По текущим фильтрам заказов нет.</p>}
+        </details>
 
         {view === "board" ? (
           <OrderBoard key={selectedFunnel} workflow={boardWorkflow} standardWorkflow={workflow} deliveryKind={deliveryKind} funnelId={selectedFunnel} funnels={funnels} orders={orders.map(order => ({
@@ -329,9 +360,11 @@ export default async function AdminOrdersPage({
             <section className="admin-order-list" aria-label="Список заявок">
               <div className="admin-order-list-head" aria-hidden="true">{listColumns.map(label => <span key={label}>{label}</span>)}</div>
               {orders.length === 0 && <p className="admin-orders-empty">По текущим фильтрам заявок нет.</p>}
-              {orders.map(order => (
+              {orders.map(order => {
+                const source = describeOrderSource(order.attribution);
+                return (
                 <article className="admin-order-list-row" key={order.id}>
-                  <div><Link className="admin-order-number" href={`/nz-console/orders/${encodeURIComponent(order.publicId)}`} prefetch={false}>{order.publicId}</Link><small>{formatAdminDate(order.createdAt)}</small></div>
+                  <div><Link className="admin-order-number" href={`/nz-console/orders/${encodeURIComponent(order.publicId)}`} prefetch={false}>{order.publicId}</Link><small>{formatAdminDate(order.createdAt)}</small><small className="break-all">{source.label}{source.campaign ? ` · ${source.campaign}` : ""}</small></div>
                   <div><strong>{order.customerName}</strong><small>{order.phone}</small>{order.email && <small>{order.email}</small>}</div>
                   <div><strong>{order.items.map(item => `${item.title} × ${item.quantity}`).join(", ") || "Без товаров"}</strong>{order.items[0]?.sku && <small>{order.items[0].sku}</small>}</div>
                   <div><span className="admin-narrow-label">Сумма</span><strong>{formatAdminPrice(order.total)}</strong></div>
@@ -339,7 +372,8 @@ export default async function AdminOrdersPage({
                   <div><span className={`inline-flex rounded-full border px-3 py-1 text-xs ${getOrderStatusClass(order.status, workflow, order.deliveryType)}`}>{order.funnelStage?.label ?? getOrderStatusLabel(order.status, order.deliveryType, workflow)}</span>{order.funnelStage && <small>{order.funnelStage.funnel.name}</small>}</div>
                   <div><span className="admin-narrow-label">Ответственный</span>{order.assignedToName || "Не назначен"}</div>
                 </article>
-              ))}
+                );
+              })}
             </section>
           </>
         )}

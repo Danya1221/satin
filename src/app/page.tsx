@@ -6,9 +6,21 @@ import {
   getSiteBenefits,
 } from "@/lib/site-content-library-db";
 import HomeClient from "./home-client";
+import { JsonLd } from "@/components/json-ld";
+import { getSeoSettings, pageMetadata, siteUrl } from "@/lib/store-seo";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
+
+export async function generateMetadata() {
+  const settings = await getSeoSettings();
+  const name = settings?.branding.storeName?.trim() || "Quantumm";
+  return pageMetadata({
+    path: "/",
+    title: settings?.seo.homeTitle?.trim() || `${name} — магазин техники и электроники`,
+    description: settings?.seo.homeDescription?.trim() || "Смартфоны, ноутбуки, планшеты, наушники, телевизоры и другая электроника. Каталог моделей и комплектаций с ценами и наличием.",
+  });
+}
 
 export default async function Page() {
   const [
@@ -67,6 +79,10 @@ export default async function Page() {
         : [],
   };
 
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  return <HomeClient initialData={initialData as any} />;
+  const name = initialData.siteSettings?.branding.storeName?.trim() || "Quantumm";
+  return <>
+    <JsonLd value={{ "@type": "WebSite", name, url: siteUrl("/") }} />
+    {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
+    <HomeClient initialData={initialData as any} />
+  </>;
 }

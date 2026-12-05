@@ -343,8 +343,7 @@ test('Every catalog brand links to the full brand assortment and deep links rend
  const products=[makeProduct('apple-phone','iPhone 17','Apple',category.id),makeProduct('apple-tablet','iPad mini','Apple',tablet.id),makeProduct('xiaomi-phone','Xiaomi 18','Xiaomi',category.id),makeProduct('custom-device','Custom device','A & B',category.id)];
  const props={productsData:products,positionsData:[],categoriesData:[category,tablet]};
  const html=render(React.createElement(CatalogView,props));
- for(const brand of ['Apple','Xiaomi','A & B']){
-  const href='/catalog?'+new URLSearchParams({brand});
+ for(const [brand, href] of [['Apple','/catalog/brand/apple'],['Xiaomi','/catalog/brand/xiaomi'],['A & B','/catalog/brand/a-%26-b']]){
   assert(html.includes('href="'+href+'"'), brand+' link missing');
   assert(html.includes('aria-label="Все товары бренда '+brand.replace('&','&amp;')+'"'));
  }
@@ -356,8 +355,38 @@ test('Every catalog brand links to the full brand assortment and deep links rend
  assert(!filtered.includes('/product/custom-device'));
  assert.equal((filtered.match(/class="studio-catalog-model"/g)||[]).length,2);
  const singleBrandCategory=render(React.createElement(CatalogView,{...props,categoryId:'tablets'}));
- assert(singleBrandCategory.includes('href="/catalog?brand=Apple"'));
+ assert(singleBrandCategory.includes('href="/catalog/brand/apple"'));
  assert.equal((singleBrandCategory.match(/class="studio-catalog-model"/g)||[]).length,1);
+});
+
+test('Order attribution keeps the first source and the latest campaign through checkout', () => {
+ const { attributeVisit, describeOrderSource, readOrderAttribution } = require('../src/lib/order-attribution.ts');
+ const first = attributeVisit(new URL('https://store.test/product/demo'), 'https://yandex.ru/search/?text=private', null);
+ const paid = attributeVisit(new URL('https://store.test/catalog?utm_source=telegram&utm_medium=social&utm_campaign=winter'), '', first);
+ const checkout = attributeVisit(new URL('https://store.test/cart'), 'https://store.test/catalog', paid);
+ assert.deepEqual(describeOrderSource(checkout), { label: 'Telegram · соцсети', campaign: 'winter' });
+ assert.equal(checkout.first.source, 'yandex');
+ assert.equal(checkout.first.referrer, 'yandex.ru');
+ assert.equal(checkout.first.landing, '/product/demo');
+ assert.equal(checkout.last.landing, '/catalog');
+ assert.deepEqual(readOrderAttribution(checkout), checkout);
+ const ad = attributeVisit(new URL('https://store.test/?yclid=123'), '', null);
+ assert.deepEqual(describeOrderSource(ad), { label: 'Яндекс · платная реклама', campaign: '' });
+ assert(!JSON.stringify(ad).includes('123'));
+});
+
+test('Product markup links to real configurations and contains only actual offers', () => {
+ const { productStructuredData } = require('../src/lib/product-structured-data.ts');
+ const product = { slug: 'device', name: 'Device', brand: 'Brand', shortDescription: '', description: '', image: '/device.webp', images: [] };
+ const positions = [
+   { sku: 'DEV 01', price: '12 000 ₽', stock: 3, status: 'active', color: 'Black', images: [] },
+   { sku: 'DEV 02', price: 'Цена по запросу', stock: 0, status: 'out_of_stock', color: 'White', images: [] },
+ ];
+ const result = productStructuredData(product, positions);
+ assert.equal(result['@type'], 'ProductGroup');
+ assert.equal(new URL(result.hasVariant[0].url).searchParams.get('sku'), 'DEV 01');
+ assert.equal(result.hasVariant[0].offers.price, 12000);
+ assert.equal(result.hasVariant[1].offers, undefined);
 });
 
 test('card photos skip broken and duplicate URLs in order and end at a placeholder', () => {

@@ -1,3 +1,4 @@
+import { productPath } from "@/lib/route-paths";
 import { NextResponse } from "next/server";
 
 import { prisma } from "@/lib/db";
@@ -105,7 +106,7 @@ export async function GET(request: Request) {
         slug: product.slug,
         name: product.name,
         brand: product.brand,
-        href: matched?.href ?? `/product/${encodeURIComponent(product.slug)}`,
+        href: matched?.href ?? productPath(product.slug),
         configuration,
         colorHex: matched?.colorHex,
         image,

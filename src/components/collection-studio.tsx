@@ -1,4 +1,5 @@
 "use client";
+import { productPath } from "@/lib/route-paths";
 import Link from "next/link";
 import { ProductCardPhoto } from "@/components/product-card-photo";
 import { productImageCandidates } from "@/lib/product-image-candidates";
@@ -30,7 +31,7 @@ export function CollectionEmpty({kind}:{kind:"favorites"|"new"}) {
 
 export function FeaturedArrival({product,favorite,onToggleFavorite}:{product:CollectionArrival;favorite:boolean;onToggleFavorite:()=>void}) {
   return <article className="studio-new-feature">
-    <Link className="studio-new-feature-link" href={`/product/${encodeURIComponent(product.slug)}`} data-soft-nav="true">
+    <Link className="studio-new-feature-link" href={productPath(product.slug)} data-soft-nav="true">
       <div className="studio-new-feature-copy">
         <span className="studio-new-feature-tag"><StoreIcon name="sparkles"/>Новинка</span>
         <div className="studio-new-feature-category">{[product.brand,product.categoryName].filter(Boolean).join(" / ")}</div>

@@ -243,6 +243,7 @@ model Address {
 }
 
 model Order {
+  attribution   Json?
   deliveryCarrier String @default("courier")
   deliveryZone String @default("")
   deliveryFee Int?

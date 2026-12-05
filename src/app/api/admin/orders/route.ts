@@ -169,6 +169,7 @@ export async function POST(request: Request) {
     const order = await prisma.order.create({
       data: ({
         publicId: await generatePublicId(),
+        attribution: { kind: "manual" },
         customerId: savedCustomer.id,
         customerName,
         phone,

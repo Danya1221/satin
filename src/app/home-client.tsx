@@ -10,7 +10,7 @@ import { StoreIcon, type StoreIconName } from "@/components/store-icon";
 import { ProductCarousel } from "@/components/product-carousel";
 import { productImage, StoreProductCard } from "@/components/store-product-card";
 import StoreImage from "@/components/store-image";
-import { categoryPath, safeStoreHref } from "@/lib/route-paths";
+import { categoryPath, productPath, safeStoreHref } from "@/lib/route-paths";
 import { useTheme } from "@/components/theme-provider";
 
 type HomeCategory = {
@@ -184,7 +184,7 @@ export function HomeModule({ block, data }: { block: HomePageBlock; data: HomePa
     const home = block.pageKey === "home";
     const subtitle = text(settings, "subtitle");
     return <section className={home ? "store-section studio-arrivals" : "store-section"}><SectionHead eyebrow={home ? undefined : "Новое и интересное"} title={text(settings, "title", home ? "Новинки" : "Знакомьтесь. Ваши новые любимые.")} subtitle={home && subtitle === "Техника, которая только появилась" ? undefined : subtitle} action={settings.showButton === false ? undefined : { text: text(settings, "buttonText", "Все новинки"), href: text(settings, "buttonHref", "/new") }} />
-      <div className="store-new-grid">{arrivals.slice(0, block.pageKey === "new" ? Math.max(1, Number(settings.limit) || 24) : limit(settings, 3)).map(product => <Link className="store-new-card" href={`/product/${product.slug}`} key={product.slug}>
+      <div className="store-new-grid">{arrivals.slice(0, block.pageKey === "new" ? Math.max(1, Number(settings.limit) || 24) : limit(settings, 3)).map(product => <Link className="store-new-card" href={productPath(product.slug)} key={product.slug}>
         <div className="store-new-media">{product.promoImage || productImage(product) ? <StoreImage src={product.promoImage || productImage(product)} alt={product.name} width={600} height={450} sizes={home ? "(max-width: 639px) 46vw, 33vw" : "(max-width: 639px) 78vw, 33vw"} /> : <StoreIcon name="sparkles" />}</div>
         <div className="store-new-content">{!home && <span className="store-eyebrow">{product.brand || product.categoryName || "Новое в каталоге"}</span>}<h3>{product.name}</h3>{!home && product.shortDescription && <p>{product.shortDescription}</p>}<span className="store-text-link">{product.price || "Подробнее"}<StoreIcon name="arrow" /></span></div>
       </Link>)}</div>

@@ -1,8 +1,10 @@
 "use client";
+import { productPath } from "@/lib/route-paths";
 import { getCheckoutIssues, getContactValidationError, getDeliveryValidationError, type CheckoutIssue } from "@/lib/checkout-validation";
 import { deliveryQuote, type DeliverySettings } from "@/lib/delivery-settings";
 import { currentCartQuote } from "@/lib/cart-quote-state";
 import { ConsentFields, emptyConsent } from "@/components/consent-fields";
+import { recordBrowserAttribution } from "@/components/visit-attribution";
 
 import { BackLink } from "@/components/back-link";
 import Link from "next/link";
@@ -781,6 +783,7 @@ export default function CartPage() {
  },
  body: JSON.stringify({
  checkoutKey,
+ attribution: recordBrowserAttribution(),
  consent,
  customer: isRegistered
  ? {
@@ -992,7 +995,7 @@ export default function CartPage() {
  const stock = getItemStock(item);
  const status = getItemStatus(item);
  const canIncrease = stock <= 0 || item.quantity < stock;
- const productHref = `/product/${item.modelSlug}?sku=${encodeURIComponent(item.sku)}`;
+ const productHref = `${productPath(item.modelSlug)}?${new URLSearchParams({ sku: item.sku })}`;
 
  return (
  <article
@@ -2077,7 +2080,7 @@ function ProductStrip({
  {items.map((product, index) => (
  <Link
  key={`${product.slug}-${index}`}
- href={`/product/${product.slug}`}
+ href={productPath(product.slug)}
  className="card group rounded-[20px] p-3 transition-all duration-300 hover:-translate-y-1 hover:border-blue-500/35 hover:bg-blue-soft sm:rounded-3xl sm:p-4"
  >
  <div className="soft-box photo-white-box flex h-[108px] items-center justify-center overflow-hidden rounded-2xl bg-white dark:bg-white text-xs text-muted-soft sm:h-[150px] sm:text-sm">
