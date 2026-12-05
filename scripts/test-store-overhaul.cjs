@@ -413,20 +413,22 @@ test('Seasonal decorations render the right ornaments and disappear in off mode'
  const { SeasonalDecor, SeasonalSidebarDecor, useStoreSeason } = require('../src/components/seasonal-decor.tsx');
  function Mode({ mode }) { return React.createElement(SeasonalDecor, { season: useStoreSeason(mode) }); }
  const show = mode => render(React.createElement(Mode, { mode }));
- assert.match(show('winter'), /data-garland-placement="header"/);
- assert.match(show('winter'), /\/images\/seasons\/decorated-fir\.webp/);
- assert((show('winter').match(/store-garland-bulb/g) || []).length > 20);
+ assert.match(show('winter'), /data-particle-kind="snow"/);
+ assert.doesNotMatch(show('winter'), /decorated-fir\.webp/);
  const sidebar = render(React.createElement(SeasonalSidebarDecor, { season: 'winter' }));
- assert.match(sidebar, /data-garland-placement="sidebar"/);
- assert.match(sidebar, /class="store-season-sprig"/);
+ assert.match(sidebar, /data-sidebar-season="winter"/);
+ const home = render(React.createElement(Home, { initialData: { siteSettings: { seasonalMode: 'winter' } } }));
+ assert.match(home, /<header class="store-header">[\s\S]*?fir-garland\.webp[\s\S]*?<\/header>/);
+ assert.match(home, /<aside class="studio-sidebar"[\s\S]*?fir-sprig\.webp[\s\S]*?<\/aside>/);
+ assert.match(home, /<section class="studio-intro"[\s\S]*?decorated-fir\.webp[\s\S]*?<\/section>/);
  assert.match(show('spring'), /data-particle-kind="petal"/);
  assert.match(show('spring'), /sakura-blossom\.webp/);
  assert.match(show('autumn'), /data-particle-kind="leaf"/);
  assert.match(show('autumn'), /data-particle-kind="rain"/);
  for (const leaf of ['maple', 'oak', 'birch', 'ginkgo']) assert(show('autumn').includes(`/images/seasons/${leaf}.webp`));
  assert.match(show('summer'), /\/images\/seasons\/palm-and-lounger\.webp/);
- for (const mode of ['winter', 'spring', 'summer', 'autumn']) {
-  for (const imagePath of show(mode).match(/\/images\/seasons\/[a-z-]+\.webp/g)) {
+ for (const html of [home, show('spring'), show('summer'), show('autumn')]) {
+  for (const imagePath of html.match(/\/images\/seasons\/[a-z-]+\.webp/g)) {
    assert(fs.existsSync(path.join(root, 'public', imagePath.slice(1))), imagePath);
   }
  }

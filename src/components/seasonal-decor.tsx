@@ -65,43 +65,31 @@ export function useStoreSeason(mode: SeasonalMode): StoreSeason | null {
   return mode === "off" ? null : mode === "auto" ? automaticSeason : mode;
 }
 
-function Garland({ placement }: { placement: "header" | "sidebar" }) {
-  const positions = placement === "header" ? [0.12, 0.27, 0.43, 0.58, 0.74, 0.88] : [0.15, 0.39, 0.63, 0.86];
-  return <div className="store-season-garland" data-garland-placement={placement} aria-hidden="true">
-    {Array.from({ length: placement === "header" ? 5 : 1 }, (_, index) => (
-      <span className="store-garland-string" key={index}>
-        {positions.map(position => (
-          <i className="store-garland-bulb" key={position} style={{
-            "--bulb-left": `${position * 100}%`,
-            "--bulb-hang": Math.sqrt(1 - (2 * position - 1) ** 2),
-            "--bulb-tilt": `${(0.5 - position) * 35}deg`,
-          } as CSSProperties} />
-        ))}
-      </span>
-    ))}
-  </div>;
+export function WinterGarland() {
+  return <img className="store-season-garland" src={`${artworkPath}/fir-garland.webp`}
+    width={720} height={80} alt="" aria-hidden="true" loading="lazy" decoding="async" draggable={false} />;
+}
+
+export function WinterSprig() {
+  return <img className="store-season-sprig" src={`${artworkPath}/fir-sprig.webp`}
+    width={228} height={72} alt="" aria-hidden="true" loading="lazy" decoding="async" draggable={false} />;
+}
+
+export function WinterTree() {
+  return <img className="store-season-tree" src={`${artworkPath}/decorated-fir.webp`}
+    width={256} height={384} alt="" aria-hidden="true" loading="lazy" decoding="async" draggable={false} />;
 }
 
 export function SeasonalSidebarDecor({ season }: { season: StoreSeason }) {
-  return <div className="store-season-sidebar" data-sidebar-season={season} aria-hidden="true">
-    {season === "winter" && <>
-      <Garland placement="sidebar" />
-      <span className="store-season-sprig"><i /><i /><i /><b /></span>
-    </>}
-  </div>;
+  return <div className="store-season-sidebar" data-sidebar-season={season} aria-hidden="true" />;
 }
 
 export function SeasonalDecor({ season }: { season: StoreSeason | null }) {
   if (!season) return null;
 
-  return <>
-    <div className="store-season-effects" data-store-season={season} aria-hidden="true">
-      {particles[season].map(({ kind, count }) => <SeasonalParticles key={kind} kind={kind} count={count} />)}
-      {season === "winter" && <img className="store-season-tree" src={`${artworkPath}/decorated-fir.webp`}
-        width={256} height={384} alt="" loading="lazy" decoding="async" draggable={false} />}
-      {season === "summer" && <img className="store-season-beach" src={`${artworkPath}/palm-and-lounger.webp`}
-        width={324} height={354} alt="" loading="lazy" decoding="async" draggable={false} />}
-    </div>
-    {season === "winter" && <Garland placement="header" />}
-  </>;
+  return <div className="store-season-effects" data-store-season={season} aria-hidden="true">
+    {particles[season].map(({ kind, count }) => <SeasonalParticles key={kind} kind={kind} count={count} />)}
+    {season === "summer" && <img className="store-season-beach" src={`${artworkPath}/palm-and-lounger.webp`}
+      width={324} height={354} alt="" loading="lazy" decoding="async" draggable={false} />}
+  </div>;
 }

@@ -135,85 +135,16 @@ html:not(.dark) [data-particle-kind="snow"] i {
 }
 
 .store-season-garland {
-  --wire-sag: 18px;
-  --wire-shadow: #10191cda;
-  --wire-highlight: #848a6aa6;
-  --bulb-width: 7px;
-  --bulb-height: 10px;
-  display: flex;
-  height: calc(var(--wire-sag) + var(--bulb-height) + 6px);
+  display: block;
+  width: min(56%, 422px);
+  height: auto;
+  margin: -2px auto 0;
   pointer-events: none;
-}
-
-.store-season-garland[data-garland-placement="header"] {
-  position: fixed;
-  inset: calc(env(safe-area-inset-top, 0px) + 1px) clamp(9px, 2.4vw, 35px) auto;
-  z-index: 106;
-}
-
-.store-garland-string {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-
-.store-garland-string::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--wire-sag);
-  border-bottom: 1px solid var(--wire-highlight);
-  border-radius: 0 0 50% 50% / 0 0 100% 100%;
-  box-shadow: 0 1px 0 var(--wire-shadow);
-}
-
-.store-garland-string::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  right: -1px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--wire-highlight);
-}
-
-.store-garland-bulb {
-  --bulb-glass: #ffd59b;
-  --bulb-halo: #ffa64b9c;
-  position: absolute;
-  left: var(--bulb-left);
-  top: calc(var(--wire-sag) * var(--bulb-hang) + 2px);
-  width: var(--bulb-width);
-  height: var(--bulb-height);
-  border-radius: 42% 42% 53% 53% / 32% 32% 68% 68%;
-  background: radial-gradient(ellipse at 42% 49%, #fff8df 0 19%, var(--bulb-glass) 56%, var(--bulb-halo) 92%);
-  box-shadow: 0 1px 7px var(--bulb-halo), 0 4px 13px var(--bulb-halo);
-  transform: translateX(-50%) rotate(var(--bulb-tilt));
-  transform-origin: center top;
-}
-
-.store-garland-bulb::before {
-  content: "";
-  position: absolute;
-  inset: -3px 1px auto;
-  height: 4px;
-  border-radius: 1px;
-  background: linear-gradient(90deg, #292e24, #696b50 52%, #2f332a);
-}
-
-.store-garland-bulb:nth-child(3n + 2) {
-  --bulb-glass: #ffecd0;
-  --bulb-halo: #eab578a6;
-}
-
-.store-garland-bulb:nth-child(3n) {
-  --bulb-glass: #ffc798;
-  --bulb-halo: #d9856396;
+  user-select: none;
 }
 
 .store-season-sidebar {
-  --sidebar-season-glow: #f4c07824;
+  --sidebar-season-glow: #f4c07813;
   position: absolute;
   inset: 0 0 auto;
   height: 118px;
@@ -225,92 +156,75 @@ html:not(.dark) [data-particle-kind="snow"] i {
 .store-season-sidebar[data-sidebar-season="summer"] { --sidebar-season-glow: #ebbd6340; }
 .store-season-sidebar[data-sidebar-season="autumn"] { --sidebar-season-glow: #dc8c4c42; }
 
-.store-season-garland[data-garland-placement="sidebar"] {
-  --wire-sag: 9px;
-  --bulb-width: 5px;
-  --bulb-height: 7px;
-  position: absolute;
-  inset: 3px 10px auto;
-}
-
 .store-season-sprig {
+  display: block;
+  width: min(70%, 108px);
+  height: auto;
+  margin-inline: auto;
+  flex: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.storefront .studio-sidebar:has(> .store-season-sprig) .studio-sidebar-brand { margin-bottom: 0; }
+.studio-sidebar > .store-season-sprig { margin-block: -18px -8px; }
+.studio-mobile-menu-panel > .store-season-sprig { width: 76px; margin-block: 0 7px; }
+
+:is(.studio-intro-copy, .store-hero-content):has(> .store-season-tree) {
+  --winter-tree-width: clamp(72px, 8.15vw, 122px);
+  position: relative;
+}
+
+.store-season-tree {
   position: absolute;
-  top: 11px;
-  right: -7px;
-  width: 51px;
-  height: 43px;
-  transform: rotate(-18deg);
-  opacity: .8;
+  inset-inline-end: 6px;
+  bottom: 8px;
+  width: var(--winter-tree-width);
+  height: auto;
+  pointer-events: none;
+  user-select: none;
 }
 
-.store-season-sprig i {
-  position: absolute;
-  right: 2px;
-  top: 2px;
-  width: 40px;
-  height: 13px;
-  transform: rotate(-12deg);
-  transform-origin: right center;
-  clip-path: polygon(0 55%, 29% 42%, 14% 21%, 45% 37%, 26% 3%, 66% 33%, 48% 0, 100% 25%, 100% 71%, 57% 100%, 68% 68%, 34% 96%, 50% 62%, 17% 83%, 27% 59%);
-  background: linear-gradient(172deg, #a4bca3, #587f65 44%, #244b3d 56%, #4f765a);
+:is(.studio-intro-copy, .store-hero-content):has(> .store-season-tree) :is(.studio-intro-actions, .store-hero-actions) {
+  padding-inline-end: calc(var(--winter-tree-width) + 10px);
 }
 
-.store-season-sprig i:nth-child(2) { transform: rotate(-43deg) scale(.93); }
-.store-season-sprig i:nth-child(3) { transform: rotate(-67deg) scale(.84); }
-
-.store-season-sprig b {
-  position: absolute;
-  right: 10px;
-  top: 5px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: #c67065;
-  box-shadow: -4px 3px #a54746, 1px 6px #cb8a73;
-}
-
-@media (min-width: 1024px) {
-  .store-season-garland[data-garland-placement="header"] {
-    inset-inline-start: calc(var(--studio-sidebar-width, 0px) + 15px);
-  }
-}
-
-@media (min-width: 1024px) and (max-width: 1439px) {
-  .studio-sidebar:not([data-expanded="true"]):not(:has(.studio-catalog-sidebar-filters)) .store-season-sprig {
-    transform: rotate(-18deg) scale(.65);
-    transform-origin: top right;
-  }
-}
-
-.store-season-tree,
 .store-season-beach {
   position: absolute;
   inset-inline-end: clamp(14px, 1.8vw, 29px);
   bottom: calc(var(--store-bottom-nav-height, 0px) + 14px + env(safe-area-inset-bottom, 0px));
+  width: clamp(108px, 11vw, 163px);
   height: auto;
   user-select: none;
 }
 
-.store-season-tree { width: clamp(92px, 9.5vw, 141px); }
-.store-season-beach { width: clamp(108px, 11vw, 163px); }
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .studio-sidebar:not([data-expanded="true"]):not(:has(.studio-catalog-sidebar-filters)) > .store-season-sprig {
+    width: 48px;
+    margin-block: -15px -7px;
+  }
+}
 
 @media (max-width: 700px) {
   .store-season-particles:not([data-particle-kind="snow"]) i:nth-child(n + 11),
-  [data-particle-kind="snow"] i:nth-child(n + 23),
-  .store-season-garland[data-garland-placement="header"] .store-garland-string:nth-child(n + 3) { display: none; }
-  .store-season-garland[data-garland-placement="header"] {
-    --wire-sag: 10px;
-    --bulb-width: 5px;
-    --bulb-height: 7px;
-  }
-  .store-season-tree { width: 65px; }
+  [data-particle-kind="snow"] i:nth-child(n + 23) { display: none; }
+  .store-season-garland { width: min(74%, 234px); }
   .store-season-beach { width: 74px; }
-  :is(.store-cart-studio, .store-product-studio) :is(.store-season-tree, .store-season-beach) { display: none; }
+  :is(.store-cart-studio, .store-product-studio) .store-season-beach { display: none; }
+}
+
+@media (max-width: 599px) {
+  :is(.studio-intro-copy, .store-hero-content):has(> .store-season-tree) { --winter-tree-width: 62px; }
+  .studio-intro-copy > .store-season-tree { inset-inline-end: -19%; bottom: 10px; }
+  .studio-intro-copy:has(> .store-season-tree) .studio-intro-actions { padding-inline-end: 0; }
+}
+
+@media (max-width: 359px) {
+  .studio-intro-copy > .store-season-tree { inset-inline-end: -15%; }
 }
 
 @media (min-width: 701px) and (max-width: 1100px) {
-  [data-particle-kind="snow"] i:nth-child(n + 38),
-  .store-season-garland[data-garland-placement="header"] .store-garland-string:nth-child(n + 4) { display: none; }
+  [data-particle-kind="snow"] i:nth-child(n + 38) { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

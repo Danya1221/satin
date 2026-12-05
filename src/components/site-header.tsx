@@ -13,7 +13,7 @@ import { StoreMenuLink } from "@/components/store-menu-link";
 import { CategoryGlyph } from "@/components/category-glyph";
 import { useStoreNavigation, type HeaderCategory } from "@/components/store-navigation";
 import { useStoreSettings, storeContact, type PublicStoreSettings } from "@/components/store-settings";
-import { SeasonalDecor, SeasonalSidebarDecor, useStoreSeason } from "@/components/seasonal-decor";
+import { SeasonalDecor, SeasonalSidebarDecor, WinterGarland, WinterSprig, useStoreSeason } from "@/components/seasonal-decor";
 
 type AuthMode = "login" | "register";
 type HeaderAuthUser = { role: "customer" | "admin"; profile?: { name?: string; lastName?: string; phone?: string; email?: string } };
@@ -162,6 +162,7 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
     <aside className="studio-sidebar" data-expanded={sidebarExpanded} aria-label="Навигация Quantumm" onClick={event=>{if((event.target as Element).closest("a"))setSidebarExpanded(false)}} onKeyDown={event=>{if(event.key==="Escape"&&sidebarExpanded){setSidebarExpanded(false);compactToggle.current?.focus();}}}>
       {season && <SeasonalSidebarDecor season={season} />}
       <Link href="/" className="store-brand studio-sidebar-brand" aria-label={`${name} — главная`}>{brand}</Link>
+      {season === "winter" && <WinterSprig />}
       <button ref={compactToggle} type="button" className="studio-sidebar-toggle" aria-label={sidebarExpanded?"Свернуть меню":"Развернуть меню"} aria-expanded={sidebarExpanded} onClick={()=>setSidebarExpanded(value=>!value)}><StoreIcon name={sidebarExpanded?"back":"menu"}/><span>Свернуть меню</span></button>
       <StoreSidebarPrimary pathname={pathname} onCatalogNavigate={onCatalogNavigate} />
       {catalogSidebar ?? <nav aria-label="Категории каталога" className="studio-sidebar-categories">
@@ -190,6 +191,7 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
           <summary aria-label="Открыть меню"><StoreIcon name="menu"/></summary>
           <div className="studio-mobile-menu-panel">
             {season && <SeasonalSidebarDecor season={season} />}
+            {season === "winter" && <WinterSprig />}
             <nav aria-label="Разделы магазина">
               {storePrimarySections.map(item=><StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={item.href} href={item.href} aria-current={isActive(item.href)?"page":undefined} onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name={item.icon}/><span>{item.label}</span><StoreIcon name="arrow"/></StoreMenuLink>)}
               <StoreMenuLink onCatalogNavigate={onCatalogNavigate} href="/faq" onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name="help"/><span>Помощь покупателям</span><StoreIcon name="arrow"/></StoreMenuLink>
@@ -258,6 +260,7 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
           <Link href="/cart" className="store-header-action store-header-cart" aria-label={`Корзина${cartCount ? `, товаров: ${cartCount}` : ""}`}><StoreIcon name="bag" /><span>Корзина</span>{cartCount > 0 && <span className="store-count">{cartCount > 99 ? "99+" : cartCount}</span>}</Link>
         </div>
       </div>
+      {season === "winter" && <WinterGarland />}
     </header>
     <nav ref={bottomDock} className="store-bottom-nav" aria-label="Мобильное меню">
       {bottomNav.map(item => {
