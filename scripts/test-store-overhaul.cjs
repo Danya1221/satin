@@ -410,10 +410,15 @@ test('Seasonal settings follow Moscow calendar boundaries and preserve manual ov
 });
 
 test('Seasonal decorations render the right ornaments and disappear in off mode', () => {
- const { SeasonalDecor } = require('../src/components/seasonal-decor.tsx');
- const show = mode => render(React.createElement(SeasonalDecor, { mode }));
- assert.match(show('winter'), /class="store-season-garland"/);
+ const { SeasonalDecor, SeasonalSidebarDecor, useStoreSeason } = require('../src/components/seasonal-decor.tsx');
+ function Mode({ mode }) { return React.createElement(SeasonalDecor, { season: useStoreSeason(mode) }); }
+ const show = mode => render(React.createElement(Mode, { mode }));
+ assert.match(show('winter'), /data-garland-placement="header"/);
  assert.match(show('winter'), /class="store-season-tree"/);
+ assert((show('winter').match(/store-garland-bulb/g) || []).length > 20);
+ const sidebar = render(React.createElement(SeasonalSidebarDecor, { season: 'winter' }));
+ assert.match(sidebar, /data-garland-placement="sidebar"/);
+ assert.match(sidebar, /class="store-season-sprig"/);
  assert.match(show('spring'), /data-particle-kind="petal"/);
  assert.match(show('autumn'), /data-particle-kind="leaf"/);
  assert.match(show('autumn'), /data-particle-kind="rain"/);

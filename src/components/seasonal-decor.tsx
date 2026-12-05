@@ -6,27 +6,39 @@ import { seasonForDate, type SeasonalMode, type StoreSeason } from "@/lib/store-
 type ParticleKind = "snow" | "petal" | "glint" | "leaf" | "rain";
 
 const particles: Record<StoreSeason, readonly { kind: ParticleKind; count: number }[]> = {
-  winter: [{ kind: "snow", count: 18 }],
-  spring: [{ kind: "petal", count: 13 }],
+  winter: [{ kind: "snow", count: 52 }],
+  spring: [{ kind: "petal", count: 21 }],
   summer: [{ kind: "glint", count: 12 }],
   autumn: [{ kind: "leaf", count: 11 }, { kind: "rain", count: 12 }],
 };
 
+function particleStyle(kind: ParticleKind, index: number): CSSProperties {
+  const fraction = (salt: number) => {
+    let mixed = Math.imul(index + 1, 0x9e3779b1) ^ Math.imul(salt, 0x85ebca6b);
+    mixed = Math.imul(mixed ^ (mixed >>> 16), 0x7feb352d);
+    mixed = Math.imul(mixed ^ (mixed >>> 15), 0x846ca68b);
+    return ((mixed ^ (mixed >>> 16)) >>> 0) / 0x100000000;
+  };
+  const depth = fraction(2);
+  const duration = kind === "rain" ? 1.5 + depth * 2 : 25 - depth * 13 + fraction(19) * 5;
+  return {
+    "--particle-left": `${2 + fraction(kind === "rain" ? 11 : 5) * 96}%`,
+    "--particle-drift": `${(fraction(7) - 0.5) * (64 + 78 * depth)}px`,
+    "--particle-delay": `-${fraction(13) * duration}s`,
+    "--particle-duration": `${duration}s`,
+    "--particle-size": `${1.4 + depth * 4.4}px`,
+    "--particle-opacity": 0.3 + depth * 0.67,
+    "--particle-blur": `${depth > 0.87 ? 1.1 + (depth - 0.87) * 8 : 0}px`,
+  } as CSSProperties;
+}
+
 function SeasonalParticles({ kind, count }: { kind: ParticleKind; count: number }) {
   return <div className="store-season-particles" data-particle-kind={kind}>
-    {Array.from({ length: count }, (_, index) => (
-      <i key={index} style={{
-        "--particle-left": `${3 + ((index * 37 + (kind === "rain" ? 14 : 9)) % 94)}%`,
-        "--particle-drift": `${index % 2 ? "-" : ""}${22 + (index * 7) % 46}px`,
-        "--particle-delay": `-${index * 1.87}s`,
-        "--particle-duration": `${kind === "rain" ? 2.4 + (index % 5) * 0.39 : 13 + (index * 7) % 12}s`,
-        "--particle-size": `${3 + (index * 3) % 5}px`,
-      } as CSSProperties} />
-    ))}
+    {Array.from({ length: count }, (_, index) => <i key={index} style={particleStyle(kind, index)} />)}
   </div>;
 }
 
-export function SeasonalDecor({ mode }: { mode: SeasonalMode }) {
+export function useStoreSeason(mode: SeasonalMode): StoreSeason | null {
   const [automaticSeason, setAutomaticSeason] = useState<StoreSeason | null>(null);
 
   useEffect(() => {
@@ -41,8 +53,37 @@ export function SeasonalDecor({ mode }: { mode: SeasonalMode }) {
     };
   }, [mode]);
 
-  const season = mode === "auto" ? automaticSeason : mode;
-  if (!season || season === "off") return null;
+  return mode === "off" ? null : mode === "auto" ? automaticSeason : mode;
+}
+
+function Garland({ placement }: { placement: "header" | "sidebar" }) {
+  const positions = placement === "header" ? [0.12, 0.27, 0.43, 0.58, 0.74, 0.88] : [0.15, 0.39, 0.63, 0.86];
+  return <div className="store-season-garland" data-garland-placement={placement} aria-hidden="true">
+    {Array.from({ length: placement === "header" ? 5 : 1 }, (_, index) => (
+      <span className="store-garland-string" key={index}>
+        {positions.map(position => (
+          <i className="store-garland-bulb" key={position} style={{
+            "--bulb-left": `${position * 100}%`,
+            "--bulb-hang": Math.sqrt(1 - (2 * position - 1) ** 2),
+            "--bulb-tilt": `${(0.5 - position) * 35}deg`,
+          } as CSSProperties} />
+        ))}
+      </span>
+    ))}
+  </div>;
+}
+
+export function SeasonalSidebarDecor({ season }: { season: StoreSeason }) {
+  return <div className="store-season-sidebar" data-sidebar-season={season} aria-hidden="true">
+    {season === "winter" && <>
+      <Garland placement="sidebar" />
+      <span className="store-season-sprig"><i /><i /><i /><b /></span>
+    </>}
+  </div>;
+}
+
+export function SeasonalDecor({ season }: { season: StoreSeason | null }) {
+  if (!season) return null;
 
   return <>
     <div className="store-season-effects" data-store-season={season} aria-hidden="true">
@@ -53,8 +94,6 @@ export function SeasonalDecor({ mode }: { mode: SeasonalMode }) {
         <b className="store-season-lounger" /><b className="store-season-lounger store-season-lounger-small" />
       </span>}
     </div>
-    {season === "winter" && <div className="store-season-garland" aria-hidden="true">
-      {Array.from({ length: 14 }, (_, index) => <i key={index} />)}
-    </div>}
+    {season === "winter" && <Garland placement="header" />}
   </>;
 }

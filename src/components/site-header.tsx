@@ -13,7 +13,7 @@ import { StoreMenuLink } from "@/components/store-menu-link";
 import { CategoryGlyph } from "@/components/category-glyph";
 import { useStoreNavigation, type HeaderCategory } from "@/components/store-navigation";
 import { useStoreSettings, storeContact, type PublicStoreSettings } from "@/components/store-settings";
-import { SeasonalDecor } from "@/components/seasonal-decor";
+import { SeasonalDecor, SeasonalSidebarDecor, useStoreSeason } from "@/components/seasonal-decor";
 
 type AuthMode = "login" | "register";
 type HeaderAuthUser = { role: "customer" | "admin"; profile?: { name?: string; lastName?: string; phone?: string; email?: string } };
@@ -30,6 +30,7 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
   const { dark, toggleTheme } = useTheme();
   const pathname = usePathname() || "/";
   const site = useStoreSettings(initialSettings);
+  const season = useStoreSeason(site?.seasonalMode ?? "off");
   const bottomDock = useDockHeight<HTMLElement>("--store-bottom-nav-height");
   const sharedCategories = useStoreNavigation();
   const categories = sharedCategories ?? initialCategories ?? [];
@@ -157,8 +158,9 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
   const isActive = (href: string) => href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
   const brand = <>{logo ? <img src={logo} alt={name} width={170} height={40} loading="eager" fetchPriority="high" decoding="async" onError={() => setFailedLogos(current => current.includes(logo) ? current : [...current, logo])} /> : <><span className="store-brand-mark" aria-hidden="true" /><span className="store-brand-word">{site ? name : "Quantumm"}</span></>}</>;
   return <>
-    <SeasonalDecor mode={site?.seasonalMode ?? "off"} />
+    <SeasonalDecor season={season} />
     <aside className="studio-sidebar" data-expanded={sidebarExpanded} aria-label="Навигация Quantumm" onClick={event=>{if((event.target as Element).closest("a"))setSidebarExpanded(false)}} onKeyDown={event=>{if(event.key==="Escape"&&sidebarExpanded){setSidebarExpanded(false);compactToggle.current?.focus();}}}>
+      {season && <SeasonalSidebarDecor season={season} />}
       <Link href="/" className="store-brand studio-sidebar-brand" aria-label={`${name} — главная`}>{brand}</Link>
       <button ref={compactToggle} type="button" className="studio-sidebar-toggle" aria-label={sidebarExpanded?"Свернуть меню":"Развернуть меню"} aria-expanded={sidebarExpanded} onClick={()=>setSidebarExpanded(value=>!value)}><StoreIcon name={sidebarExpanded?"back":"menu"}/><span>Свернуть меню</span></button>
       <StoreSidebarPrimary pathname={pathname} onCatalogNavigate={onCatalogNavigate} />
@@ -187,6 +189,7 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
         <details ref={mobileMenu} className="studio-mobile-menu" onKeyDown={event=>{if(event.key==="Escape"){mobileMenu.current?.removeAttribute("open");mobileMenu.current?.querySelector("summary")?.focus()}}}>
           <summary aria-label="Открыть меню"><StoreIcon name="menu"/></summary>
           <div className="studio-mobile-menu-panel">
+            {season && <SeasonalSidebarDecor season={season} />}
             <nav aria-label="Разделы магазина">
               {storePrimarySections.map(item=><StoreMenuLink onCatalogNavigate={onCatalogNavigate} key={item.href} href={item.href} aria-current={isActive(item.href)?"page":undefined} onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name={item.icon}/><span>{item.label}</span><StoreIcon name="arrow"/></StoreMenuLink>)}
               <StoreMenuLink onCatalogNavigate={onCatalogNavigate} href="/faq" onClick={()=>mobileMenu.current?.removeAttribute("open")}><StoreIcon name="help"/><span>Помощь покупателям</span><StoreIcon name="arrow"/></StoreMenuLink>
