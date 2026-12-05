@@ -394,6 +394,34 @@ test('Order attribution keeps the first source and the latest campaign through c
  assert(!JSON.stringify(ad).includes('123'));
 });
 
+test('Seasonal settings follow Moscow calendar boundaries and preserve manual overrides', async () => {
+ const { seasonForDate } = require('../src/lib/store-seasons.ts');
+ const { getSiteEditorSettings } = require('../src/lib/site-settings-db.ts');
+ state.settings.site.updatedAt = new Date(stamp);
+ assert.equal(seasonForDate(new Date('2026-11-30T20:59:59Z')), 'autumn');
+ assert.equal(seasonForDate(new Date('2026-11-30T21:00:00Z')), 'winter');
+ assert.equal(seasonForDate(new Date('2026-02-28T21:00:00Z')), 'spring');
+ assert.equal(seasonForDate(new Date('2026-05-31T21:00:00Z')), 'summer');
+ assert.equal((await getSiteEditorSettings()).seasonalMode, 'auto');
+ assert.equal((await save({ blocks: [], site: { seasonalMode: 'summer' } })).status, 200);
+ assert.equal((await getSiteEditorSettings()).seasonalMode, 'summer');
+ assert.equal((await save({ blocks: [], site: { branding: { storeName: 'Новый магазин' } } })).status, 200);
+ assert.equal((await getSiteEditorSettings()).seasonalMode, 'summer');
+});
+
+test('Seasonal decorations render the right ornaments and disappear in off mode', () => {
+ const { SeasonalDecor } = require('../src/components/seasonal-decor.tsx');
+ const show = mode => render(React.createElement(SeasonalDecor, { mode }));
+ assert.match(show('winter'), /class="store-season-garland"/);
+ assert.match(show('winter'), /class="store-season-tree"/);
+ assert.match(show('spring'), /data-particle-kind="petal"/);
+ assert.match(show('autumn'), /data-particle-kind="leaf"/);
+ assert.match(show('autumn'), /data-particle-kind="rain"/);
+ assert.match(show('summer'), /class="store-season-palm"/);
+ assert.match(show('summer'), /class="store-season-lounger"/);
+ assert.equal(show('off'), '');
+});
+
 test('A percent-encoded Cyrillic brand opens without redirecting to its own address', async () => {
  const BrandPage = require('../src/app/catalog/brand/[brand]/page.tsx').default;
  state.products = [{ slug: 'station', name: 'Станция', brand: 'Яндекс', categorySlug: 'home', status: 'active', variants: [], images: [], colors: [] }];

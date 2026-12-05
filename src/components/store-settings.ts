@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 import type { SiteEditorSettings } from "@/lib/site-settings-db";
-export type PublicStoreSettings = { branding?: Partial<SiteEditorSettings["branding"]>; contacts?: Partial<SiteEditorSettings["contacts"]>; catalog?: Partial<SiteEditorSettings["catalog"]>; productPage?: Partial<SiteEditorSettings["productPage"]>; seo?: Partial<SiteEditorSettings["seo"]> };
+export type PublicStoreSettings = { seasonalMode?: SiteEditorSettings["seasonalMode"]; branding?: Partial<SiteEditorSettings["branding"]>; contacts?: Partial<SiteEditorSettings["contacts"]>; catalog?: Partial<SiteEditorSettings["catalog"]>; productPage?: Partial<SiteEditorSettings["productPage"]>; seo?: Partial<SiteEditorSettings["seo"]> };
 let settingsRequest: Promise<PublicStoreSettings | null> | undefined;
 let requestedAt = 0;
 // Keep the most recent successfully loaded branding and public settings between route mounts.

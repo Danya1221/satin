@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 
 import { prisma } from "@/lib/db";
 import { publicImageUrl } from "@/lib/public-image-urls";
+import { normalizeSeasonalMode, type SeasonalMode } from "@/lib/store-seasons";
 
 export type SiteBrandingSettings = {
   storeName: string;
@@ -78,6 +79,7 @@ export type SiteSeoSettings = {
 };
 
 export type SiteEditorSettings = {
+  seasonalMode: SeasonalMode;
   branding: SiteBrandingSettings;
   contacts: SiteContactsSettings;
   homeBlocks: HomeBlockSettings[];
@@ -174,6 +176,7 @@ const defaultHomeBlocks: HomeBlockSettings[] = [
 ];
 
 export const defaultSiteEditorSettings: SiteEditorSettings = {
+  seasonalMode: "auto",
   branding: {
     storeName: "Quantumm",
     logoLight: "/logo-light.png",
@@ -512,6 +515,7 @@ export function normalizeSiteEditorSettings(
   const raw = isRecord(value) ? value : {};
 
   return {
+    seasonalMode: normalizeSeasonalMode(raw.seasonalMode),
     branding: normalizeBranding(raw.branding, exposePublicImages, imageVersion),
     contacts: normalizeContacts(raw.contacts),
     homeBlocks: normalizeHomeBlocks(raw.homeBlocks),
@@ -630,6 +634,7 @@ export function mergeBrandingImagesForStorage(incoming: unknown, current: unknow
 
   return {
     ...incomingSite,
+    seasonalMode: incomingSite.seasonalMode ?? currentSite.seasonalMode,
     branding: mergedBranding,
   };
 }

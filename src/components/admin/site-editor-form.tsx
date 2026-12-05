@@ -16,11 +16,12 @@ import type {
   SitePageBlock,
 } from "@/lib/page-builder-db";
 import type { SiteEditorSettings } from "@/lib/site-settings-db";
+import { normalizeSeasonalMode, seasonalModes } from "@/lib/store-seasons";
 import type { SiteContentLibrary } from "@/lib/site-content-library-db";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 type BuilderState = "idle" | "saving" | "saved" | "error";
-type SettingsTab = "branding" | "contacts" | "seo" | "display";
+type SettingsTab = "branding" | "contacts" | "seo" | "display" | "seasonal";
 
 type Props = {
   initialSettings: SiteEditorSettings;
@@ -41,6 +42,7 @@ const settingTabs: Array<{ key: SettingsTab; title: string; text: string }> = [
   { key: "branding", title: "Бренд", text: "Логотип, название и тема сайта." },
   { key: "contacts", title: "Контакты", text: "Телефон, адреса, ПВЗ и соцсети." },
   { key: "display", title: "Отображение", text: "Каталог и карточка товара." },
+  { key: "seasonal", title: "Сезонное оформление", text: "Автоматический или ручной выбор сезона." },
   { key: "seo", title: "SEO", text: "Title, description и ключевые слова." },
 ];
 
@@ -500,6 +502,18 @@ export function SiteEditorForm({ initialSettings, initialPageBuilder, initialCon
               />
             )}
             {activeSettingsTab === "seo" && <SeoEditor settings={settings} updateSeo={updateSeo} />}
+            {activeSettingsTab === "seasonal" && (
+              <Field label="Оформление витрины">
+                <select className="admin-input" value={settings.seasonalMode}
+                  onChange={event => {
+                    const seasonalMode = normalizeSeasonalMode(event.target.value);
+                    setSettings(current => ({ ...current, seasonalMode }));
+                  }}>
+                  {seasonalModes.map(mode => <option key={mode.value} value={mode.value}>{mode.label}</option>)}
+                </select>
+                <small className="admin-muted">Автоматический режим меняется в первый день каждого сезона по московскому времени.</small>
+              </Field>
+            )}
             {activeSettingsTab === "display" && <div className="admin-legal-grid">{([
               ["catalog", "Каталог", { showFilters: "Фильтры товаров", showBrandRows: "Группировка по брендам", showLoadMore: "Кнопка «Показать ещё»", showCategorySeoText: "Описание категории" }],
               ["productPage", "Карточка товара", { showRelated: "Похожие товары", showAccessories: "С этим товаром покупают", showSpecs: "Характеристики", showSeoBlock: "Описание и история товара", showDeliveryWarranty: "Условия получения и гарантии", showProductFaq: "Отзывы и вопросы" }],
