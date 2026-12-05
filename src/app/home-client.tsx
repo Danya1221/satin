@@ -12,7 +12,7 @@ import { productImage, StoreProductCard } from "@/components/store-product-card"
 import StoreImage from "@/components/store-image";
 import { categoryPath, productPath, safeStoreHref } from "@/lib/route-paths";
 import { useTheme } from "@/components/theme-provider";
-import { WinterTree, useStoreSeason } from "@/components/seasonal-decor";
+import { WinterHeroArtwork, useStoreSeason } from "@/components/seasonal-decor";
 import type { SeasonalMode } from "@/lib/store-seasons";
 
 type HomeCategory = {
@@ -153,9 +153,10 @@ export default function Home({ initialData = {} }: { initialData?: HomePayload }
   }, [hasInitialData]);
   const blocks = (data.pageBlocks ?? defaultBlocks)
     .filter(block => block.enabled).sort((a, b) => a.sortOrder - b.sortOrder);
+  const primaryHeroId = blocks.find(block => (block.type || block.id) === "hero")?.id;
   return <main className="storefront storefront-home min-h-screen"><div className="storefront-shell">
     <SiteHeader initialCategories={data.categories} initialSettings={data.siteSettings} />
-    {blocks.map(block => <HomeModule key={block.id} block={block} data={data} winter={winter} />)}
+    {blocks.map(block => <HomeModule key={block.id} block={block} data={data} winter={winter && primaryHeroId === block.id} />)}
     <SiteFooter initialSettings={data.siteSettings} />
   </div></main>;
 }
@@ -412,13 +413,15 @@ function Hero({ banners, secondary = false, settings = {}, categories = [], wint
   if (!secondary && slides.length <= 1 && image === DEFAULT_HERO_ARTWORK && !banner?.imageMobile) {
     const heading = title || "Техника. По-твоему.";
     const categoryHref = (slug: string) => categories.some(category => (category.slug || category.id) === slug) ? categoryPath(slug) : "/catalog";
-    return <section className="studio-intro" aria-label={heading}>
+    return <section className="studio-intro" data-winter={winter || undefined} aria-label={heading}>
       <div className="studio-intro-copy">
+        {winter && <WinterHeroArtwork />}
+        <div className={winter ? "studio-winter-hero-copy" : "contents"}>
         <span className="studio-intro-label" data-default-label={!banner?.label || banner.label === "Современная электроника" || undefined}>{banner?.label || "Современная электроника"}<i /></span>
         <h1>{heading === "Техника. По-твоему." ? <>Техника.<br /><em>По-твоему.</em></> : heading}</h1>
         <p>{text(settings, "subtitle", banner?.subtitle || banner?.description || "Современная электроника для твоего ритма.")}</p>
         <div className="studio-intro-actions">{settings.showButton !== false && (!banner || Boolean(text(settings, "buttonText", banner.buttonText))) && <Link className="store-button studio-intro-cta" href={safeStoreHref(text(settings,"buttonHref",banner?.buttonHref || "/catalog"))}>{text(settings,"buttonText",banner?.buttonText || "Открыть каталог")}<StoreIcon name="arrow" /></Link>}{settings.showSecondaryButton !== false && banner?.secondaryButtonText && <Link className="studio-intro-help" href={safeStoreHref(banner.secondaryButtonHref, "/help")}>{banner.secondaryButtonText} <StoreIcon name="arrow" /></Link>}</div>
-        {winter && <WinterTree />}
+        </div>
       </div>
       <Link className="studio-feature studio-feature-phone" href={categoryHref("smartphones")} aria-label="Смартфоны — в каталог"><img src={`${studioArt}/phone-orange.webp`} alt="" width={720} height={720} fetchPriority="high" decoding="async" /><span>Мобильная<br />техника<i /></span><StoreIcon name="arrow" /></Link>
       <Link className="studio-feature studio-feature-audio" href={categoryHref("headphones")} aria-label="Наушники — в каталог"><img src={`${studioArt}/headphones-blue.webp`} alt="" width={720} height={720} fetchPriority="high" decoding="async" /><span>Премиум-<br />звук<i /></span><StoreIcon name="arrow" /></Link>
@@ -430,7 +433,6 @@ function Hero({ banners, secondary = false, settings = {}, categories = [], wint
       <Heading>{title === "Вне привычного." || !title ? <>Вне <em>привычного.</em></> : title}</Heading>
       <p className="store-hero-description">{text(settings, "subtitle", banner?.subtitle || banner?.description || "Для больших планов, любимой музыки и всего, что делает ваш день особенным.")}</p>
       <div className="store-hero-actions">{settings.showButton !== false && (!banner || Boolean(text(settings,"buttonText",banner.buttonText))) && <Link href={safeStoreHref(text(settings, "buttonHref", banner?.buttonHref || "/catalog"))} className="store-button">{text(settings, "buttonText", banner?.buttonText || "Выбрать своё")}<StoreIcon name="arrow" /></Link>}{settings.showSecondaryButton !== false && (banner?.secondaryButtonText ? <Link href={safeStoreHref(banner.secondaryButtonHref, "/help")} className="store-text-link">{banner.secondaryButtonText}</Link> : !banner && <Link href="/new" className="store-text-link">Смотреть новинки</Link>)}</div>
-      {winter && <WinterTree />}
     </div>
     {!secondary && image === DEFAULT_HERO_ARTWORK && <div className="showroom-hero-meta" aria-hidden="true"><span>01 / 2026</span><span>QUANTUMM <i /> DIGITAL SHOWROOM</span></div>}
     <div className="store-hero-bottom" hidden={slides.length <= 1}><span>{banner ? banner.label || "Избранное из нашего каталога" : "Ваш ритм. Ваш выбор."}</span>{slides.length > 1 && <div className="store-hero-pagination" aria-label="Выбор баннера"><span className="store-slide-count">{Math.min(active + 1, slides.length)} / {slides.length}</span><button type="button" onClick={() => next(-1)} aria-label="Предыдущий баннер" className="store-hero-prev"><StoreIcon name="back" /></button>{slides.map((slide, index) => <button key={slide.id} type="button" aria-current={index === Math.min(active, slides.length - 1)} aria-label={`Баннер ${index + 1}: ${slide.title || slide.adminTitle}`} onClick={() => setActive(index)} />)}<button type="button" onClick={() => next(1)} aria-label="Следующий баннер" className="store-hero-next"><StoreIcon name="arrow" /></button></div>}</div>

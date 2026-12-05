@@ -65,19 +65,16 @@ export function useStoreSeason(mode: SeasonalMode): StoreSeason | null {
   return mode === "off" ? null : mode === "auto" ? automaticSeason : mode;
 }
 
-export function WinterGarland() {
-  return <img className="store-season-garland" src={`${artworkPath}/fir-garland.webp`}
-    width={720} height={80} alt="" aria-hidden="true" loading="lazy" decoding="async" draggable={false} />;
-}
-
 export function WinterSprig() {
   return <img className="store-season-sprig" src={`${artworkPath}/fir-sprig.webp`}
     width={228} height={72} alt="" aria-hidden="true" loading="lazy" decoding="async" draggable={false} />;
 }
 
-export function WinterTree() {
-  return <img className="store-season-tree" src={`${artworkPath}/decorated-fir.webp`}
-    width={256} height={384} alt="" aria-hidden="true" loading="lazy" decoding="async" draggable={false} />;
+export function WinterHeroArtwork() {
+  return <div className="store-winter-hero-art" aria-hidden="true">
+    <img src={`${artworkPath}/winter-hero.webp`} width={592} height={888}
+      alt="" decoding="async" draggable={false} />
+  </div>;
 }
 
 export function SeasonalSidebarDecor({ season }: { season: StoreSeason }) {

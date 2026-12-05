@@ -13,7 +13,7 @@ import { StoreMenuLink } from "@/components/store-menu-link";
 import { CategoryGlyph } from "@/components/category-glyph";
 import { useStoreNavigation, type HeaderCategory } from "@/components/store-navigation";
 import { useStoreSettings, storeContact, type PublicStoreSettings } from "@/components/store-settings";
-import { SeasonalDecor, SeasonalSidebarDecor, WinterGarland, WinterSprig, useStoreSeason } from "@/components/seasonal-decor";
+import { SeasonalDecor, SeasonalSidebarDecor, WinterSprig, useStoreSeason } from "@/components/seasonal-decor";
 
 type AuthMode = "login" | "register";
 type HeaderAuthUser = { role: "customer" | "admin"; profile?: { name?: string; lastName?: string; phone?: string; email?: string } };
@@ -157,12 +157,12 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
   function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); search(query); }
   const isActive = (href: string) => href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
   const brand = <>{logo ? <img src={logo} alt={name} width={170} height={40} loading="eager" fetchPriority="high" decoding="async" onError={() => setFailedLogos(current => current.includes(logo) ? current : [...current, logo])} /> : <><span className="store-brand-mark" aria-hidden="true" /><span className="store-brand-word">{site ? name : "Quantumm"}</span></>}</>;
+  const sidebarBrand = <Link href="/" className="store-brand studio-sidebar-brand" aria-label={`${name} — главная`}>{brand}</Link>;
   return <>
     <SeasonalDecor season={season} />
     <aside className="studio-sidebar" data-expanded={sidebarExpanded} aria-label="Навигация Quantumm" onClick={event=>{if((event.target as Element).closest("a"))setSidebarExpanded(false)}} onKeyDown={event=>{if(event.key==="Escape"&&sidebarExpanded){setSidebarExpanded(false);compactToggle.current?.focus();}}}>
       {season && <SeasonalSidebarDecor season={season} />}
-      <Link href="/" className="store-brand studio-sidebar-brand" aria-label={`${name} — главная`}>{brand}</Link>
-      {season === "winter" && <WinterSprig />}
+      {season === "winter" ? <div className="studio-sidebar-winter-brand">{sidebarBrand}<WinterSprig /></div> : sidebarBrand}
       <button ref={compactToggle} type="button" className="studio-sidebar-toggle" aria-label={sidebarExpanded?"Свернуть меню":"Развернуть меню"} aria-expanded={sidebarExpanded} onClick={()=>setSidebarExpanded(value=>!value)}><StoreIcon name={sidebarExpanded?"back":"menu"}/><span>Свернуть меню</span></button>
       <StoreSidebarPrimary pathname={pathname} onCatalogNavigate={onCatalogNavigate} />
       {catalogSidebar ?? <nav aria-label="Категории каталога" className="studio-sidebar-categories">
@@ -260,7 +260,6 @@ export function SiteHeader({ initialCategories, initialSettings, catalogSidebar,
           <Link href="/cart" className="store-header-action store-header-cart" aria-label={`Корзина${cartCount ? `, товаров: ${cartCount}` : ""}`}><StoreIcon name="bag" /><span>Корзина</span>{cartCount > 0 && <span className="store-count">{cartCount > 99 ? "99+" : cartCount}</span>}</Link>
         </div>
       </div>
-      {season === "winter" && <WinterGarland />}
     </header>
     <nav ref={bottomDock} className="store-bottom-nav" aria-label="Мобильное меню">
       {bottomNav.map(item => {

@@ -414,13 +414,13 @@ test('Seasonal decorations render the right ornaments and disappear in off mode'
  function Mode({ mode }) { return React.createElement(SeasonalDecor, { season: useStoreSeason(mode) }); }
  const show = mode => render(React.createElement(Mode, { mode }));
  assert.match(show('winter'), /data-particle-kind="snow"/);
- assert.doesNotMatch(show('winter'), /decorated-fir\.webp/);
+ assert.doesNotMatch(show('winter'), /winter-hero\.webp/);
  const sidebar = render(React.createElement(SeasonalSidebarDecor, { season: 'winter' }));
  assert.match(sidebar, /data-sidebar-season="winter"/);
  const home = render(React.createElement(Home, { initialData: { siteSettings: { seasonalMode: 'winter' } } }));
- assert.match(home, /<header class="store-header">[\s\S]*?fir-garland\.webp[\s\S]*?<\/header>/);
- assert.match(home, /<aside class="studio-sidebar"[\s\S]*?fir-sprig\.webp[\s\S]*?<\/aside>/);
- assert.match(home, /<section class="studio-intro"[\s\S]*?decorated-fir\.webp[\s\S]*?<\/section>/);
+ assert.doesNotMatch(home, /fir-garland\.webp/);
+ assert.match(home, /class="studio-sidebar-winter-brand"[\s\S]*?fir-sprig\.webp/);
+ assert.match(home, /<section class="studio-intro" data-winter="true"[\s\S]*?winter-hero\.webp[\s\S]*?<\/section>/);
  assert.match(show('spring'), /data-particle-kind="petal"/);
  assert.match(show('spring'), /sakura-blossom\.webp/);
  assert.match(show('autumn'), /data-particle-kind="leaf"/);
